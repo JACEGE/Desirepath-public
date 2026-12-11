@@ -1,0 +1,11 @@
+node_modules
+dist
+*.tsbuildinfo
+coverage
+*.sqlite
+*.db
+.env
+.DS_Store
+datasets/
+.env.*
+!.env.example

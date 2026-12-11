@@ -1,0 +1,31 @@
+import type { Perceiver } from "@desirepath/core";
+import type {
+  DecisionRecorder,
+  GoalJudge,
+  Logger,
+  PlaceholderTextFiller,
+  Rung,
+} from "@desirepath/decision";
+import type { GoalNormalizer, SqliteGraphStore } from "@desirepath/memory";
+import type { IsDone } from "./GoalChecker.js";
+import type { ConfirmFn } from "./irreversible.js";
+
+export type AgentDeps = {
+  /** Decision rungs in order (e.g. [{name:"llm", model: new LlmDecisionModel(...)}]). */
+  rungs: readonly Rung[];
+  /** Fills form fields; required as soon as a goal needs typing. */
+  textFiller: PlaceholderTextFiller;
+  /** LLM "done?" check, used when no isDone predicate is given. */
+  goalJudge?: GoalJudge;
+  /** Caller-provided goal predicate; wins over goalJudge. */
+  isDone?: IsDone;
+  /** Asked before irreversible actions (buy/send/delete...); default deny. */
+  confirm?: ConfirmFn;
+  perceiver?: Perceiver;
+  /** Defaults to a SqliteGraphStore at config.dbPath, closed by Agent.close(). */
+  store?: SqliteGraphStore;
+  /** Maps goal text to the canonical goal; defaults to the rule-based normalizer. */
+  goalNormalizer?: GoalNormalizer;
+  decisionRecorder?: DecisionRecorder;
+  logger?: Logger;
+};

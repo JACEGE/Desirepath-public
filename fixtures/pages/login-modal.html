@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Login With Cookie Modal Fixture</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 0;
+        padding: 24px;
+      }
+      main {
+        max-width: 360px;
+      }
+      label {
+        display: block;
+        margin: 12px 0 4px;
+      }
+      input {
+        width: 100%;
+        padding: 6px;
+        box-sizing: border-box;
+      }
+      button {
+        padding: 8px 14px;
+        margin: 12px 8px 0 0;
+      }
+      #consent-backdrop {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(0, 0, 0, 0.6);
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #consent-dialog {
+        background: #fff;
+        padding: 24px;
+        max-width: 420px;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section id="login-view">
+        <h1>Login</h1>
+        <form id="login-form" action="/login" method="post">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="username" />
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" />
+          <button type="submit">Sign in</button>
+        </form>
+        <p><a href="#forgot">Forgot password?</a></p>
+      </section>
+
+      <section id="dashboard-view" hidden>
+        <h1>Welcome</h1>
+        <p>You are signed in.</p>
+        <button type="button" id="orders-btn">Orders</button>
+        <button type="button" id="account-btn">Account</button>
+        <button type="button" id="logout-btn">Log out</button>
+      </section>
+    </main>
+
+    <div id="consent-backdrop">
+      <div
+        id="consent-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="consent-title"
+        aria-describedby="consent-text"
+      >
+        <h2 id="consent-title">Cookie consent</h2>
+        <p id="consent-text">We use cookies to improve your experience.</p>
+        <button type="button" id="accept-btn">Accept all</button>
+        <button type="button" id="reject-btn">Reject</button>
+      </div>
+    </div>
+
+    <script>
+      const loginView = document.getElementById("login-view");
+      const dashView = document.getElementById("dashboard-view");
+      const backdrop = document.getElementById("consent-backdrop");
+      function closeModal(value) {
+        try {
+          localStorage.setItem("consent", value);
+        } catch (e) {}
+        backdrop.remove();
+      }
+      document.getElementById("accept-btn").addEventListener("click", () => closeModal("accepted"));
+      document.getElementById("reject-btn").addEventListener("click", () => closeModal("rejected"));
+
+      document.getElementById("login-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        document.cookie = "session=1; path=/";
+        try {
+          await fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: document.getElementById("email").value }),
+          });
+        } catch (err) {
+          /* works on file:// or static server */
+        }
+        loginView.hidden = true;
+        dashView.hidden = false;
+      });
+      document.getElementById("logout-btn").addEventListener("click", () => {
+        document.cookie = "session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        dashView.hidden = true;
+        loginView.hidden = false;
+      });
+    </script>
+  </body>
+</html>

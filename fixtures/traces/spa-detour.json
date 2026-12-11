@@ -1,0 +1,134 @@
+[
+  {
+    "from": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "home"
+    },
+    "goal": "view orders",
+    "action": {
+      "kind": "click",
+      "target": {
+        "role": "tab",
+        "name": "Products",
+        "locator": "getByRole('tab', { name: 'Products' })"
+      }
+    },
+    "to": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "products"
+    },
+    "sideEffect": false,
+    "requires": false,
+    "cost": {
+      "medianDurationMs": 120,
+      "successRate": 1
+    },
+    "stats": {
+      "hits": 1,
+      "failures": 0,
+      "lastSeen": "2026-12-11T10:00:00.000Z"
+    },
+    "decidedBy": "llm"
+  },
+  {
+    "from": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "products"
+    },
+    "goal": "view orders",
+    "action": {
+      "kind": "click",
+      "target": {
+        "role": "tab",
+        "name": "Home",
+        "locator": "getByRole('tab', { name: 'Home' })"
+      }
+    },
+    "to": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "home"
+    },
+    "sideEffect": false,
+    "requires": false,
+    "cost": {
+      "medianDurationMs": 120,
+      "successRate": 1
+    },
+    "stats": {
+      "hits": 1,
+      "failures": 0,
+      "lastSeen": "2026-12-11T10:00:00.000Z"
+    },
+    "decidedBy": "llm"
+  },
+  {
+    "from": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "home"
+    },
+    "goal": "view orders",
+    "action": {
+      "kind": "click",
+      "target": {
+        "role": "tab",
+        "name": "Account",
+        "locator": "getByRole('tab', { name: 'Account' })"
+      }
+    },
+    "to": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "account"
+    },
+    "sideEffect": false,
+    "requires": false,
+    "cost": {
+      "medianDurationMs": 120,
+      "successRate": 1
+    },
+    "stats": {
+      "hits": 1,
+      "failures": 0,
+      "lastSeen": "2026-12-11T10:00:00.000Z"
+    },
+    "decidedBy": "llm"
+  },
+  {
+    "from": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "account"
+    },
+    "goal": "view orders",
+    "action": {
+      "kind": "click",
+      "target": {
+        "role": "tab",
+        "name": "Orders",
+        "locator": "getByRole('tab', { name: 'Orders' })"
+      }
+    },
+    "to": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "orders"
+    },
+    "sideEffect": false,
+    "requires": false,
+    "cost": {
+      "medianDurationMs": 120,
+      "successRate": 1
+    },
+    "stats": {
+      "hits": 1,
+      "failures": 0,
+      "lastSeen": "2026-12-11T10:00:00.000Z"
+    },
+    "decidedBy": "llm"
+  }
+]

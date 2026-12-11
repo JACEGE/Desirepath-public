@@ -1,0 +1,48 @@
+{
+  "viewport": {
+    "w": 1280,
+    "h": 800
+  },
+  "elements": [
+    {
+      "tag": "input",
+      "name": "name",
+      "x": 24,
+      "y": 125.875,
+      "w": 420,
+      "h": 31
+    },
+    {
+      "tag": "input",
+      "name": "email",
+      "x": 24,
+      "y": 190.875,
+      "w": 420,
+      "h": 31
+    },
+    {
+      "tag": "select",
+      "name": "General question\n          Support\n          Sales",
+      "x": 24,
+      "y": 255.875,
+      "w": 420,
+      "h": 31
+    },
+    {
+      "tag": "textarea",
+      "name": "message",
+      "x": 24,
+      "y": 320.875,
+      "w": 420,
+      "h": 74
+    },
+    {
+      "tag": "input",
+      "name": "newsletter",
+      "x": 28,
+      "y": 413.875,
+      "w": 13,
+      "h": 13
+    }
+  ]
+}

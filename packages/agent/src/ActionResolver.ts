@@ -1,0 +1,55 @@
+import type { Action, Candidate, Goal } from "@desirepath/core";
+import type { PlaceholderTextFiller } from "@desirepath/decision";
+import type { ExecStep } from "./Executor.js";
+
+export type ResolvedAction = {
+  /** Value-free form that is recorded in the graph (placeholders only). */
+  action: Action;
+  /** What the executor actually runs (real values). */
+  exec: ExecStep;
+  usedLlm: boolean;
+};
+
+function kindOf(candidate: Candidate): "click" | "fill" | "select" {
+  if (candidate.actions.includes("fill")) return "fill";
+  if (candidate.actions.includes("select")) return "select";
+  return "click";
+}
+
+/**
+ * Turns a chosen candidate into the recorded action (placeholder) and the executable step (value).
+ * Fill/select values come from the TextFiller; literal values it invents are executed but not recorded.
+ */
+export class ActionResolver {
+  constructor(
+    private readonly filler: PlaceholderTextFiller,
+    private readonly variables: Readonly<Record<string, string>>,
+  ) {}
+
+  async resolve(
+    args: { candidate: Candidate; goal: Goal },
+    signal: AbortSignal,
+  ): Promise<ResolvedAction> {
+    const { candidate, goal } = args;
+    const kind = kindOf(candidate);
+    const target = { role: candidate.role, name: candidate.name, locator: candidate.locator };
+    if (kind === "click") {
+      return {
+        action: { kind, target },
+        exec: { kind, locator: candidate.locator },
+        usedLlm: false,
+      };
+    }
+    const fill = await this.filler.resolve(
+      { field: candidate, goal, variables: this.variables },
+      signal,
+    );
+    const action: Action =
+      fill.placeholder === undefined ? { kind, target } : { kind, target, value: fill.placeholder };
+    return {
+      action,
+      exec: { kind, locator: candidate.locator, value: fill.value },
+      usedLlm: fill.usedLlm,
+    };
+  }
+}

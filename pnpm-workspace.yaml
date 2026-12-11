@@ -1,0 +1,9 @@
+packages:
+  - packages/*
+allowBuilds:
+  onnxruntime-node: true
+permissions:
+  ai:
+    skills: false
+  tsdown:
+    skills: false

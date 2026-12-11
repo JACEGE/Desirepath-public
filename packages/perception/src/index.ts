@@ -1,0 +1,5 @@
+export { DomPerceiver, type DomPerceiverOptions } from "./DomPerceiver.js";
+export { buildPerceptionScript } from "./perceptionScript.js";
+export { SideEffectMonitor, type SideEffectReport } from "./SideEffectMonitor.js";
+export { locatorFor, type LocatorInput } from "./locatorFor.js";
+export { ID_ATTRIBUTE } from "./rawCandidate.js";

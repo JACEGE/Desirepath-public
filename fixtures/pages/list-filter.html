@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Product List Fixture</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 0;
+        padding: 24px;
+      }
+      header {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+      }
+      li {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 6px 0;
+        border-bottom: 1px solid #ddd;
+      }
+      li .name {
+        width: 180px;
+      }
+      li .price {
+        width: 70px;
+      }
+      button {
+        padding: 6px 12px;
+      }
+      button[aria-pressed="true"] {
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Shop</h1>
+      <button type="button" id="cart-btn">Cart (0)</button>
+    </header>
+
+    <section id="products-view">
+      <label for="search">Search products</label>
+      <input id="search" type="search" placeholder="Search" />
+      <div id="filters" role="group" aria-label="Category">
+        <button type="button" data-cat="all" aria-pressed="true">All</button>
+        <button type="button" data-cat="electronics" aria-pressed="false">Electronics</button>
+        <button type="button" data-cat="books" aria-pressed="false">Books</button>
+        <button type="button" data-cat="home" aria-pressed="false">Home</button>
+      </div>
+      <ul id="product-list"></ul>
+    </section>
+
+    <section id="cart-view" hidden>
+      <h2>Your cart</h2>
+      <ul id="cart-list"></ul>
+      <p id="cart-empty">Your cart is empty.</p>
+      <button type="button" id="back-btn">Back to products</button>
+    </section>
+
+    <script>
+      const PRODUCTS = [
+        { id: 1, name: "Wireless Mouse", price: 25, cat: "electronics" },
+        { id: 2, name: "USB-C Cable", price: 9, cat: "electronics" },
+        { id: 3, name: "Mechanical Keyboard", price: 89, cat: "electronics" },
+        { id: 4, name: "Science Fiction Novel", price: 14, cat: "books" },
+        { id: 5, name: "Cookbook", price: 22, cat: "books" },
+        { id: 6, name: "Desk Lamp", price: 31, cat: "home" },
+        { id: 7, name: "Coffee Mug", price: 8, cat: "home" },
+        { id: 8, name: "Throw Blanket", price: 40, cat: "home" },
+      ];
+      let cart = [];
+      try {
+        cart = JSON.parse(localStorage.getItem("cart") || "[]");
+      } catch (e) {}
+      let cat = "all",
+        query = "";
+
+      const $ = (id) => document.getElementById(id);
+      function renderList() {
+        const q = query.trim().toLowerCase();
+        $("product-list").innerHTML = "";
+        PRODUCTS.filter(
+          (p) => (cat === "all" || p.cat === cat) && p.name.toLowerCase().includes(q),
+        ).forEach((p) => {
+          const li = document.createElement("li");
+          li.innerHTML = '<span class="name"></span><span class="price">$' + p.price + "</span>";
+          li.querySelector(".name").textContent = p.name;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = "Add to cart";
+          b.addEventListener("click", () => {
+            cart.push(p.id);
+            try {
+              localStorage.setItem("cart", JSON.stringify(cart));
+            } catch (e) {}
+            renderCart();
+          });
+          li.appendChild(b);
+          $("product-list").appendChild(li);
+        });
+      }
+      function renderCart() {
+        $("cart-btn").textContent = "Cart (" + cart.length + ")";
+        $("cart-list").innerHTML = "";
+        cart.forEach((id) => {
+          const p = PRODUCTS.find((x) => x.id === id);
+          const li = document.createElement("li");
+          li.textContent = p.name + " - $" + p.price;
+          $("cart-list").appendChild(li);
+        });
+        $("cart-empty").hidden = cart.length > 0;
+      }
+      function show(view) {
+        $("products-view").hidden = view !== "products";
+        $("cart-view").hidden = view !== "cart";
+      }
+      $("search").addEventListener("input", (e) => {
+        query = e.target.value;
+        renderList();
+      });
+      document.querySelectorAll("#filters button").forEach((b) =>
+        b.addEventListener("click", () => {
+          cat = b.dataset.cat;
+          document
+            .querySelectorAll("#filters button")
+            .forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+          renderList();
+        }),
+      );
+      $("cart-btn").addEventListener("click", () => show("cart"));
+      $("back-btn").addEventListener("click", () => show("products"));
+      renderList();
+      renderCart();
+    </script>
+  </body>
+</html>

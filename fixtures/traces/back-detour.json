@@ -1,0 +1,96 @@
+[
+  {
+    "from": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "a"
+    },
+    "goal": "view orders",
+    "action": {
+      "kind": "click",
+      "target": {
+        "role": "tab",
+        "name": "B",
+        "locator": "getByRole('tab', { name: 'B' })"
+      }
+    },
+    "to": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "b"
+    },
+    "sideEffect": false,
+    "requires": false,
+    "cost": {
+      "medianDurationMs": 120,
+      "successRate": 1
+    },
+    "stats": {
+      "hits": 1,
+      "failures": 0,
+      "lastSeen": "2026-12-11T10:00:00.000Z"
+    },
+    "decidedBy": "llm"
+  },
+  {
+    "from": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "b"
+    },
+    "goal": "view orders",
+    "action": {
+      "kind": "back"
+    },
+    "to": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "a"
+    },
+    "sideEffect": false,
+    "requires": false,
+    "cost": {
+      "medianDurationMs": 120,
+      "successRate": 1
+    },
+    "stats": {
+      "hits": 1,
+      "failures": 0,
+      "lastSeen": "2026-12-11T10:00:00.000Z"
+    },
+    "decidedBy": "llm"
+  },
+  {
+    "from": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "a"
+    },
+    "goal": "view orders",
+    "action": {
+      "kind": "click",
+      "target": {
+        "role": "tab",
+        "name": "C",
+        "locator": "getByRole('tab', { name: 'C' })"
+      }
+    },
+    "to": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "c"
+    },
+    "sideEffect": false,
+    "requires": false,
+    "cost": {
+      "medianDurationMs": 120,
+      "successRate": 1
+    },
+    "stats": {
+      "hits": 1,
+      "failures": 0,
+      "lastSeen": "2026-12-11T10:00:00.000Z"
+    },
+    "decidedBy": "llm"
+  }
+]

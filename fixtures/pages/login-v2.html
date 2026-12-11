@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Login Fixture v2</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 0;
+        padding: 24px;
+      }
+      main {
+        max-width: 360px;
+      }
+      label {
+        display: block;
+        margin: 12px 0 4px;
+      }
+      input {
+        width: 100%;
+        padding: 6px;
+        box-sizing: border-box;
+      }
+      button {
+        padding: 8px 14px;
+        margin: 12px 8px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section id="login-view">
+        <h1>Login</h1>
+        <form id="login-form" action="/login" method="post">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="username" />
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" />
+          <button type="submit">Sign in</button>
+        </form>
+        <p><a href="#forgot">Forgot password?</a></p>
+      </section>
+
+      <section id="welcome-view" hidden>
+        <h1>Welcome back</h1>
+        <button type="button" id="continue-btn">Continue</button>
+      </section>
+
+      <section id="dashboard-view" hidden>
+        <h1>Welcome</h1>
+        <p>You are signed in.</p>
+        <button type="button" id="orders-btn">Invoices</button>
+        <button type="button" id="account-btn">Profile</button>
+        <button type="button" id="logout-btn">Log out</button>
+      </section>
+    </main>
+    <script>
+      const loginView = document.getElementById("login-view");
+      const dashView = document.getElementById("dashboard-view");
+      document.getElementById("login-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        document.cookie = "session=1; path=/";
+        try {
+          await fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: document.getElementById("email").value }),
+          });
+        } catch (err) {
+          /* works on file:// or static server */
+        }
+        loginView.hidden = true;
+        document.getElementById("welcome-view").hidden = false;
+      });
+      document.getElementById("continue-btn").addEventListener("click", () => {
+        document.getElementById("welcome-view").hidden = true;
+        dashView.hidden = false;
+      });
+      window.__clicks = [];
+      document.addEventListener("click", (e) => {
+        window.__clicks.push((e.target.textContent || "").trim());
+      });
+      document.getElementById("logout-btn").addEventListener("click", () => {
+        document.cookie = "session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        dashView.hidden = true;
+        loginView.hidden = false;
+      });
+    </script>
+  </body>
+</html>

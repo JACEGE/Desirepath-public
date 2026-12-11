@@ -1,0 +1,127 @@
+import { describe, expect, it } from "vitest";
+import {
+  type Action,
+  type Candidate,
+  type StateFingerprint,
+  type Transition,
+  toGoal,
+  transitionKey,
+} from "@desirepath/core";
+import { NavigationGraph, RoutePlanner, SqliteGraphStore } from "@desirepath/memory";
+import { silentLogger } from "@desirepath/decision";
+import { EdgeRunner } from "./EdgeRunner.js";
+import { Replayer } from "./Replayer.js";
+import type { Observation } from "./StateObserver.js";
+import type { StepActor } from "./StepActor.js";
+
+const fp = (hash: string): StateFingerprint => ({ version: 1, origin: "http://t.test", hash });
+const cand = (name: string): Candidate => ({
+  id: name,
+  role: "button",
+  name,
+  actions: ["click"],
+  box: { x: 0, y: 0, w: 1, h: 1 },
+  source: "dom",
+  locator: `getByRole('button',{name:'${name}'})`,
+});
+const click = (name: string): Action => ({
+  kind: "click",
+  target: { role: "button", name, locator: cand(name).locator },
+});
+const edge = (from: string, name: string, to: string, ms = 100): Transition => ({
+  from: fp(from),
+  to: fp(to),
+  goal: "go",
+  action: click(name),
+  sideEffect: false,
+  requires: false,
+  cost: { medianDurationMs: ms, successRate: 1 },
+  stats: { hits: 1, failures: 0, lastSeen: "2026-12-11T00:00:00.000Z" },
+  decidedBy: "llm",
+});
+
+/** A tiny fake web: (state, clicked button) -> state. Unknown clicks fail like a missing element. */
+function fakeWorld(start: string, moves: Record<string, string>) {
+  let at = start;
+  const visible = (): Candidate[] =>
+    Object.keys(moves)
+      .filter((k) => k.startsWith(`${at}|`))
+      .map((k) => cand(k.split("|")[1] ?? ""));
+  const clicked: string[] = [];
+  const observer = {
+    observe: async (): Promise<Observation> => ({
+      candidates: visible(),
+      state: fp(at),
+      url: "http://t.test/",
+    }),
+  };
+  const actor: Pick<StepActor, "act"> = {
+    act: async ({ exec }) => {
+      const name = /name:'(.*)'/.exec("locator" in exec ? exec.locator : "")?.[1] ?? "";
+      clicked.push(name);
+      at = moves[`${at}|${name}`] ?? at;
+      return { ok: true, durationMs: 5, sideEffect: false };
+    },
+  };
+  return { observer, actor, clicked };
+}
+
+async function setup(edges: Transition[], world: ReturnType<typeof fakeWorld>) {
+  const store = new SqliteGraphStore(":memory:");
+  for (const e of edges) await store.upsertTransition(e);
+  await store.markGoalReached("go", fp("G"));
+  const graph: NavigationGraph = store.loadGraph();
+  const replayer = new Replayer({
+    graph,
+    planner: new RoutePlanner(graph),
+    store,
+    observer: world.observer,
+    runner: new EdgeRunner({ actor: world.actor, variables: {}, logger: silentLogger }),
+    maxReplans: 3,
+    logger: silentLogger,
+  });
+  return { store, replayer };
+}
+
+const signal = new AbortController().signal;
+
+describe("Replayer", () => {
+  it("follows the planned route and records hits", async () => {
+    const edges = [edge("S0", "a", "S1"), edge("S1", "b", "G")];
+    const world = fakeWorld("S0", { "S0|a": "S1", "S1|b": "G" });
+    const { store, replayer } = await setup(edges, world);
+    const out = await replayer.run(toGoal("go"), signal);
+    expect(out).toMatchObject({ status: "success", steps: 2, replans: 0 });
+    expect(out.transitions.map((t) => t.decidedBy)).toEqual(["graph", "graph"]);
+    const [first] = await store.outgoing(fp("S0"));
+    expect(first?.stats).toMatchObject({ hits: 2, failures: 0 });
+  });
+
+  it("re-plans from an unexpected but known state and uses the alternative route", async () => {
+    // Cheap route S0 -a-> S1 -b-> G, but clicking a lands in X; X -c-> G is known.
+    const edges = [
+      edge("S0", "a", "S1", 10),
+      edge("S1", "b", "G", 10),
+      edge("S0", "d", "X", 500),
+      edge("X", "c", "G", 10),
+    ];
+    const world = fakeWorld("S0", { "S0|a": "X", "S0|d": "X", "S1|b": "G", "X|c": "G" });
+    const { store, replayer } = await setup(edges, world);
+    const out = await replayer.run(toGoal("go"), signal);
+    expect(out).toMatchObject({ status: "success", replans: 1 });
+    expect(world.clicked).toEqual(["a", "c"]);
+    const stored = await store.outgoing(fp("S0"));
+    const a = stored.find((t) => transitionKey(t) === transitionKey(edge("S0", "a", "S1")));
+    expect(a?.stats.failures).toBe(1);
+  });
+
+  it("hands over when the element is gone, without acting", async () => {
+    const edges = [edge("S0", "a", "G")];
+    const world = fakeWorld("S0", {});
+    const { store, replayer } = await setup(edges, world);
+    const out = await replayer.run(toGoal("go"), signal);
+    expect(out).toMatchObject({ status: "handoff", steps: 0 });
+    expect(world.clicked).toEqual([]);
+    expect((await store.outgoing(fp("S0")))[0]?.stats.failures).toBe(1);
+  });
+});

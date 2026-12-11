@@ -1,0 +1,101 @@
+[
+  {
+    "from": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "cart"
+    },
+    "goal": "view orders",
+    "action": {
+      "kind": "click",
+      "target": {
+        "role": "tab",
+        "name": "Product #",
+        "locator": "getByRole('tab', { name: 'Product #' })"
+      }
+    },
+    "to": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "product-7"
+    },
+    "sideEffect": false,
+    "requires": false,
+    "cost": {
+      "medianDurationMs": 120,
+      "successRate": 1
+    },
+    "stats": {
+      "hits": 1,
+      "failures": 0,
+      "lastSeen": "2026-12-11T10:00:00.000Z"
+    },
+    "decidedBy": "llm"
+  },
+  {
+    "from": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "product-7"
+    },
+    "goal": "view orders",
+    "action": {
+      "kind": "click",
+      "target": {
+        "role": "button",
+        "name": "Add to cart",
+        "locator": "getByRole('button', { name: 'Add to cart' })"
+      }
+    },
+    "to": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "cart"
+    },
+    "sideEffect": true,
+    "requires": false,
+    "cost": {
+      "medianDurationMs": 120,
+      "successRate": 1
+    },
+    "stats": {
+      "hits": 1,
+      "failures": 0,
+      "lastSeen": "2026-12-11T10:00:00.000Z"
+    },
+    "decidedBy": "llm"
+  },
+  {
+    "from": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "cart"
+    },
+    "goal": "view orders",
+    "action": {
+      "kind": "click",
+      "target": {
+        "role": "button",
+        "name": "Checkout",
+        "locator": "getByRole('button', { name: 'Checkout' })"
+      }
+    },
+    "to": {
+      "version": 1,
+      "origin": "http://localhost:4173",
+      "hash": "checkout"
+    },
+    "sideEffect": false,
+    "requires": false,
+    "cost": {
+      "medianDurationMs": 120,
+      "successRate": 1
+    },
+    "stats": {
+      "hits": 1,
+      "failures": 0,
+      "lastSeen": "2026-12-11T10:00:00.000Z"
+    },
+    "decidedBy": "llm"
+  }
+]

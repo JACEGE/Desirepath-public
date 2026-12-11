@@ -1,0 +1,19 @@
+import { BoxSchema, CandidateActionSchema } from "@desirepath/core";
+import { z } from "zod";
+
+/** Attribute set on every perceived element so the executor can resolve a candidate id. */
+export const ID_ATTRIBUTE = "data-desirepath-id";
+
+/** Shape returned by the in-page script, validated before use. */
+export const RawCandidateSchema = z.object({
+  id: z.string().min(1),
+  role: z.string(),
+  name: z.string(),
+  actions: z.array(CandidateActionSchema).min(1),
+  box: BoxSchema,
+  nth: z.number().int().nonnegative(),
+  count: z.number().int().nonnegative(),
+  xpath: z.string().min(1),
+});
+export type RawCandidate = z.infer<typeof RawCandidateSchema>;
+export const RawCandidatesSchema = z.array(RawCandidateSchema);

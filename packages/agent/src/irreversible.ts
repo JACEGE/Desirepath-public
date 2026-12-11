@@ -1,0 +1,57 @@
+import type { Action, Candidate } from "@desirepath/core";
+
+/** Phrases (en/de) of actions that cannot be undone: buy, pay, send, delete, order. */
+const PHRASES = [
+  "buy",
+  "buy now",
+  "purchase",
+  "pay",
+  "pay now",
+  "place order",
+  "order now",
+  "confirm order",
+  "submit payment",
+  "confirm payment",
+  "delete",
+  "delete account",
+  "remove account",
+  "send",
+  "send message",
+  "kaufen",
+  "jetzt kaufen",
+  "bezahlen",
+  "jetzt bezahlen",
+  "bestellen",
+  "jetzt bestellen",
+  "zahlungspflichtig bestellen",
+  "löschen",
+  "konto löschen",
+  "senden",
+  "absenden",
+  "abschicken",
+];
+
+const LETTER = String.raw`[\p{L}\p{N}]`;
+const PATTERN = new RegExp(
+  `(?<!${LETTER})(${PHRASES.map((p) => p.replace(/ /g, String.raw`\s+`)).join("|")})(?!${LETTER})`,
+  "iu",
+);
+
+/** Returns the matched phrase when the candidate looks irreversible, else undefined. */
+export function irreversibleReason(
+  candidate: Pick<Candidate, "name" | "role">,
+): string | undefined {
+  return PATTERN.exec(candidate.name)?.[1];
+}
+
+/** Asked before an irreversible action runs; resolves true to allow it. */
+export type ConfirmFn = (action: Action) => Promise<boolean>;
+
+/** Default policy: deny unless a confirm callback says yes. */
+export async function isConfirmed(
+  action: Action,
+  confirm: ConfirmFn | undefined,
+): Promise<boolean> {
+  if (!confirm) return false;
+  return confirm(action);
+}

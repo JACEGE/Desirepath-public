@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SPA Tabs Fixture</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 0;
+        padding: 24px;
+      }
+      [role="tablist"] {
+        display: flex;
+        gap: 4px;
+        margin: 12px 0;
+      }
+      [role="tab"] {
+        padding: 8px 14px;
+      }
+      [role="tab"][aria-selected="true"] {
+        font-weight: bold;
+        border-bottom: 3px solid #36c;
+      }
+      button {
+        padding: 6px 12px;
+        margin-right: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>SPA</h1>
+    <button type="button" id="back-btn">Back</button>
+    <div role="tablist" aria-label="Main sections">
+      <button
+        role="tab"
+        id="tab-home"
+        aria-controls="panel-home"
+        aria-selected="false"
+        data-route="home"
+        type="button"
+      >
+        Home
+      </button>
+      <button
+        role="tab"
+        id="tab-products"
+        aria-controls="panel-products"
+        aria-selected="false"
+        data-route="products"
+        type="button"
+      >
+        Products
+      </button>
+      <button
+        role="tab"
+        id="tab-account"
+        aria-controls="panel-account"
+        aria-selected="false"
+        data-route="account"
+        type="button"
+      >
+        Account
+      </button>
+      <button
+        role="tab"
+        id="tab-orders"
+        aria-controls="panel-orders"
+        aria-selected="false"
+        data-route="orders"
+        type="button"
+      >
+        Orders
+      </button>
+    </div>
+
+    <section role="tabpanel" id="panel-home" aria-labelledby="tab-home" hidden>
+      <h2>Home view</h2>
+      <button type="button">Get started</button>
+      <button type="button">Learn more</button>
+    </section>
+    <section role="tabpanel" id="panel-products" aria-labelledby="tab-products" hidden>
+      <h2>Products view</h2>
+      <button type="button">Add product</button>
+      <button type="button">Sort by price</button>
+    </section>
+    <section role="tabpanel" id="panel-account" aria-labelledby="tab-account" hidden>
+      <h2>Account view</h2>
+      <button type="button">Edit profile</button>
+      <button type="button">Change password</button>
+    </section>
+    <section role="tabpanel" id="panel-orders" aria-labelledby="tab-orders" hidden>
+      <h2>Orders view</h2>
+      <button type="button">Track order</button>
+      <button type="button">Reorder</button>
+    </section>
+
+    <script>
+      const ROUTES = ["home", "products", "account", "orders"];
+      function current() {
+        const r = location.hash.replace(/^#\//, "");
+        return ROUTES.includes(r) ? r : "home";
+      }
+      function render() {
+        const r = current();
+        ROUTES.forEach((name) => {
+          document.getElementById("panel-" + name).hidden = name !== r;
+          document.getElementById("tab-" + name).setAttribute("aria-selected", String(name === r));
+        });
+        document.title = "SPA Tabs Fixture - " + r;
+      }
+      document.querySelectorAll("[role=tab]").forEach((t) =>
+        t.addEventListener("click", () => {
+          const target = "#/" + t.dataset.route;
+          if (location.hash !== target) history.pushState({ route: t.dataset.route }, "", target);
+          render();
+        }),
+      );
+      document.getElementById("back-btn").addEventListener("click", () => history.back());
+      window.addEventListener("popstate", render);
+      window.addEventListener("hashchange", render);
+      render();
+    </script>
+  </body>
+</html>

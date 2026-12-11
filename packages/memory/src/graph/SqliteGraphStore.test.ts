@@ -1,0 +1,109 @@
+import { transitionKey } from "@desirepath/core";
+import { describe, expect, it } from "vitest";
+import { edge, fp } from "../testing/builders.js";
+import { LiteralValueError } from "./placeholders.js";
+import { SqliteGraphStore } from "./SqliteGraphStore.js";
+
+describe("SqliteGraphStore", () => {
+  it("round-trips transitions and answers outgoing()", async () => {
+    const store = new SqliteGraphStore(":memory:");
+    const a = edge("home", "cart", { sideEffect: true, requires: true, ms: 250, rate: 0.9 });
+    const b = edge("home", "account");
+    await store.upsertTransition(a);
+    await store.upsertTransition(b);
+    await store.upsertTransition(edge("cart", "home"));
+    const out = await store.outgoing(fp("home"));
+    expect(out).toHaveLength(2);
+    expect(out).toContainEqual(a);
+    expect(await store.outgoing(fp("nowhere"))).toEqual([]);
+    expect(await store.outgoing(fp("home", "http://other.test"))).toEqual([]);
+    store.close();
+  });
+
+  it("merges a re-observed edge instead of duplicating", async () => {
+    const store = new SqliteGraphStore();
+    await store.upsertTransition(edge("a", "b", { ms: 100 }));
+    await store.upsertTransition(edge("a", "b", { ms: 300, sideEffect: true }));
+    const [t] = await store.outgoing(fp("a"));
+    expect(t?.stats.hits).toBe(2);
+    expect(t?.sideEffect).toBe(true);
+    expect(t?.cost.medianDurationMs).toBe(200);
+    expect(store.loadGraph().allTransitions()).toHaveLength(1);
+  });
+
+  it("recordOutcome updates successRate and rolling median", async () => {
+    const store = new SqliteGraphStore();
+    const t = edge("a", "b", { ms: 100 });
+    await store.upsertTransition(t);
+    const key = transitionKey(t);
+    await store.recordOutcome(key, { ok: true, durationMs: 300 });
+    await store.recordOutcome(key, { ok: true, durationMs: 200 });
+    let [cur] = await store.outgoing(fp("a"));
+    expect(cur?.cost.medianDurationMs).toBe(200); // median of 100,300,200
+    expect(cur?.cost.successRate).toBe(1);
+    await store.recordOutcome(key, { ok: false, durationMs: 9999 });
+    [cur] = await store.outgoing(fp("a"));
+    expect(cur?.stats).toMatchObject({ hits: 3, failures: 1 });
+    expect(cur?.cost.successRate).toBeCloseTo(0.75);
+    expect(cur?.cost.medianDurationMs).toBe(200); // failure duration ignored
+  });
+
+  it("keeps only the last 20 durations", async () => {
+    const store = new SqliteGraphStore();
+    const t = edge("a", "b", { ms: 100000 });
+    await store.upsertTransition(t);
+    for (let i = 0; i < 20; i++)
+      await store.recordOutcome(transitionKey(t), { ok: true, durationMs: 10 });
+    const [cur] = await store.outgoing(fp("a"));
+    expect(cur?.cost.medianDurationMs).toBe(10); // the 100000 seed fell out of the window
+  });
+
+  it("ignores outcomes for unknown edges", async () => {
+    const store = new SqliteGraphStore();
+    await expect(
+      store.recordOutcome(transitionKey(edge("x", "y")), { ok: true, durationMs: 1 }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("rejects literal values, accepts placeholders", async () => {
+    const store = new SqliteGraphStore();
+    const fill = (value: string) =>
+      edge("login", "home", {
+        action: { kind: "fill", target: { role: "textbox", name: "Email", locator: "l" }, value },
+      });
+    await expect(store.upsertTransition(fill("me@example.com"))).rejects.toThrow(LiteralValueError);
+    await expect(store.upsertTransition(fill("%email%"))).resolves.toBeUndefined();
+    expect(await store.outgoing(fp("login"))).toHaveLength(1);
+  });
+
+  it("loadGraph restores edges, durations and goal targets", async () => {
+    const store = new SqliteGraphStore();
+    const t = edge("a", "b", { ms: 100 });
+    await store.upsertTransition(t);
+    await store.markGoalReached("login", fp("b"), [fp("a")]);
+    await store.markGoalReached("login", fp("b"), [fp("c")]);
+    const g = store.loadGraph();
+    expect(g.outgoing(fp("a"))).toEqual([t]);
+    const [target] = g.goalTargets("login");
+    expect(target?.state).toEqual(fp("b"));
+    expect(target?.requiredStates).toHaveLength(2);
+    g.recordOutcome(transitionKey(t), { ok: true, durationMs: 300 });
+    expect(g.get(transitionKey(t))?.cost.medianDurationMs).toBe(200);
+  });
+});
+
+describe("SqliteGraphStore sidecar tables", () => {
+  it("keeps the first URL per state and the last goal run, normalizing the goal", async () => {
+    const store = new SqliteGraphStore(":memory:");
+    const state = { version: 1 as const, origin: "http://a.test", hash: "h1" };
+    await store.recordStateUrl({ state, url: "http://a.test/x" });
+    await store.recordStateUrl({ state, url: "http://a.test/y" });
+    expect(await store.stateUrls()).toEqual([{ state, url: "http://a.test/x" }]);
+
+    expect(await store.goalRun("Open  Orders")).toBeUndefined();
+    await store.recordGoalRun("Open  Orders", { steps: 4, durationMs: 900 });
+    await store.recordGoalRun("open orders", { steps: 3, durationMs: 700 });
+    expect(await store.goalRun("OPEN orders")).toEqual({ steps: 3, durationMs: 700 });
+    store.close();
+  });
+});

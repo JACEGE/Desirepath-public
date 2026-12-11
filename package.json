@@ -1,0 +1,27 @@
+{
+  "name": "desirepath",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "vitest run",
+    "lint": "oxlint --deny-warnings",
+    "format": "oxfmt",
+    "check-deps": "node scripts/check-deps.mjs",
+    "loc": "node scripts/loc.mjs",
+    "live": "DESIREPATH_LIVE=1 vitest run packages/agent/src/live --reporter=verbose"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "tsdown": "^0.23.10",
+    "typescript": "^5.8.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@12.29.0"
+}

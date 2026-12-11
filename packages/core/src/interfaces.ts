@@ -1,0 +1,61 @@
+import type { Candidate } from "./candidate.js";
+import type { DecidedBy, Goal } from "./decision.js";
+import type { Route } from "./route.js";
+import type { StateFingerprint } from "./state.js";
+import type { Transition, TransitionKey } from "./transition.js";
+
+/**
+ * Minimal structural slice of a Playwright Page. Core never imports Playwright;
+ * a real Page is assignable to this.
+ */
+export interface PageHandle {
+  url(): string;
+  title(): Promise<string>;
+  /** Evaluate a JS expression/function source in the page and return its JSON-serializable result. */
+  evaluate(script: string): Promise<unknown>;
+  screenshot(options?: { fullPage?: boolean }): Promise<Uint8Array>;
+}
+
+export type MarkedScreenshot = {
+  png: Uint8Array;
+  /** Mark number -> candidate id. */
+  marks: Record<number, string>;
+};
+
+export interface Perceiver {
+  perceive(page: PageHandle, signal: AbortSignal): Promise<Candidate[]>;
+}
+
+export interface GraphStore {
+  upsertTransition(t: Transition): Promise<void>;
+  outgoing(from: StateFingerprint): Promise<Transition[]>;
+  recordOutcome(edge: TransitionKey, outcome: { ok: boolean; durationMs: number }): Promise<void>;
+}
+
+export interface RoutePlanner {
+  /** Resolves to null (never throws) when no route exists. */
+  plan(from: StateFingerprint, goal: Goal): Promise<Route | null>;
+}
+
+export type DecisionRequest = {
+  goal: Goal;
+  state: StateFingerprint;
+  candidates: Candidate[];
+  screenshot?: MarkedScreenshot;
+};
+
+export type DecisionResult =
+  | { kind: "choice"; candidateId: string; confidence: number; decidedBy: DecidedBy }
+  | { kind: "none"; reason: string };
+
+export interface DecisionModel {
+  decide(req: DecisionRequest, signal: AbortSignal): Promise<DecisionResult>;
+}
+
+export interface Ranker {
+  score(goal: Goal, candidates: Candidate[]): Promise<Map<string, number>>;
+}
+
+export interface TextFiller {
+  valueFor(field: Candidate, goal: Goal, variables: Record<string, string>): Promise<string>;
+}

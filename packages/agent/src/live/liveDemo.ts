@@ -1,0 +1,93 @@
+import type { Page } from "playwright";
+import { Agent } from "../Agent.js";
+import type { RunResult } from "../RunResult.js";
+import { createDefaultDeps, type ProviderEnv } from "../providers/index.js";
+
+export type DemoScenario = {
+  name: string;
+  /** Page under fixtures/pages. */
+  page: string;
+  goal: string;
+  /** The goal check for this page (an LLM judge is used when omitted). */
+  isDone?: (page: Page) => Promise<boolean>;
+};
+
+export const SCENARIOS: readonly DemoScenario[] = [
+  {
+    name: "login",
+    page: "login.html",
+    goal: "log in",
+    isDone: (p) => p.getByRole("button", { name: "Log out" }).isVisible(),
+  },
+  {
+    name: "login-modal (LLM goal judge)",
+    page: "login-modal.html",
+    goal: "log in",
+  },
+  {
+    name: "spa-tabs: open orders",
+    page: "spa-tabs.html",
+    goal: "open orders",
+    isDone: (p) => p.getByRole("button", { name: "Track order" }).isVisible(),
+  },
+];
+
+export type DemoRow = { run: number; scenario: string; jevCalls: number; result: RunResult };
+
+const q = (xs: readonly number[], p: number): number => {
+  const sorted = [...xs].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] ?? 0;
+};
+
+/** One printable line per run; never contains key values. */
+export function formatRow({ run, scenario, jevCalls, result }: DemoRow): string {
+  const m = result.metrics;
+  const rungs = Object.entries(m.byRung)
+    .map(([name, n]) => `${name}=${n}`)
+    .join(",");
+  return [
+    `${scenario} #${run}: ${result.success ? "OK" : "FAIL"} (${result.reason})`,
+    `steps=${m.steps} llmCalls=${m.llmCalls} jevCalls=${jevCalls} byRung{${rungs}}`,
+    `step ms p50=${q(m.stepMs, 0.5)} p95=${q(m.stepMs, 0.95)} total=${m.durationMs}ms`,
+    m.recordedSteps === null ? "" : `recorded=${m.recordedSteps} saved=${m.savedSteps}`,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+}
+
+/**
+ * Runs each scenario twice with real providers against a fresh temp DB: run 1 learns (rungs 2-3),
+ * run 2 should replay from the graph with 0 LLM calls.
+ */
+export async function runDemo(args: {
+  env: ProviderEnv;
+  baseUrl: string;
+  dbDir: string;
+  newPage: () => Promise<Page>;
+  report: (line: string) => void;
+}): Promise<DemoRow[]> {
+  const rows: DemoRow[] = [];
+  for (const s of SCENARIOS) {
+    const defaults = createDefaultDeps({ env: args.env });
+    const config = {
+      dbPath: `${args.dbDir}/${s.name.replace(/\W+/g, "-")}.db`,
+      // stand-in credentials for the fixture login form
+      variables: { email: "demo@example.com", password: "demo-password" },
+    };
+    for (const run of [1, 2]) {
+      const page = await args.newPage();
+      await page.goto(`${args.baseUrl}/${s.page}`);
+      const before = defaults.usage.jevCalls;
+      const agent = new Agent(page, config, {
+        ...defaults.deps,
+        isDone: s.isDone,
+      });
+      const result = await agent.run(s.goal);
+      agent.close();
+      const row = { run, scenario: s.name, jevCalls: defaults.usage.jevCalls - before, result };
+      rows.push(row);
+      args.report(formatRow(row));
+    }
+  }
+  return rows;
+}

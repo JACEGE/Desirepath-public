@@ -1,0 +1,92 @@
+import { toGoal } from "@desirepath/core";
+import { describe, expect, it } from "vitest";
+import { candidate } from "../../testing/fixtures.js";
+import { JevClient } from "./JevClient.js";
+import { JevError } from "./JevError.js";
+import { JevRanker, NONE_OPTION } from "./JevRanker.js";
+import { answer, fakeFetch, jsonResponse } from "./fakeFetch.js";
+
+const goal = toGoal("log in");
+const cands = [
+  candidate("c1", "button", "Log in", ["click"]),
+  candidate("c2", "link", "Cart", ["click"]),
+];
+
+function setup(respond: () => Response) {
+  const f = fakeFetch(respond);
+  const ranker = new JevRanker({ client: new JevClient({ apiKey: "k", fetch: f.impl }) });
+  return { f, ranker };
+}
+
+describe("JevRanker", () => {
+  it("builds one choice question and maps probabilities, excluding none", async () => {
+    const { f, ranker } = setup(() =>
+      jsonResponse(answer({ c1: 0.7, c2: 0.1, [NONE_OPTION]: 0.2 })),
+    );
+    const scores = await ranker.score(goal, cands);
+    expect([...scores]).toEqual([
+      ["c1", 0.7],
+      ["c2", 0.1],
+    ]);
+    const body = f.calls[0]?.body;
+    expect(body?.model).toBe("jev-latest");
+    expect(body?.state).toEqual({ goal: "log in" });
+    const q = body?.questions["pick"];
+    expect(q?.type).toBe("choice");
+    expect(q?.criteria["c1"]).toBe('button "Log in" [click]');
+    expect(Object.keys(q?.criteria ?? {})).toEqual(["c1", "c2", NONE_OPTION]);
+  });
+
+  it("omits none when disabled and fills missing probabilities with 0", async () => {
+    const f = fakeFetch(() => jsonResponse(answer({ c1: 1 })));
+    const ranker = new JevRanker({
+      client: new JevClient({ apiKey: "k", fetch: f.impl }),
+      includeNone: false,
+    });
+    const scores = await ranker.score(goal, cands);
+    expect(scores.get("c2")).toBe(0);
+    expect(Object.keys(f.calls[0]?.body.questions["pick"]?.criteria ?? {})).toEqual(["c1", "c2"]);
+  });
+
+  it("makes no request without candidates", async () => {
+    const { f, ranker } = setup(() => jsonResponse(answer({})));
+    expect((await ranker.score(goal, [])).size).toBe(0);
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it("pre-filters more than 255 candidates, keeping goal-relevant ones", async () => {
+    const many = Array.from({ length: 400 }, (_, i) =>
+      candidate(`n${i}`, "link", `Item ${i}`, ["click"]),
+    );
+    many.push(candidate("login", "button", "Log in", ["click"]));
+    const { f, ranker } = setup(() => jsonResponse(answer({ login: 0.9 })));
+    const scores = await ranker.score(goal, many);
+    const criteria = f.calls[0]?.body.questions["pick"]?.criteria ?? {};
+    expect(Object.keys(criteria)).toHaveLength(255);
+    expect(criteria["login"]).toBeDefined();
+    expect(scores.size).toBe(254);
+    expect(scores.get("login")).toBe(0.9);
+  });
+
+  it("never lets a candidate collide with the none key", async () => {
+    const { f, ranker } = setup(() => jsonResponse(answer({ c1: 1 })));
+    await ranker.score(goal, [candidate(NONE_OPTION, "link", "x", ["click"]), ...cands]);
+    expect(Object.keys(f.calls[0]?.body.questions["pick"]?.criteria ?? {})).toEqual([
+      "c1",
+      "c2",
+      NONE_OPTION,
+    ]);
+  });
+
+  it("throws a typed error when the answer is missing or the API fails", async () => {
+    const missing = setup(() =>
+      jsonResponse({ ...answer({ c1: 1 }), answers: { other: answer({}).answers.pick } }),
+    );
+    await expect(missing.ranker.score(goal, cands)).rejects.toBeInstanceOf(JevError);
+    const bad = setup(() => jsonResponse({ detail: "x" }, 400));
+    await expect(bad.ranker.score(goal, cands)).rejects.toMatchObject({
+      kind: "http",
+      status: 400,
+    });
+  });
+});

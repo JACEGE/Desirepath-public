@@ -1,0 +1,62 @@
+import { z } from "zod";
+
+const positiveMs = z.number().int().positive();
+
+export const AgentConfigSchema = z.object({
+  /** Per-rung confidence needed to accept a choice (see decision/thresholds.ts). */
+  thresholds: z
+    .object({
+      ranker: z.number().min(0).max(1).default(0.8),
+      llm: z.number().min(0).max(1).default(0.5),
+      vision: z.number().min(0).max(1).default(0.5),
+    })
+    .prefault({}),
+  timeouts: z
+    .object({
+      /** Perceiving one page state. */
+      perceiveMs: positiveMs.default(5_000),
+      /** One browser action (click/fill/goto ...). */
+      actionMs: positiveMs.default(5_000),
+      /** Waiting for load + DOM quiet after an action. */
+      settleMs: positiveMs.default(5_000),
+      /** Whole run. */
+      runMs: positiveMs.default(120_000),
+    })
+    .prefault({}),
+  /** Adaptive settle after each action: DOM must be mutation-free for quietMs (capped at maxQuietMs). */
+  settle: z
+    .object({
+      quietMs: z.number().int().nonnegative().default(50),
+      maxQuietMs: positiveMs.default(1_500),
+    })
+    .prefault({}),
+  /** goto shortcut edges to every state with a stable URL (docs/decisions/003-self-loops.md, PLAN: Shortcuts). */
+  shortcuts: z
+    .object({
+      enabled: z.boolean().default(true),
+      /** Assumed duration of a goto before it was measured. */
+      gotoDurationMs: positiveMs.default(1_500),
+      /** Optimistic prior success rate until the shortcut was replayed. */
+      successRate: z.number().min(0).max(1).default(0.9),
+    })
+    .prefault({}),
+  /** Re-plans allowed per replay before control goes back to the decision cascade. */
+  maxReplans: z.number().int().nonnegative().default(3),
+  maxSteps: z.number().int().positive().default(15),
+  /** M8 hook: save screenshot + labelled boxes after every step. Off by default. */
+  collectVisionData: z.boolean().default(false),
+  /** SQLite file for the navigation graph; ":memory:" for throwaway runs. */
+  dbPath: z.string().default("desirepath.db"),
+  datasetDir: z.string().default("datasets"),
+  /** Values for form fields, by name (e.g. email, password). Never stored in the graph. */
+  variables: z.record(z.string(), z.string()).default({}),
+  /** Dataset folder name; random when omitted. */
+  runId: z.string().min(1).optional(),
+});
+
+export type AgentConfig = z.output<typeof AgentConfigSchema>;
+export type AgentConfigInput = z.input<typeof AgentConfigSchema>;
+
+export function parseAgentConfig(input: AgentConfigInput = {}): AgentConfig {
+  return AgentConfigSchema.parse(input);
+}

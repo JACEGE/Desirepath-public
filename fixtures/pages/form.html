@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Contact Form Fixture</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 0;
+        padding: 24px;
+        overflow-x: hidden;
+      }
+      main {
+        max-width: 420px;
+      }
+      label {
+        display: block;
+        margin: 12px 0 4px;
+      }
+      input[type="text"],
+      input[type="email"],
+      select,
+      textarea {
+        width: 100%;
+        padding: 6px;
+        box-sizing: border-box;
+      }
+      input[type="checkbox"] {
+        width: auto;
+      }
+      .inline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .inline label {
+        margin: 0;
+      }
+      button {
+        padding: 8px 14px;
+        margin: 12px 8px 0 0;
+      }
+      #offscreen-btn {
+        position: absolute;
+        left: -9999px;
+        top: 0;
+      }
+      #invisible-btn {
+        visibility: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Contact us</h1>
+      <form id="contact-form" action="/contact" method="post">
+        <label for="name">Name</label>
+        <input id="name" name="name" type="text" required />
+
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" required />
+
+        <label for="topic">Topic</label>
+        <select id="topic" name="topic">
+          <option value="general">General question</option>
+          <option value="support">Support</option>
+          <option value="sales">Sales</option>
+        </select>
+
+        <label for="message">Message</label>
+        <textarea id="message" name="message" rows="4" required></textarea>
+
+        <div class="inline">
+          <input id="newsletter" name="newsletter" type="checkbox" />
+          <label for="newsletter">Subscribe to newsletter</label>
+        </div>
+
+        <div id="hidden-wrap" style="display: none">
+          <label for="promo">Promo code</label>
+          <input id="promo" name="promo" type="text" />
+        </div>
+
+        <button type="submit" id="submit-btn" disabled>Submit</button>
+        <button type="button" id="invisible-btn">Invisible action</button>
+      </form>
+      <p id="status" role="status"></p>
+    </main>
+
+    <button type="button" id="offscreen-btn">Offscreen action</button>
+
+    <script>
+      const form = document.getElementById("contact-form");
+      const submit = document.getElementById("submit-btn");
+      function update() {
+        submit.disabled = !(
+          form.name.value.trim() &&
+          form.email.value.trim() &&
+          form.message.value.trim()
+        );
+      }
+      form.addEventListener("input", update);
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await fetch("/api/contact", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: form.name.value,
+              email: form.email.value,
+              topic: form.topic.value,
+            }),
+          });
+        } catch (err) {}
+        document.getElementById("status").textContent = "Thanks, your message was sent.";
+      });
+    </script>
+  </body>
+</html>

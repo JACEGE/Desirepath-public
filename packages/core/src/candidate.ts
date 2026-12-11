@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+export const CandidateActionSchema = z.enum(["click", "fill", "select"]);
+export type CandidateAction = z.infer<typeof CandidateActionSchema>;
+
+export const BoxSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  w: z.number().nonnegative(),
+  h: z.number().nonnegative(),
+});
+export type Box = z.infer<typeof BoxSchema>;
+
+export const CandidateSourceSchema = z.enum(["dom", "vision"]);
+
+/** An interactable element the agent could act on. */
+export const CandidateSchema = z.object({
+  id: z.string().min(1),
+  role: z.string(),
+  name: z.string(),
+  actions: z.array(CandidateActionSchema).min(1),
+  box: BoxSchema,
+  source: CandidateSourceSchema,
+  /** Prefers role+name (getByRole) over XPath. */
+  locator: z.string().min(1),
+});
+export type Candidate = z.infer<typeof CandidateSchema>;
+
+/** The part of a candidate that is persisted in the graph. */
+export const ActionTargetSchema = CandidateSchema.pick({ role: true, name: true, locator: true });
+export type ActionTarget = z.infer<typeof ActionTargetSchema>;
