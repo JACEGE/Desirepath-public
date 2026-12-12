@@ -1,22 +1,17 @@
-import type {
-  Candidate,
-  DecisionModel,
-  DecisionRecord,
-  DecisionResult,
-  Goal,
-  Transition,
-} from "@desirepath/core";
+import type { Candidate, DecisionModel, DecisionResult, Goal } from "@desirepath/core";
 import { OperationAbortedError } from "@desirepath/core";
 import type { DecisionRecorder, Logger } from "@desirepath/decision";
 import type { ActionResolver, ResolvedAction } from "./ActionResolver.js";
 import type { DatasetRecorder } from "./DatasetRecorder.js";
 import type { GoalChecker } from "./GoalChecker.js";
-import { MAX_STALLED_STEPS, RunHistory, statusSignature } from "./RunHistory.js";
+import { LoopGuard } from "./LoopGuard.js";
+import { MAX_STALLED_STEPS } from "./RunHistory.js";
 import type { LoopOutcome } from "./RunResult.js";
-import { avoidKey } from "./avoidKey.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { StepActor } from "./StepActor.js";
 import type { TraceRecorder } from "./TraceRecorder.js";
+import { storeDecision } from "./storeDecision.js";
+import { toTransition } from "./toTransition.js";
 import { type ConfirmFn, irreversibleReason, isConfirmed } from "./irreversible.js";
 
 export type StepLoopParts = {
@@ -36,10 +31,8 @@ export type StepLoopParts = {
 type Tally = {
   llmCalls: number;
   steps: number;
-  blocked: Set<string>;
-  avoid: ReadonlySet<string>;
+  guard: LoopGuard;
   denied: boolean;
-  history: RunHistory;
 };
 const STALLED_REASON = `no progress: ${MAX_STALLED_STEPS} steps in a row had no visible effect`;
 type ChoiceDecision = Extract<DecisionResult, { kind: "choice" }>;
@@ -65,15 +58,15 @@ export class StepLoop {
     const tally: Tally = {
       llmCalls: 0,
       steps: 0,
-      blocked: start.blocked ?? new Set(),
-      avoid: start.avoid ?? new Set(),
+      guard: new LoopGuard(start.blocked, start.avoid),
       denied: false,
-      history: new RunHistory(),
     };
     const maxSteps = start.maxSteps ?? this.parts.maxSteps;
     let reason = "max steps reached";
     let success = false;
-    let observation = start.observation ?? (await this.parts.observer.observe(signal));
+    let observation = start.observation
+      ? await this.parts.observer.enrich(start.observation, signal)
+      : await this.parts.observer.observe(signal);
     await this.parts.dataset.capture(0);
     for (let i = 0; i <= maxSteps; i++) {
       const check = await this.parts.checker.check(
@@ -111,15 +104,10 @@ export class StepLoop {
     signal: AbortSignal,
   ): Promise<StepOutcome> {
     const { goal, observation, tally } = args;
-    const open = observation.candidates.filter(
-      (c) =>
-        !tally.blocked.has(blockKey(observation, c)) &&
-        !tally.avoid.has(avoidKey(observation.state, c.locator)) &&
-        !tally.history.alreadyDone(observation, c),
-    );
+    const open = tally.guard.open(observation);
     if (open.length === 0) return { kind: "stop", reason: "no actionable candidates left" };
     const decision = await this.parts.decision.decide(
-      { goal, state: observation.state, candidates: open, history: tally.history.recent() },
+      { goal, state: observation.state, candidates: open, history: tally.guard.history.recent() },
       signal,
     );
     if (decision.kind === "none")
@@ -127,10 +115,16 @@ export class StepLoop {
     if (decision.decidedBy === "llm" || decision.decidedBy === "vision") tally.llmCalls += 1;
     const candidate = decision.candidate ?? open.find((c) => c.id === decision.candidateId);
     if (!candidate) return { kind: "stop", reason: `unknown candidate ${decision.candidateId}` };
-    await this.storeDecision({ goal, observation, open, decision, candidate });
+    await storeDecision(this.parts.decisionRecorder, this.parts.logger, {
+      goal,
+      observation,
+      open,
+      decision,
+      candidate,
+    });
     const block = (why: string): StepOutcome => {
       this.parts.logger.warn(why, { candidate: candidate.name });
-      tally.blocked.add(blockKey(observation, candidate));
+      tally.guard.block(observation, candidate);
       return { kind: "next", observation };
     };
     const resolved = await this.parts.resolver
@@ -168,7 +162,7 @@ export class StepLoop {
     if (!outcome.ok) return args.block(`action failed: ${outcome.error}`);
     tally.steps += 1;
     const next = await this.parts.observer.observe(signal);
-    const progress = tally.history.record({
+    const progress = tally.guard.history.record({
       from: observation,
       to: next,
       candidate,
@@ -186,8 +180,8 @@ export class StepLoop {
         decidedBy: args.decision.decidedBy,
       }),
     );
-    if (tally.history.isStalled) return { kind: "stop", reason: STALLED_REASON };
-    if (!progress) tally.blocked.add(blockKey(observation, candidate));
+    if (tally.guard.history.isStalled) return { kind: "stop", reason: STALLED_REASON };
+    if (!progress) tally.guard.block(observation, candidate);
     return { kind: "next", observation: next };
   }
 
@@ -201,59 +195,4 @@ export class StepLoop {
     });
     return ok;
   }
-
-  private async storeDecision(args: {
-    goal: Goal;
-    observation: Observation;
-    open: Candidate[];
-    decision: { candidateId: string; confidence: number; decidedBy: string };
-    candidate: Candidate;
-  }): Promise<void> {
-    const { decision } = args;
-    const recorder = this.parts.decisionRecorder;
-    if (!recorder || (decision.decidedBy !== "llm" && decision.decidedBy !== "ranker")) return;
-    const record: DecisionRecord = {
-      state: args.observation.state,
-      goal: args.goal,
-      candidates: args.open,
-      chosenId: args.candidate.id,
-      decidedBy: decision.decidedBy,
-      confidence: decision.confidence,
-    };
-    await recorder.record(record).catch((error: unknown) => {
-      this.parts.logger.warn("could not store decision record", { error: String(error) });
-    });
-  }
-}
-
-/**
- * "This did nothing" holds for one state AND one set of field states: filling/checking anything
- * changes the signature and so re-opens every candidate that was blocked before (e.g. Sign in
- * clicked on an empty form). On vision pages the whole-screenshot signature is part of the key too, so
- * a click whose only effect lies outside every detected box (a drawn shape) also re-opens the blocks.
- * The alert text of a rejected submit is deliberately not an effect.
- */
-function blockKey(observation: Observation, candidate: Candidate): string {
-  return `${observation.state.hash}|${candidate.locator}|${statusSignature(observation)}|${observation.frame ?? ""}`;
-}
-
-function toTransition(args: {
-  goal: Goal;
-  from: Observation;
-  to: Observation;
-  resolved: ResolvedAction;
-  outcome: { durationMs: number; sideEffect: boolean };
-  decidedBy: Transition["decidedBy"];
-}): Transition {
-  return {
-    from: args.from.state,
-    goal: args.goal,
-    action: args.resolved.action,
-    to: args.to.state,
-    sideEffect: args.outcome.sideEffect,
-    requires: false,
-    cost: { medianDurationMs: args.outcome.durationMs, successRate: 1 },
-    stats: { hits: 1, failures: 0, lastSeen: new Date().toISOString() },
-    decidedBy: args.decidedBy,
-  };
 }

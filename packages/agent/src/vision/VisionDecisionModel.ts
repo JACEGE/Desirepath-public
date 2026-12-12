@@ -1,8 +1,6 @@
+import { DEFAULT_MAX_CANDIDATES } from "@desirepath/decision";
 import type { Candidate, DecisionModel, DecisionRequest, DecisionResult } from "@desirepath/core";
 import type { VisionFrame, VisionSession } from "./VisionSession.js";
-
-/** At most this many boxes are marked and listed (same cap as LlmDecisionModel's default). */
-const MAX_MARKS = 100;
 
 /**
  * Rung 4: set-of-marks. Uses the frame the observer already captured (DOM-less page) or takes a
@@ -23,10 +21,7 @@ export class VisionDecisionModel implements DecisionModel {
   async decide(req: DecisionRequest, signal: AbortSignal): Promise<DecisionResult> {
     const frame = await this.frameFor(req, signal);
     if (!frame) return { kind: "none", reason: "vision unavailable" };
-    const open = new Set(req.candidates.map((c) => c.id));
-    const fromVision = req.candidates.some((c) => c.source === "vision");
-    const wanted = fromVision ? frame.candidates.filter((c) => open.has(c.id)) : frame.candidates;
-    const candidates = wanted.slice(0, MAX_MARKS);
+    const candidates = this.offered(req, frame);
     const screenshot = await this.screenshotFor(frame, candidates);
     const result = await this.inner.decide({ ...req, candidates, screenshot }, signal);
     if (result.kind === "none") return result;
@@ -34,8 +29,26 @@ export class VisionDecisionModel implements DecisionModel {
     return candidate ? { ...result, candidate } : result;
   }
 
+  /**
+   * What the model may pick. Hybrid page (DOM candidates + visual extras): exactly the offered
+   * list, DOM and visual, marked together. Vision-only page: the frame's boxes still offered.
+   * DOM page the text rungs gave up on: all the frame's boxes. Capped, visual ones kept first.
+   */
+  private offered(req: DecisionRequest, frame: VisionFrame): Candidate[] {
+    const dom = req.candidates.filter((c) => c.source === "dom");
+    const visual = req.candidates.filter((c) => c.source === "vision");
+    if (visual.length === 0) return frame.candidates.slice(0, DEFAULT_MAX_CANDIDATES);
+    if (dom.length === 0) {
+      const open = new Set(visual.map((c) => c.id));
+      return frame.candidates.filter((c) => open.has(c.id)).slice(0, DEFAULT_MAX_CANDIDATES);
+    }
+    return [...dom.slice(0, Math.max(0, DEFAULT_MAX_CANDIDATES - visual.length)), ...visual];
+  }
+
   private screenshotFor(frame: VisionFrame, shown: readonly Candidate[]) {
-    const same = shown.length === frame.candidates.length;
+    const same =
+      shown.length === frame.candidates.length &&
+      shown.every((c, i) => c.id === frame.candidates[i]?.id);
     return same ? frame.screenshot : this.session.remark(frame, shown);
   }
 

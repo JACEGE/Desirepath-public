@@ -38,6 +38,16 @@ export const SCENARIOS: readonly DemoScenario[] = [
     goal: "draw a red rectangle and save",
     isDone: (p) => p.evaluate("window.__result?.saved === true").then(Boolean),
   },
+  {
+    // Mixed page: a DOM form (name, email, a decoy "Continue" link) plus a "Pay now" button inside an
+    // iframe DOM perception cannot enter. Needs the UI-DETR ONNX model: hybrid perception adds the button
+    // as a visual candidate (docs/decisions/007-hybrid-perception.md). Same-origin frame here; the tests use
+    // a cross-origin one. Run 2 must replay with 0 model calls (the detector runs once, for the xy edge).
+    name: "mixed-checkout (hybrid perception)",
+    page: "mixed-checkout.html",
+    goal: "fill in name and email and pay",
+    isDone: (p) => p.evaluate("window.__result?.paid === true").then(Boolean),
+  },
 ];
 
 export type DemoRow = { run: number; scenario: string; jevCalls: number; result: RunResult };
@@ -76,7 +86,9 @@ export async function runDemo(args: {
   report: (line: string) => void;
 }): Promise<DemoRow[]> {
   const rows: DemoRow[] = [];
-  for (const s of SCENARIOS) {
+  // DESIREPATH_SCENARIO=<substring> runs only the matching scenarios (e.g. "mixed-checkout").
+  const only = args.env["DESIREPATH_SCENARIO"];
+  for (const s of SCENARIOS.filter((x) => !only || x.name.includes(only))) {
     const defaults = createDefaultDeps({
       env: args.env,
       logger: { warn: (m) => args.report(`warn: ${m}`) },
@@ -84,7 +96,7 @@ export async function runDemo(args: {
     const config = {
       dbPath: `${args.dbDir}/${s.name.replace(/\W+/g, "-")}.db`,
       // stand-in credentials for the fixture login form
-      variables: { email: "demo@example.com", password: "demo-password" },
+      variables: { name: "Demo User", email: "demo@example.com", password: "demo-password" },
     };
     for (const run of [1, 2]) {
       const page = await args.newPage();

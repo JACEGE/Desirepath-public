@@ -5,6 +5,7 @@ import type { StateUrlLog } from "./StateUrlLog.js";
 
 export type Observation = {
   candidates: Candidate[];
+  /** Fingerprint of the page as the DOM (or, on DOM-less pages, the detector) sees it; visual extras are not in it. */
   state: StateFingerprint;
   url: string;
   /**
@@ -12,17 +13,32 @@ export type Observation = {
    * fingerprint (pixels flicker); the loop guard only compares it to see that a click did something.
    */
   frame?: string;
+  /** Hybrid perception already ran on this observation (visual candidates added if there were any). */
+  enriched?: boolean;
 };
 
-/** A perceiver that may know the pixel signature of what it just perceived (FallbackPerceiver). */
-export type FrameAware = { frameSignature?(): string | undefined };
+/** A perceiver that may know the pixel signature of what it just perceived and add visual candidates. */
+export type Augmenting = {
+  frameSignature?(): string | undefined;
+  augment?(
+    page: Page,
+    candidates: readonly Candidate[],
+    signal: AbortSignal,
+  ): Promise<readonly Candidate[]>;
+};
+
+export type StateObserverOptions = {
+  urls?: StateUrlLog;
+  /** Run hybrid perception in observe() (the decision loop). Replay leaves it off and calls enrich() on demand. */
+  hybrid?: boolean;
+};
 
 /** perceive + fingerprint: the agent's view of "where am I". Optionally logs each state's URL. */
 export class StateObserver {
   constructor(
     private readonly page: Page,
-    private readonly perceiver: Perceiver & FrameAware,
-    private readonly urls?: StateUrlLog,
+    private readonly perceiver: Perceiver & Augmenting,
+    private readonly options: StateObserverOptions = {},
   ) {}
 
   async observe(signal: AbortSignal): Promise<Observation> {
@@ -35,7 +51,24 @@ export class StateObserver {
       url,
       ...(frame === undefined ? {} : { frame }),
     };
-    this.urls?.note(observation);
-    return observation;
+    this.options.urls?.note(observation);
+    return this.options.hybrid ? this.enrich(observation, signal) : observation;
+  }
+
+  /**
+   * Adds the visual candidates DOM perception cannot see (hybrid perception). The fingerprint stays
+   * the DOM one, so replay needs no detector to recognize a known state. Idempotent.
+   */
+  async enrich(observation: Observation, signal: AbortSignal): Promise<Observation> {
+    if (observation.enriched || !this.perceiver.augment) return observation;
+    const all = await this.perceiver.augment(this.page, observation.candidates, signal);
+    if (all === observation.candidates) return { ...observation, enriched: true };
+    const frame = this.perceiver.frameSignature?.();
+    return {
+      ...observation,
+      candidates: [...all],
+      enriched: true,
+      ...(frame === undefined ? {} : { frame }),
+    };
   }
 }

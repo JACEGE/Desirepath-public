@@ -5,7 +5,7 @@ import type { LoopStart } from "./StepLoop.js";
 import type { LoopOutcome } from "./RunResult.js";
 import type { RecoveryNavigator } from "./RecoveryNavigator.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
-import { avoidKey } from "./avoidKey.js";
+import { avoidKey } from "./candidateKeys.js";
 import { type RecoveryTarget, recoveryTargets } from "./recoveryTargets.js";
 
 export type RecoveryPolicyOptions = {

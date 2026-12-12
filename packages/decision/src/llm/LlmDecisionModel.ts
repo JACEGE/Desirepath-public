@@ -12,9 +12,12 @@ import { DECIDE_SYSTEM, VISION_SYSTEM, decideUserText, visionUserText } from "./
 import { LlmChoiceSchema, LlmMarkSchema } from "./schemas.js";
 import { askStructured } from "./structured.js";
 
+/** Candidates shown to the model unless configured otherwise. */
+export const DEFAULT_MAX_CANDIDATES = 100;
+
 export type LlmDecisionOptions = {
   model: LanguageModel;
-  /** Candidates shown to the model (default 100); the rest cannot be chosen. */
+  /** Candidates shown to the model (default {@link DEFAULT_MAX_CANDIDATES}); the rest cannot be chosen. */
   maxCandidates?: number;
   /** Override the reported rung; default "vision" when a screenshot is sent, else "llm". */
   decidedBy?: DecidedBy;
@@ -28,7 +31,7 @@ export class LlmDecisionModel implements DecisionModel {
   private readonly maxCandidates: number;
 
   constructor(private readonly options: LlmDecisionOptions) {
-    this.maxCandidates = options.maxCandidates ?? 100;
+    this.maxCandidates = options.maxCandidates ?? DEFAULT_MAX_CANDIDATES;
   }
 
   async decide(req: DecisionRequest, signal: AbortSignal): Promise<DecisionResult> {

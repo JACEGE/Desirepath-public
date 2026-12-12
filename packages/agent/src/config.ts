@@ -51,6 +51,14 @@ export const AgentConfigSchema = z.object({
       escalate: z.boolean().default(true),
     })
     .prefault({}),
+  /** Visual candidates next to DOM ones (docs/decisions/007-hybrid-perception.md). */
+  hybrid: z
+    .object({
+      mode: z.enum(["auto", "always", "off"]).default("auto"),
+      /** Visual candidates added to one state at most. */
+      maxExtras: z.number().int().positive().default(12),
+    })
+    .prefault({}),
   /** Re-plans allowed per replay before control goes back to the decision cascade. */
   maxReplans: z.number().int().nonnegative().default(3),
   maxSteps: z.number().int().positive().default(15),

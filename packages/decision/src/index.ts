@@ -5,7 +5,11 @@ export type { DecisionRecorder } from "./DecisionRecorder.js";
 export { JsonlDecisionRecorder } from "./JsonlDecisionRecorder.js";
 export { MemoryDecisionRecorder } from "./MemoryDecisionRecorder.js";
 export type { PlaceholderTextFiller, TextFill } from "./TextFill.js";
-export { LlmDecisionModel, type LlmDecisionOptions } from "./llm/LlmDecisionModel.js";
+export {
+  DEFAULT_MAX_CANDIDATES,
+  LlmDecisionModel,
+  type LlmDecisionOptions,
+} from "./llm/LlmDecisionModel.js";
 export { LlmGoalJudge, type GoalJudge, type GoalVerdict } from "./llm/LlmGoalJudge.js";
 export { LlmTextFiller } from "./llm/LlmTextFiller.js";
 export { matchVariable, placeholderFor } from "./llm/variableMatch.js";

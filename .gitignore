@@ -12,3 +12,4 @@ datasets/
 *.db-shm
 *.db-wal
 *.db-journal
+.bench/

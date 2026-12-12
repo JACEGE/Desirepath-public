@@ -26,7 +26,7 @@ export function buildRecovery(args: {
   const actor = buildStepActor(page, config, { logger });
   const navigator = new RecoveryNavigator({
     actor,
-    observer: new StateObserver(page, buildPerceiver(config, deps), urls),
+    observer: new StateObserver(page, buildPerceiver(config, deps), { urls }),
     runner: new EdgeRunner({ actor, variables: config.variables, confirm: deps.confirm, logger }),
     store,
   });

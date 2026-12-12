@@ -54,6 +54,7 @@ function fakeWorld(start: string, moves: Record<string, string>) {
       state: fp(at),
       url: "http://t.test/",
     }),
+    enrich: async (o: Observation) => o,
   };
   const actor: Pick<StepActor, "act"> = {
     act: async ({ exec }) => {
@@ -123,5 +124,16 @@ describe("Replayer", () => {
     expect(out).toMatchObject({ status: "handoff", steps: 0 });
     expect(world.clicked).toEqual([]);
     expect((await store.outgoing(fp("S0")))[0]?.stats.failures).toBe(1);
+  });
+
+  it("hands over after a missing step instead of repeating the self-loops in front of it", async () => {
+    // Route: fill-like self-loop f, then a -> G. "a" is not on the page, so the route cannot finish;
+    // re-planning yields the same route, which must not run f again.
+    const edges = [{ ...edge("S0", "f", "S0"), sideEffect: true }, edge("S0", "a", "G")];
+    const world = fakeWorld("S0", { "S0|f": "S0" });
+    const { replayer } = await setup(edges, world);
+    const out = await replayer.run(toGoal("go"), signal);
+    expect(out).toMatchObject({ status: "handoff", reason: "route step failed" });
+    expect(world.clicked).toEqual(["f"]);
   });
 });

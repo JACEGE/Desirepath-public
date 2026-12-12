@@ -1,15 +1,30 @@
 import type { Candidate, PageHandle, Perceiver } from "@desirepath/core";
+import { blindRegions, probeBlindSpots } from "@desirepath/perception";
+import { uncoveredVisual } from "./uncovered.js";
 import type { VisionSession } from "./VisionSession.js";
+
+/**
+ * Hybrid perception settings. `auto`: the detector only runs when the page has a blind spot (frame,
+ * canvas, custom element, pointer-only element without a DOM candidate) and only boxes inside one
+ * are added. `always`: detector on every augmented state, every uncovered box is added (noisy, for
+ * measuring). `off`: DOM first, vision only when the DOM is empty.
+ */
+export type HybridOptions = { mode: "auto" | "always" | "off"; maxExtras: number };
+
+const OFF: HybridOptions = { mode: "off", maxExtras: 0 };
 
 /**
  * DOM perception first; when the DOM yields no candidates at all (canvas, remote desktop) the page
  * is perceived visually instead: UI-DETR boxes as `xy=` candidates named by region signature.
- * Without a usable detector it returns the (empty) DOM result, so vision stays optional.
+ * `augment` additionally adds the visual candidates DOM perception cannot see to a non-empty DOM
+ * list (docs/decisions/007-hybrid-perception.md). Without a usable detector both return the DOM
+ * result, so vision stays optional.
  */
 export class FallbackPerceiver implements Perceiver {
   constructor(
     private readonly dom: Perceiver,
     private readonly session: VisionSession,
+    private readonly hybrid: HybridOptions = OFF,
   ) {}
 
   /** Pixel signature of the latest visual perception; undefined when the DOM was used. */
@@ -25,5 +40,30 @@ export class FallbackPerceiver implements Perceiver {
     }
     const frame = await this.session.capture(page, signal);
     return frame?.candidates ?? candidates;
+  }
+
+  /** DOM candidates plus the uncovered visual ones; the input itself when there is nothing to add. */
+  async augment(
+    page: PageHandle,
+    candidates: readonly Candidate[],
+    signal: AbortSignal,
+  ): Promise<readonly Candidate[]> {
+    const dom = candidates.filter((c) => c.source === "dom");
+    if (this.hybrid.mode === "off" || dom.length === 0) return candidates;
+    let regions: ReturnType<typeof blindRegions> | undefined;
+    if (this.hybrid.mode === "auto") {
+      regions = blindRegions(await probeBlindSpots(page), dom);
+      if (regions.length === 0) return candidates;
+    }
+    const frame = await this.session.capture(page, signal);
+    const extras = uncoveredVisual(frame?.candidates ?? [], dom, regions).slice(
+      0,
+      this.hybrid.maxExtras,
+    );
+    if (extras.length === 0) {
+      this.session.discard();
+      return candidates;
+    }
+    return [...candidates, ...extras];
   }
 }

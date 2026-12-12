@@ -1,22 +1,11 @@
 import type { Candidate, HistoryEntry } from "@desirepath/core";
 import type { ResolvedAction } from "./ActionResolver.js";
 import type { Observation } from "./StateObserver.js";
+import { statusSignature } from "./candidateKeys.js";
 
 const SHOWN_STEPS = 10;
 /** Consecutive steps without any visible effect before the run gives up. */
 export const MAX_STALLED_STEPS = 3;
-
-/**
- * Stable summary of everything that can change without the fingerprint changing (field states).
- * Also the "form contents" part of a block key: a click that did nothing is only known to do
- * nothing GIVEN these states (an empty-form submit says nothing about the filled form).
- */
-export function statusSignature(observation: Observation): string {
-  return observation.candidates
-    .map((c) => `${c.role}|${c.name}|${JSON.stringify(c.status ?? {})}`)
-    .sort()
-    .join("\n");
-}
 
 function isValueAction(kind: string): boolean {
   return kind === "fill" || kind === "select";

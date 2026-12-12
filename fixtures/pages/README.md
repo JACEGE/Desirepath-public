@@ -173,3 +173,13 @@ Title "Dead End Fixture". Hash views `#/pricing`, `#/support`, `#/guide` (no has
 | pricing | Pricing      | Request quote (no effect; no Back, no way out except reloading the entry) |
 | support | Support      | Open ticket (no effect; same dead end)                                    |
 | guide   | Guide        | Mark as read (the goal view of "read the guide")                          |
+
+## mixed-checkout.html (+ mixed-checkout-frame.html)
+
+Title "Mixed Checkout Fixture". Forces hybrid perception (docs/decisions/007-hybrid-perception.md): a normal DOM form plus a decisive control DOM perception cannot see.
+
+DOM candidates: textbox Name, textbox Email, link "Continue" (decoy: `href="#continue"`, shows "Shipping options are not available yet." and does nothing useful). The "Pay now" button (green, 280x56 at 20,22 inside the frame) lives in `<iframe id="pay-frame">` whose document is `mixed-checkout-frame.html`; the page loads it from `?frame=<url>`, so tests serve the frame from a second origin/port (cross-origin: the parent cannot read it, DOM perception only sees the top document). Without the parameter it loads the same-origin copy (still invisible to perception).
+
+The frame button posts `{type:"pay"}` to the parent. With Name and Email filled the parent sets `window.__result = { paid: true, name, email }`, shows `<p role=status>` "Payment received" and reveals the link "Download receipt" (a new DOM candidate, so the state changes). With either empty it only shows "Enter your name and email first." (`window.__result` stays null). `window.__clicks` records "continue".
+
+Goal "fill in name and email and pay": fill Name, fill Email, click the frame button (3 steps; the last edge is a vision `xy=` edge). Real UI-DETR on this page (1280x720): the auto-mode extra is the "Pay now" label box (~94x37) inside the frame; `always` mode adds the heading and further text boxes.

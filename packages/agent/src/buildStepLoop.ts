@@ -35,7 +35,7 @@ export function buildStepLoop(args: {
     threshold: r.threshold ?? (r.name === "graph" ? 1 : config.thresholds[r.name]),
   }));
   return new StepLoop({
-    observer: new StateObserver(page, perceiver, collect?.urls),
+    observer: new StateObserver(page, perceiver, { urls: collect?.urls, hybrid: true }),
     decision: new DecisionCascade({ rungs, logger }),
     resolver: new ActionResolver(deps.textFiller, config.variables),
     actor: buildStepActor(page, config, { logger, clock: collect?.clock }),

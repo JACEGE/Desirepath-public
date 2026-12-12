@@ -9,6 +9,7 @@ import {
 import type { Logger } from "@desirepath/decision";
 import type { NavigationGraph, RoutePlanner, SqliteGraphStore } from "@desirepath/memory";
 import { type EdgeRun, EdgeRunner } from "./EdgeRunner.js";
+import { isVisualEdge } from "./replayTarget.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 
 export type ReplayOutcome = {
@@ -26,7 +27,7 @@ export type ReplayerOptions = {
   graph: NavigationGraph;
   planner: Pick<RoutePlanner, "plan">;
   store: Pick<SqliteGraphStore, "recordOutcome" | "upsertTransition">;
-  observer: Pick<StateObserver, "observe">;
+  observer: Pick<StateObserver, "observe" | "enrich">;
   runner: EdgeRunner;
   maxReplans: number;
   logger: Logger;
@@ -95,9 +96,11 @@ export class Replayer {
   }
 
   private cannotFollow(route: Route | null, run: RunState): string | undefined {
-    const first = route?.steps[0];
-    if (!first) return "no known route";
-    if (run.progress.failed.has(transitionKey(first))) return "route step failed";
+    if (!route?.steps[0]) return "no known route";
+    // Any step that already failed this run would fail again (and the fills before it would repeat).
+    if (route.steps.some((step) => run.progress.failed.has(transitionKey(step)))) {
+      return "route step failed";
+    }
     return run.replans > this.o.maxReplans ? "too many re-plans" : undefined;
   }
 
@@ -121,6 +124,8 @@ export class Replayer {
   ): Promise<Followed> {
     let { observation } = args;
     for (const edge of args.route.steps) {
+      // A visual edge needs the detector's boxes; pure DOM edges never do.
+      if (isVisualEdge(edge)) observation = await this.o.observer.enrich(observation, signal);
       const run = await this.o.runner.run({ edge, observation }, signal);
       if (run.kind === "unresolvable") {
         return { kind: "handoff", observation, why: run.why };

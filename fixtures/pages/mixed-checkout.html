@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mixed Checkout Fixture</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        font-family: sans-serif;
+      }
+      label {
+        display: block;
+        margin: 12px 0 4px;
+      }
+      input {
+        width: 280px;
+        padding: 6px;
+      }
+      #continue {
+        display: inline-block;
+        margin: 16px 0;
+      }
+      #pay-frame {
+        display: block;
+        width: 320px;
+        height: 100px;
+        border: 0;
+        margin-top: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Checkout</h1>
+    <label for="name">Name</label>
+    <input id="name" name="name" autocomplete="off" />
+    <label for="email">Email</label>
+    <input id="email" name="email" autocomplete="off" />
+    <a id="continue" href="#continue">Continue</a>
+    <p id="notice" hidden></p>
+    <!-- The real payment button lives inside this frame; tests serve it from another origin. -->
+    <iframe id="pay-frame" title=""></iframe>
+    <p id="result" role="status" hidden></p>
+    <a id="receipt" href="#receipt" hidden>Download receipt</a>
+    <script>
+      // ?frame=<url of mixed-checkout-frame.html on another origin>; same origin when omitted.
+      const frameUrl =
+        new URLSearchParams(location.search).get("frame") ?? "mixed-checkout-frame.html";
+      document.getElementById("pay-frame").src = frameUrl;
+      window.__result = null;
+      window.__clicks = [];
+      const notice = document.getElementById("notice");
+      document.getElementById("continue").addEventListener("click", (e) => {
+        e.preventDefault();
+        window.__clicks.push("continue");
+        notice.hidden = false;
+        notice.textContent = "Shipping options are not available yet.";
+      });
+      window.addEventListener("message", (e) => {
+        if (e.data?.type !== "pay") return;
+        const name = document.getElementById("name").value.trim();
+        const email = document.getElementById("email").value.trim();
+        if (!name || !email) {
+          notice.hidden = false;
+          notice.textContent = "Enter your name and email first.";
+          return;
+        }
+        window.__result = { paid: true, name, email };
+        const result = document.getElementById("result");
+        result.hidden = false;
+        result.textContent = "Payment received";
+        document.getElementById("receipt").hidden = false;
+      });
+    </script>
+  </body>
+</html>

@@ -1,4 +1,4 @@
-import type { Action, ActionTarget, Candidate } from "@desirepath/core";
+import type { Action, ActionTarget, Candidate, Transition } from "@desirepath/core";
 import { normalizeName } from "@desirepath/memory";
 import type { ExecStep } from "./Executor.js";
 
@@ -19,7 +19,24 @@ export function findCandidate(
   const similar = candidates.filter(
     (c) => c.role === target.role && normalizeName(c.name) === wanted,
   );
-  return similar.length === 1 ? similar[0] : undefined;
+  if (similar.length === 1) return similar[0];
+  return isVisualTarget(target) ? onlyVisual(candidates) : undefined;
+}
+
+/** A stored detector-box target (`xy=` locator): neither its position nor its region signature is stable. */
+function isVisualTarget(target: ActionTarget): boolean {
+  return target.locator.startsWith("xy=");
+}
+
+/**
+ * The detector's box around the same control shifts with the layout (a notice above the frame, a
+ * different crop) so xy and region signature of a stored box rarely match exactly. When the live
+ * page offers exactly one visual candidate it is the control (replay verifies the resulting state);
+ * several are ambiguous and mean no match.
+ */
+function onlyVisual(candidates: readonly Candidate[]): Candidate | undefined {
+  const visual = candidates.filter((c) => c.source === "vision");
+  return visual.length === 1 ? visual[0] : undefined;
 }
 
 const PLACEHOLDER = /^%([A-Za-z][A-Za-z0-9_]*)%$/;
@@ -42,4 +59,9 @@ export function elementExec(
   return action.kind === "click"
     ? { kind: "click", locator: candidate.locator }
     : { kind: action.kind, locator: candidate.locator, value: value ?? "" };
+}
+
+/** A stored click/fill on a detector box (`xy=` locator): replaying it needs the live boxes. */
+export function isVisualEdge(edge: Transition): boolean {
+  return "target" in edge.action && isVisualTarget(edge.action.target);
 }

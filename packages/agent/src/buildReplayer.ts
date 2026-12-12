@@ -27,7 +27,7 @@ export function buildReplayer(args: {
     graph,
     planner: new RoutePlanner(graph),
     store,
-    observer: new StateObserver(page, perceiver, collect?.urls),
+    observer: new StateObserver(page, perceiver, { urls: collect?.urls }),
     runner: new EdgeRunner({ actor, variables: config.variables, confirm: deps.confirm, logger }),
     maxReplans: config.maxReplans,
     logger,
