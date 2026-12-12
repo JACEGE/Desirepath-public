@@ -29,6 +29,8 @@ async function monitored(act: () => Promise<void>) {
 describe("SideEffectMonitor", () => {
   it("login submit: cookie + POST + submit", async () => {
     await page.goto(`${server.baseUrl}/login.html`);
+    await page.getByRole("textbox", { name: "Email" }).fill("me@example.com");
+    await page.getByRole("textbox", { name: "Password" }).fill("hunter2");
     const report = await monitored(async () => {
       await page.getByRole("button", { name: "Sign in" }).click();
       await page.locator("#dashboard-view").waitFor();
@@ -38,6 +40,16 @@ describe("SideEffectMonitor", () => {
     expect(report.formSubmitted).toBe(true);
     expect(report.storageChanged).toBe(false);
     expect(report.sideEffect).toBe(true);
+  });
+
+  it("invalid login submit has no side effects", async () => {
+    await page.goto(`${server.baseUrl}/login.html`);
+    const report = await monitored(async () => {
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.getByRole("alert").waitFor();
+    });
+    expect(report.cookiesChanged).toBe(false);
+    expect(report.nonGetRequests).toEqual([]);
   });
 
   it("contact form submit", async () => {

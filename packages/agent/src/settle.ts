@@ -9,7 +9,7 @@ export type SettleOptions = {
   maxQuietMs: number;
 };
 
-export const DEFAULT_SETTLE: SettleOptions = { quietMs: 50, maxQuietMs: 1_500 };
+export const DEFAULT_SETTLE: SettleOptions = { quietMs: 10, maxQuietMs: 1_500 };
 
 const quietScript = (quietMs: number, maxMs: number): string => `new Promise((resolve) => {
   let timer;

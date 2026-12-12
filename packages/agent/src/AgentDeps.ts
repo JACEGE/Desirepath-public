@@ -9,6 +9,7 @@ import type {
 import type { GoalNormalizer, SqliteGraphStore } from "@desirepath/memory";
 import type { IsDone } from "./GoalChecker.js";
 import type { ConfirmFn } from "./irreversible.js";
+import type { VisionSession } from "./vision/index.js";
 
 export type AgentDeps = {
   /** Decision rungs in order (e.g. [{name:"llm", model: new LlmDecisionModel(...)}]). */
@@ -22,6 +23,11 @@ export type AgentDeps = {
   /** Asked before irreversible actions (buy/send/delete...); default deny. */
   confirm?: ConfirmFn;
   perceiver?: Perceiver;
+  /**
+   * Rung 4 support: when set, DOM-less pages are perceived visually (see vision/FallbackPerceiver).
+   * The vision rung itself goes into `rungs` (withVisionRung); createDefaultDeps wires both.
+   */
+  vision?: VisionSession;
   /** Defaults to a SqliteGraphStore at config.dbPath, closed by Agent.close(). */
   store?: SqliteGraphStore;
   /** Maps goal text to the canonical goal; defaults to the rule-based normalizer. */

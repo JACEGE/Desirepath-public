@@ -1,9 +1,9 @@
 import type { Page } from "playwright";
 import { silentLogger } from "@desirepath/decision";
-import { DomPerceiver } from "@desirepath/perception";
 import { RoutePlanner, type SqliteGraphStore } from "@desirepath/memory";
 import type { AgentDeps } from "./AgentDeps.js";
 import type { AgentConfig } from "./config.js";
+import { buildPerceiver } from "./buildPerceiver.js";
 import { EdgeRunner } from "./EdgeRunner.js";
 import { Replayer } from "./Replayer.js";
 import { StateObserver } from "./StateObserver.js";
@@ -20,7 +20,7 @@ export function buildReplayer(args: {
 }): Replayer {
   const { page, config, deps, store, collect } = args;
   const logger = deps.logger ?? silentLogger;
-  const perceiver = deps.perceiver ?? new DomPerceiver({ timeoutMs: config.timeouts.perceiveMs });
+  const perceiver = buildPerceiver(config, deps);
   const graph = store.loadGraph();
   const actor = buildStepActor(page, config, { logger, clock: collect?.clock });
   return new Replayer({

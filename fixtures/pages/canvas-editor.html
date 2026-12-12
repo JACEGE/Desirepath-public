@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Canvas Editor Fixture</title>
+    <style>
+      body {
+        margin: 0;
+        background: #fff;
+        font-family: sans-serif;
+      }
+      canvas {
+        display: block;
+      }
+      #status {
+        margin: 12px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="editor" width="800" height="520"></canvas>
+    <p id="status" hidden></p>
+    <script>
+      // Everything interactive is painted on the canvas: no DOM controls, no ARIA.
+      const cv = document.getElementById("editor");
+      const g = cv.getContext("2d");
+      const COLORS = { red: "#e53935", blue: "#1e66d0", green: "#2e9e44" };
+      // Hit boxes in canvas pixels (canvas sits at the page origin, so these are viewport coordinates).
+      const SWATCHES = [
+        { id: "red", x: 20, y: 20, w: 48, h: 48 },
+        { id: "blue", x: 20, y: 80, w: 48, h: 48 },
+        { id: "green", x: 20, y: 140, w: 48, h: 48 },
+      ];
+      const TOOLS = [
+        { id: "rectangle", x: 20, y: 220, w: 48, h: 48 },
+        { id: "ellipse", x: 20, y: 280, w: 48, h: 48 },
+      ];
+      const SAVE = { id: "save", x: 20, y: 440, w: 48, h: 48 };
+      // The two corner anchors of the drawing frame. A rectangle is drawn by clicking both
+      // (the action set has clicks, no drag).
+      const ANCHORS = [
+        { id: "corner-a", x: 220, y: 90, w: 36, h: 36 },
+        { id: "corner-b", x: 640, y: 400, w: 36, h: 36 },
+      ];
+      const state = { color: null, tool: null, corners: [], shape: null, saved: false };
+      window.__result = null;
+      window.__state = state;
+
+      function roundRect(b, fill, stroke, width) {
+        g.beginPath();
+        g.roundRect(b.x, b.y, b.w, b.h, 8);
+        if (fill) {
+          g.fillStyle = fill;
+          g.fill();
+        }
+        if (stroke) {
+          g.lineWidth = width;
+          g.strokeStyle = stroke;
+          g.stroke();
+        }
+      }
+
+      function drawToolbar() {
+        g.fillStyle = "#eceff1";
+        g.fillRect(0, 0, 90, 520);
+        for (const s of SWATCHES) {
+          roundRect(
+            s,
+            COLORS[s.id],
+            state.color === s.id ? "#111" : "#b0bec5",
+            state.color === s.id ? 5 : 1,
+          );
+        }
+        for (const t of TOOLS) {
+          roundRect(
+            t,
+            state.tool === t.id ? "#cfe3ff" : "#fff",
+            state.tool === t.id ? "#111" : "#b0bec5",
+            state.tool === t.id ? 4 : 1,
+          );
+          g.strokeStyle = "#333";
+          g.lineWidth = 3;
+          if (t.id === "rectangle") g.strokeRect(t.x + 11, t.y + 14, 26, 20);
+          else {
+            g.beginPath();
+            g.ellipse(t.x + 24, t.y + 24, 14, 10, 0, 0, Math.PI * 2);
+            g.stroke();
+          }
+        }
+        roundRect(SAVE, state.saved ? "#c8f2d0" : "#fff", state.saved ? "#2e9e44" : "#b0bec5", 3);
+        g.strokeStyle = state.saved ? "#2e9e44" : "#333"; // floppy disk, or a check mark once saved
+        g.lineWidth = 3;
+        if (state.saved) {
+          g.beginPath();
+          g.moveTo(SAVE.x + 12, SAVE.y + 25);
+          g.lineTo(SAVE.x + 21, SAVE.y + 34);
+          g.lineTo(SAVE.x + 37, SAVE.y + 14);
+          g.stroke();
+        } else {
+          g.strokeRect(SAVE.x + 11, SAVE.y + 11, 26, 26);
+          g.fillStyle = "#333";
+          g.fillRect(SAVE.x + 17, SAVE.y + 11, 14, 9);
+          g.strokeRect(SAVE.x + 16, SAVE.y + 26, 16, 11);
+        }
+      }
+
+      function drawAnchors() {
+        g.setLineDash([6, 6]);
+        g.strokeStyle = "#90a4ae";
+        g.lineWidth = 1;
+        g.strokeRect(238, 108, 420, 310);
+        g.setLineDash([]);
+        ANCHORS.forEach((a, i) => {
+          const picked = i < state.corners.length;
+          roundRect(a, picked ? "#ffe082" : "#fff", picked ? "#111" : "#455a64", picked ? 4 : 2);
+          g.fillStyle = "#455a64";
+          g.beginPath();
+          g.arc(a.x + a.w / 2, a.y + a.h / 2, 5, 0, Math.PI * 2);
+          g.fill();
+        });
+      }
+
+      function drawShape() {
+        const s = state.shape;
+        if (!s) return;
+        g.fillStyle = COLORS[s.color];
+        if (s.tool === "rectangle") g.fillRect(s.x, s.y, s.w, s.h);
+        else {
+          g.beginPath();
+          g.ellipse(s.x + s.w / 2, s.y + s.h / 2, s.w / 2, s.h / 2, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+
+      function render() {
+        g.clearRect(0, 0, cv.width, cv.height);
+        drawToolbar();
+        drawAnchors();
+        drawShape();
+      }
+
+      const hit = (list, x, y) =>
+        list.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+
+      function finishShape() {
+        const [a, b] = state.corners.map((i) => ANCHORS[i]);
+        const cx = (p) => p.x + p.w / 2;
+        const cy = (p) => p.y + p.h / 2;
+        state.shape = {
+          tool: state.tool,
+          color: state.color,
+          x: Math.min(cx(a), cx(b)),
+          y: Math.min(cy(a), cy(b)),
+          w: Math.abs(cx(a) - cx(b)),
+          h: Math.abs(cy(a) - cy(b)),
+        };
+        state.corners = [];
+      }
+
+      function onAnchor(index) {
+        if (!state.color || !state.tool || state.shape) return;
+        if (state.corners.includes(index)) return;
+        state.corners.push(index);
+        if (state.corners.length === 2) finishShape();
+      }
+
+      function save() {
+        const s = state.shape;
+        if (!s || state.saved) return;
+        state.saved = true;
+        window.__result = {
+          saved: true,
+          shape: s.tool,
+          color: s.color,
+          x: s.x,
+          y: s.y,
+          w: s.w,
+          h: s.h,
+        };
+        const status = document.getElementById("status");
+        status.textContent = `Saved: ${s.color} ${s.tool}`;
+        status.hidden = false;
+      }
+
+      cv.addEventListener("click", (e) => {
+        const r = cv.getBoundingClientRect();
+        const x = e.clientX - r.left;
+        const y = e.clientY - r.top;
+        const swatch = hit(SWATCHES, x, y);
+        const tool = hit(TOOLS, x, y);
+        const anchor = hit(ANCHORS, x, y);
+        if (swatch) state.color = swatch.id;
+        else if (tool) state.tool = tool.id;
+        else if (anchor) onAnchor(ANCHORS.indexOf(anchor));
+        else if (hit([SAVE], x, y)) save();
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>

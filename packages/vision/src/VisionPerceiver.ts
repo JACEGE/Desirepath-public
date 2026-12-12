@@ -10,12 +10,16 @@ import {
 import type { Detector } from "./Detector.js";
 import { boxesToCandidates, type BoxesToCandidatesOptions } from "./boxesToCandidates.js";
 import { markScreenshot } from "./markScreenshot.js";
+import { nameRegions } from "./regionSignature.js";
 
 const ViewportSchema = z.object({ w: z.number().positive(), h: z.number().positive() });
 
 export type VisionPerceiverOptions = Omit<BoxesToCandidatesOptions, "viewport">;
 
-/** Rung-4 perceiver: viewport screenshot -> detector -> `xy=` candidates. */
+/**
+ * Rung-4 perceiver: viewport screenshot -> detector -> `xy=` candidates, each named
+ * `region <signature>` (a coarse visual fingerprint of its box) so states and replay can key on it.
+ */
 export class VisionPerceiver implements Perceiver {
   constructor(
     private readonly detector: Detector,
@@ -49,7 +53,11 @@ export class VisionPerceiver implements Perceiver {
       h: b.h / scale,
     }));
     if (signal.aborted) throw abort();
-    const candidates = boxesToCandidates(boxes, { ...this.options, viewport });
+    const candidates = await nameRegions(
+      png,
+      boxesToCandidates(boxes, { ...this.options, viewport }),
+      scale,
+    );
     const screenshot = await markScreenshot(png, candidates, { scale });
     return { candidates, screenshot };
   }

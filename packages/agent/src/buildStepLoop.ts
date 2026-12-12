@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import type { Page } from "playwright";
 import { DecisionCascade, silentLogger } from "@desirepath/decision";
 import type { SqliteGraphStore } from "@desirepath/memory";
-import { DomPerceiver } from "@desirepath/perception";
 import { ActionResolver } from "./ActionResolver.js";
 import type { AgentDeps } from "./AgentDeps.js";
 import type { AgentConfig } from "./config.js";
+import { buildPerceiver } from "./buildPerceiver.js";
 import { DatasetRecorder } from "./DatasetRecorder.js";
 import { GoalChecker } from "./GoalChecker.js";
 import { StateObserver } from "./StateObserver.js";
@@ -25,7 +25,7 @@ export function buildStepLoop(args: {
 }): StepLoop {
   const { page, config, deps, store, goal, collect } = args;
   const logger = deps.logger ?? silentLogger;
-  const perceiver = deps.perceiver ?? new DomPerceiver({ timeoutMs: config.timeouts.perceiveMs });
+  const perceiver = buildPerceiver(config, deps);
   const rungs = deps.rungs.map((r) => ({
     ...r,
     threshold: r.threshold ?? (r.name === "graph" ? 1 : config.thresholds[r.name]),

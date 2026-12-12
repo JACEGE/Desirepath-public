@@ -26,7 +26,7 @@ export const AgentConfigSchema = z.object({
   /** Adaptive settle after each action: DOM must be mutation-free for quietMs (capped at maxQuietMs). */
   settle: z
     .object({
-      quietMs: z.number().int().nonnegative().default(50),
+      quietMs: z.number().int().nonnegative().default(10),
       maxQuietMs: positiveMs.default(1_500),
     })
     .prefault({}),

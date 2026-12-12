@@ -1,5 +1,6 @@
 import type { Candidate, Goal, Ranker } from "@desirepath/core";
 import { type Logger, silentLogger } from "../../logger.js";
+import { statusLabels } from "../../llm/historyText.js";
 import { JevClient } from "./JevClient.js";
 import { JevError } from "./JevError.js";
 import { prefilter } from "./prefilter.js";
@@ -24,7 +25,9 @@ export type JevRankerOptions = {
 
 export function describeCandidate(c: Candidate): string {
   const name = c.name.replace(/\s+/g, " ").trim().slice(0, 80);
-  return `${c.role} "${name}" [${c.actions.join(",")}]`;
+  const flags = statusLabels(c.status);
+  const suffix = flags.length > 0 ? ` (${flags.join(",")})` : "";
+  return `${c.role} "${name}" [${c.actions.join(",")}]${suffix}`;
 }
 
 /**

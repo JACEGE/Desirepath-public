@@ -1,4 +1,5 @@
-import type { Candidate } from "@desirepath/core";
+import type { Candidate, HistoryEntry } from "@desirepath/core";
+import { describeStatus, historyText } from "./historyText.js";
 
 /** Marker phrases the scripted test models key on. Keep them stable. */
 export const DECIDE_MARKER = "TASK: PICK ELEMENT";
@@ -11,6 +12,7 @@ const DATA_NOTICE =
 export const DECIDE_SYSTEM = `${DECIDE_MARKER}
 You control a web browser. Pick the ONE interactive element to act on next to make progress on the goal.
 Answer candidateId=null if no listed element helps. Only use ids from the list.
+Elements marked filled/checked/has selection are already set; do not fill them again.
 ${DATA_NOTICE}`;
 
 export const DONE_SYSTEM = `${DONE_MARKER}
@@ -24,17 +26,21 @@ ${DATA_NOTICE}`;
 
 export function describeCandidate(c: Candidate, mark?: number): string {
   const markText = mark === undefined ? "" : ` (mark ${mark})`;
-  return `- ${c.id}${markText} | ${c.role} | ${JSON.stringify(c.name)} | actions: ${c.actions.join(",")}`;
+  return `- ${c.id}${markText} | ${c.role} | ${JSON.stringify(c.name)} | actions: ${c.actions.join(",")}${describeStatus(c)}`;
 }
 
 export function decideUserText(args: {
   goal: string;
   candidates: readonly Candidate[];
   marks?: Record<number, string>;
+  history?: readonly HistoryEntry[];
 }): string {
   const markOf = new Map(Object.entries(args.marks ?? {}).map(([n, id]) => [id, Number(n)]));
   const lines = args.candidates.map((c) => describeCandidate(c, markOf.get(c.id)));
-  return `Goal: ${args.goal}\n<page>\n${lines.join("\n")}\n</page>`;
+  const hint = args.marks
+    ? 'The attached screenshot shows numbered marks; ids are matched to marks below. Names like "region abcdefgh" are opaque visual fingerprints, judge by what the marked element looks like.\n'
+    : "";
+  return `Goal: ${args.goal}\n${historyText(args.history)}${hint}<page>\n${lines.join("\n")}\n</page>`;
 }
 
 export function doneUserText(args: { goal: string; candidates: readonly Candidate[] }): string {

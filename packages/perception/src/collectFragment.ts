@@ -89,6 +89,21 @@ function nameOf(el, role) {
   var title = el.getAttribute('title');
   return title ? norm(title) : '';
 }
+function statusOf(el, role) {
+  var st = {};
+  if (el.tagName === 'SELECT') st.hasSelection = el.selectedIndex >= 0 && el.value !== '';
+  else if (role === 'textbox' || role === 'searchbox' || role === 'spinbutton' || (role === 'combobox' && el.tagName === 'INPUT')) {
+    var text = el.isContentEditable && !('value' in el) ? el.textContent : el.value;
+    st.filled = !!text && text.trim() !== '';
+  }
+  if (role === 'checkbox' || role === 'radio' || role === 'switch' || role === 'menuitemcheckbox' || role === 'menuitemradio') {
+    st.checked = typeof el.checked === 'boolean' ? el.checked : el.getAttribute('aria-checked') === 'true';
+  }
+  var ex = el.getAttribute('aria-expanded');
+  if (ex === 'true' || ex === 'false') st.expanded = ex === 'true';
+  if (el.disabled === true || el.getAttribute('aria-disabled') === 'true') st.disabled = true;
+  return st;
+}
 function collectElements() {
   var out = [];
   document.querySelectorAll(SELECTOR).forEach(function (el) {

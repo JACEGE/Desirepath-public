@@ -62,6 +62,25 @@ describe("Agent login (rung 3 only)", () => {
     store.close();
   });
 
+  it("rejects an empty submit: inline alert, no dashboard, no session", async () => {
+    for (const path of ["login.html", "login-v2.html", "login-modal.html"]) {
+      const page = await h.newPage();
+      await page.goto(`${h.server.baseUrl}/${path}`);
+      await page.evaluate("document.getElementById('consent-backdrop')?.remove()");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      expect(await page.getByRole("alert").textContent()).toContain("valid email");
+      await page.getByRole("textbox", { name: "Email" }).fill("not-an-email");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      expect(await page.getByRole("alert").textContent()).toContain("valid email");
+      await page.getByRole("textbox", { name: "Email" }).fill("me@example.com");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      expect(await page.getByRole("alert").textContent()).toContain("password");
+      expect(await page.getByRole("button", { name: "Log out" }).count()).toBe(0);
+      expect(await page.getByRole("textbox", { name: "Email" }).isVisible()).toBe(true);
+      await page.close();
+    }
+  });
+
   it("handles the cookie modal first (Accept all = storage side effect)", async () => {
     const page = await h.newPage();
     await page.goto(`${h.server.baseUrl}/login-modal.html`);

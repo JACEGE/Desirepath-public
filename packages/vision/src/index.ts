@@ -6,3 +6,4 @@ export { boxesToCandidates, iou, type BoxesToCandidatesOptions } from "./boxesTo
 export { formatXyLocator, parseXyLocator, type XY } from "./xyLocator.js";
 export { markScreenshot, type MarkOptions } from "./markScreenshot.js";
 export { VisionPerceiver, type VisionPerceiverOptions } from "./VisionPerceiver.js";
+export { regionSignature, nameRegions } from "./regionSignature.js";

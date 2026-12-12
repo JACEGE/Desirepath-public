@@ -11,6 +11,7 @@ import {
   silentLogger,
 } from "@desirepath/decision";
 import type { AgentDeps } from "../AgentDeps.js";
+import { VisionSession, withVisionRung } from "../vision/index.js";
 import { type ModelConfigInput, resolveModelConfig } from "./modelConfig.js";
 
 /** Environment variables read by createDefaultDeps. */
@@ -25,6 +26,8 @@ export type DefaultDepsOptions = {
   /** Injectable for tests (Jev only; the Anthropic SDK uses the global fetch). */
   fetch?: typeof fetch;
   logger?: Logger;
+  /** UI-DETR ONNX file override for rung 4 (default: $DESIREPATH_UIDETR_MODEL or the cache dir). */
+  visionModelPath?: string;
 };
 
 /** Counters for the paid/remote calls the deps made (LLM calls are counted by the agent in RunMetrics). */
@@ -32,7 +35,7 @@ export type ProviderUsage = { jevCalls: number };
 
 export type DefaultDeps = {
   /** Spread into AgentDeps: rungs, textFiller, goalJudge. */
-  deps: Pick<AgentDeps, "rungs" | "textFiller" | "goalJudge">;
+  deps: Pick<AgentDeps, "rungs" | "textFiller" | "goalJudge" | "vision">;
   usage: ProviderUsage;
   /** Names of the rungs that were configured, in order, e.g. ["ranker", "llm"]. */
   rungNames: string[];
@@ -58,6 +61,8 @@ function countingRanker(inner: Ranker, usage: ProviderUsage): Ranker {
  * Real providers, in cascade order after the graph-replay pre-phase (which the Agent always runs):
  * 1. ranker: JevRanker via RankerDecisionModel, only when TYPESAFE_API_KEY is set;
  * 2. llm: Anthropic (default claude-haiku-5-5) via @ai-sdk/anthropic;
+ * 3. vision (rung 4): set-of-marks with a multimodal Anthropic model (DESIREPATH_MODEL_VISION),
+ *    always listed; it disables itself with a warning when the UI-DETR ONNX file is missing;
  * text filling and the goal judge use Anthropic as well. ANTHROPIC_API_KEY is required.
  * Key values are never logged or put in error messages.
  */
@@ -81,13 +86,20 @@ export function createDefaultDeps(options: DefaultDepsOptions): DefaultDeps {
     rungs.push({ name: "ranker", model: new RankerDecisionModel(ranker) });
   }
   rungs.push({ name: "llm", model: new LlmDecisionModel({ model: anthropic(models.decision) }) });
+  const vision = new VisionSession({ logger, modelPath: options.visionModelPath });
+  const visionModel = new LlmDecisionModel({
+    model: anthropic(models.vision),
+    decidedBy: "vision",
+  });
+  const allRungs = withVisionRung(rungs, vision, visionModel);
   return {
     deps: {
-      rungs,
+      rungs: allRungs,
+      vision,
       textFiller: new LlmTextFiller({ model: anthropic(models.textFill) }),
       goalJudge: new LlmGoalJudge({ model: anthropic(models.goalJudge) }),
     },
     usage,
-    rungNames: rungs.map((r) => r.name),
+    rungNames: allRungs.map((r) => r.name),
   };
 }

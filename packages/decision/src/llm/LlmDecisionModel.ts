@@ -53,6 +53,7 @@ export class LlmDecisionModel implements DecisionModel {
       goal: req.goal,
       candidates: shown,
       marks: req.screenshot?.marks,
+      history: req.history,
     });
     if (!req.screenshot) return text;
     return [

@@ -1,5 +1,6 @@
 import type { Page } from "playwright";
 import { type Limits, withLimits } from "./abort.js";
+import { clickFast } from "./fastClick.js";
 
 /** An action with its real (resolved) value, ready to run. Never persisted. */
 export type ExecStep =
@@ -52,7 +53,7 @@ export class Executor {
       return;
     }
     const target = this.page.locator(step.locator);
-    if (step.kind === "click") await target.click({ timeout });
+    if (step.kind === "click") await clickFast(target, timeout);
     else if (step.kind === "fill") await target.fill(step.value ?? "", { timeout });
     else await target.selectOption(step.value ?? "", { timeout });
   }

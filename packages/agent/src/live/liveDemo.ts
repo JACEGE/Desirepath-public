@@ -30,6 +30,14 @@ export const SCENARIOS: readonly DemoScenario[] = [
     goal: "open orders",
     isDone: (p) => p.getByRole("button", { name: "Track order" }).isVisible(),
   },
+  {
+    // Canvas-only UI: rungs 1-3 have nothing to work with, so this exercises rung 4 (vision, needs the
+    // UI-DETR ONNX model). Run 2 must replay the stored xy edges with 0 model calls.
+    name: "canvas-editor (vision)",
+    page: "canvas-editor.html",
+    goal: "draw a red rectangle and save",
+    isDone: (p) => p.evaluate("window.__result?.saved === true").then(Boolean),
+  },
 ];
 
 export type DemoRow = { run: number; scenario: string; jevCalls: number; result: RunResult };
@@ -56,7 +64,7 @@ export function formatRow({ run, scenario, jevCalls, result }: DemoRow): string 
 }
 
 /**
- * Runs each scenario twice with real providers against a fresh temp DB: run 1 learns (rungs 2-3),
+ * Runs each scenario twice with real providers against a fresh temp DB: run 1 learns (rungs 2-4),
  * run 2 should replay from the graph with 0 LLM calls.
  */
 export async function runDemo(args: {
@@ -68,7 +76,10 @@ export async function runDemo(args: {
 }): Promise<DemoRow[]> {
   const rows: DemoRow[] = [];
   for (const s of SCENARIOS) {
-    const defaults = createDefaultDeps({ env: args.env });
+    const defaults = createDefaultDeps({
+      env: args.env,
+      logger: { warn: (m) => args.report(`warn: ${m}`) },
+    });
     const config = {
       dbPath: `${args.dbDir}/${s.name.replace(/\W+/g, "-")}.db`,
       // stand-in credentials for the fixture login form

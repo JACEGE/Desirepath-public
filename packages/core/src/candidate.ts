@@ -13,6 +13,19 @@ export type Box = z.infer<typeof BoxSchema>;
 
 export const CandidateSourceSchema = z.enum(["dom", "vision"]);
 
+/**
+ * Observable state of an element. Never carries a value (passwords!), only booleans:
+ * `filled` = text field is non-empty, `hasSelection` = a select has a chosen option.
+ */
+export const CandidateStatusSchema = z.object({
+  filled: z.boolean().optional(),
+  checked: z.boolean().optional(),
+  disabled: z.boolean().optional(),
+  expanded: z.boolean().optional(),
+  hasSelection: z.boolean().optional(),
+});
+export type CandidateStatus = z.infer<typeof CandidateStatusSchema>;
+
 /** An interactable element the agent could act on. */
 export const CandidateSchema = z.object({
   id: z.string().min(1),
@@ -23,6 +36,8 @@ export const CandidateSchema = z.object({
   source: CandidateSourceSchema,
   /** Prefers role+name (getByRole) over XPath. */
   locator: z.string().min(1),
+  /** Field/element state; not part of the state fingerprint. */
+  status: CandidateStatusSchema.optional(),
 });
 export type Candidate = z.infer<typeof CandidateSchema>;
 

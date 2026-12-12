@@ -1,0 +1,39 @@
+import type { Candidate, CandidateStatus, HistoryEntry } from "@desirepath/core";
+
+const LABELS: ReadonlyArray<readonly [keyof CandidateStatus, boolean, string]> = [
+  ["filled", true, "filled"],
+  ["filled", false, "empty"],
+  ["hasSelection", true, "has selection"],
+  ["checked", true, "checked"],
+  ["checked", false, "unchecked"],
+  ["expanded", true, "expanded"],
+  ["expanded", false, "collapsed"],
+  ["disabled", true, "disabled"],
+];
+
+/** State flags of a candidate as short words ("filled", "checked", ...). Never any values. */
+export function statusLabels(status: CandidateStatus | undefined): string[] {
+  if (!status) return [];
+  return LABELS.filter(([key, value]) => status[key] === value).map(([, , label]) => label);
+}
+
+const VERBS = { click: "clicked", fill: "filled", select: "selected in" } as const;
+
+function describeEntry(e: HistoryEntry, index: number): string {
+  const typed = e.placeholder ? ` with ${e.placeholder}` : "";
+  const target = `${e.role} ${JSON.stringify(e.name)}`;
+  const what = e.kind === "click" ? `clicked ${target}` : `${VERBS[e.kind]} ${target}${typed}`;
+  return `${index + 1}. ${what} -> ${e.outcome}`;
+}
+
+/** "Steps done so far:" block (empty string without history). */
+export function historyText(history: readonly HistoryEntry[] | undefined): string {
+  if (!history || history.length === 0) return "";
+  const lines = history.map(describeEntry);
+  return `Steps done so far (oldest first; do not repeat a step that already worked):\n${lines.join("\n")}\n`;
+}
+
+export function describeStatus(c: Candidate): string {
+  const labels = statusLabels(c.status);
+  return labels.length === 0 ? "" : ` | ${labels.join(",")}`;
+}

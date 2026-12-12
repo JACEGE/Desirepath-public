@@ -9,7 +9,7 @@ Note on a11y tree vs reachability: `display:none`, `hidden` and `visibility:hidd
 
 ## login.html
 
-Title "Login Fixture". Side effects on Sign in: cookie `session=1`, POST `/api/login`. Log out clears the cookie.
+Title "Login Fixture". Validation (form is `novalidate`, checked in the submit handler): email must be non-empty and match `x@y.z`, password must be non-empty. An invalid submit shows `<p role=alert>` ("Enter a valid email address." / "Enter your password.") and stays on the login view (state A plus the alert, no side effects). Side effects on a valid Sign in: cookie `session=1`, POST `/api/login`. Log out clears the cookie. login-v2.html and login-modal.html use the identical validation.
 
 State A: initial (login view)
 
@@ -140,3 +140,25 @@ Per-route extras (only the current route's buttons are reachable; the other rout
 | #/orders   | Orders view   | Track order, Reorder          |
 
 Loop scenario: Home -> Products -> Home -> Account -> Orders (4 tab clicks; history: home, products, home, account, orders). Same URL path throughout, only the hash differs; fingerprints ignore path, so state identity comes from the candidate set (distinct per view, including aria-selected tab if the fingerprint includes it).
+
+## canvas-editor.html
+
+Title "Canvas Editor Fixture". Forces rung 4 (vision): the whole UI is painted on one 800x520 `<canvas>` at the page origin (canvas coordinates = viewport coordinates), with no DOM controls and no ARIA, so DOM perception finds **no candidates**. Page JS hit-tests `click` events on the canvas and repaints. Inline only, deterministic (no timers, no randomness).
+
+Controls (hit box x,y,w,h; center = click point):
+
+| Control        | Box                     | Effect                                                                 |
+| -------------- | ----------------------- | ---------------------------------------------------------------------- |
+| red swatch     | 20,20,48,48             | color = red (selected swatch gets a thick black ring)                  |
+| blue / green   | 20,80 / 20,140          | color = blue / green                                                   |
+| rectangle tool | 20,220,48,48            | tool = rectangle (highlighted); ellipse tool at 20,280                 |
+| corner A / B   | 220,90 / 640,400, 36x36 | picks a corner (filled yellow once picked); needs color AND tool first |
+| save icon      | 20,440,48,48            | needs a drawn shape; turns into a green check mark                     |
+
+Clicks instead of a drag: the action set has no drag, so a shape is defined by clicking the two corner anchors of the dashed frame. After both are picked the shape (color + tool) is painted between them.
+
+Task "draw a red rectangle and save": red swatch -> rectangle tool -> corner A -> corner B -> save (5 clicks; the order color/tool is free, corners must follow both, save last). Each click changes the look of some control, so every step is a distinct state for the vision fingerprint.
+
+Result: `window.__result = { saved: true, shape, color, x, y, w, h }` (null until saved; e.g. `shape: "rectangle", color: "red"`), plus the DOM status `<p id=status>` "Saved: red rectangle" (initially `hidden`; it is plain text, not a candidate). `window.__state` exposes the editor state for debugging.
+
+UI-DETR-1 on this page (1280x720 viewport): 11 boxes in ~0.4 s (CPU, warm), covering all 8 controls plus the dashed frame and duplicate inner boxes of the corner anchors.

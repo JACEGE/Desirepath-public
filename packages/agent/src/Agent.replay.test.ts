@@ -50,6 +50,17 @@ describe("Agent replay (rung 1)", () => {
     expect(second.result).toMatchObject({ success: true, steps: 3, llmCalls: 0 });
     expect(second.result.transitions.map((t) => t.decidedBy)).toEqual(["graph", "graph", "graph"]);
     expect(fake.calls()).toBe(0);
+    // The replayed route fills both fields (from variables) before it clicks Sign in.
+    expect(
+      second.result.transitions.map((t) => [
+        t.action.kind,
+        "value" in t.action ? t.action.value : undefined,
+      ]),
+    ).toEqual([
+      ["fill", "%email%"],
+      ["fill", "%password%"],
+      ["click", undefined],
+    ]);
     const after = await store.outgoing(first.result.transitions[0]?.from ?? fail());
     expect(after[0]?.stats.hits).toBe((before[0]?.stats.hits ?? 0) + 1);
     expect(

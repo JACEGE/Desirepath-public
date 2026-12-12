@@ -221,6 +221,9 @@ importers:
       '@desirepath/perception':
         specifier: workspace:*
         version: link:../perception
+      '@desirepath/vision':
+        specifier: workspace:*
+        version: link:../vision
       playwright:
         specifier: ^1.65.2
         version: 1.65.2

@@ -35,7 +35,7 @@ recs.forEach(function (r) {
   var b = r.el.getBoundingClientRect();
   out.push({ id: id, role: r.role, name: r.name, actions: r.actions,
     box: { x: b.x, y: b.y, w: b.width, h: b.height },
-    nth: r.nth || 0, count: r.key ? counts[r.key] : 0, xpath: xpathOf(r.el) });
+    nth: r.nth || 0, count: r.key ? counts[r.key] : 0, xpath: xpathOf(r.el), status: statusOf(r.el, r.role) });
 });
 return out;
 `;

@@ -44,9 +44,11 @@ export class SideEffectMonitor {
     this.requests = [];
     this.navigationPost = false;
     page.on("request", this.onRequest);
-    this.cookiesBefore = await cookieDigest(page.context());
-    this.storageBefore = await snapshotStorage(page);
-    await installSubmitListener(page);
+    [this.cookiesBefore, this.storageBefore] = await Promise.all([
+      cookieDigest(page.context()),
+      snapshotStorage(page),
+      installSubmitListener(page),
+    ]).then(([cookies, storage]) => [cookies, storage] as const);
   }
 
   async stop(): Promise<SideEffectReport> {
@@ -54,9 +56,13 @@ export class SideEffectMonitor {
     if (!page) throw new Error("SideEffectMonitor not started");
     this.page = null;
     page.off("request", this.onRequest);
-    const cookiesChanged = (await cookieDigest(page.context())) !== this.cookiesBefore;
-    const storageChanged = storageDiffers(this.storageBefore, await snapshotStorage(page));
-    const submits = await readSubmitCount(page);
+    const [cookies, storage, submits] = await Promise.all([
+      cookieDigest(page.context()),
+      snapshotStorage(page),
+      readSubmitCount(page),
+    ]);
+    const cookiesChanged = cookies !== this.cookiesBefore;
+    const storageChanged = storageDiffers(this.storageBefore, storage);
     const formSubmitted = submits > 0 || this.navigationPost;
     const nonGetRequests = this.requests;
     return {

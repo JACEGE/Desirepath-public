@@ -1,5 +1,6 @@
 import type { Candidate } from "./candidate.js";
 import type { DecidedBy, Goal } from "./decision.js";
+import type { HistoryEntry } from "./history.js";
 import type { Route } from "./route.js";
 import type { StateFingerprint } from "./state.js";
 import type { Transition, TransitionKey } from "./transition.js";
@@ -42,10 +43,19 @@ export type DecisionRequest = {
   state: StateFingerprint;
   candidates: Candidate[];
   screenshot?: MarkedScreenshot;
+  /** Most recent steps of the current run, oldest first. */
+  history?: readonly HistoryEntry[];
 };
 
 export type DecisionResult =
-  | { kind: "choice"; candidateId: string; confidence: number; decidedBy: DecidedBy }
+  | {
+      kind: "choice";
+      candidateId: string;
+      confidence: number;
+      decidedBy: DecidedBy;
+      /** Set by rungs that perceived on their own (vision): the chosen candidate when it is not in the request. */
+      candidate?: Candidate;
+    }
   | { kind: "none"; reason: string };
 
 export interface DecisionModel {

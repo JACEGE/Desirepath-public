@@ -31,8 +31,8 @@ describe("createDefaultDeps", () => {
 
   it("uses only the Anthropic LLM rung without a TypeSafe key", () => {
     const { rungNames, deps } = createDefaultDeps({ env: { ANTHROPIC_API_KEY: SECRET } });
-    expect(rungNames).toEqual(["llm"]);
-    expect(deps.rungs.map((r) => r.name)).toEqual(["llm"]);
+    expect(rungNames).toEqual(["llm", "vision"]);
+    expect(deps.rungs.map((r) => r.name)).toEqual(["llm", "vision"]);
   });
 
   it("puts the Jev ranker before the LLM and counts its calls", async () => {
@@ -49,7 +49,7 @@ describe("createDefaultDeps", () => {
       env: { ANTHROPIC_API_KEY: SECRET, TYPESAFE_API_KEY: SECRET },
       fetch: fetchFake,
     });
-    expect(rungNames).toEqual(["ranker", "llm"]);
+    expect(rungNames).toEqual(["ranker", "llm", "vision"]);
     const ranker = deps.rungs[0]?.model;
     const signal = new AbortController().signal;
     const req = {
@@ -68,12 +68,17 @@ describe("resolveModelConfig", () => {
       decision: DEFAULT_MODEL_ID,
       textFill: DEFAULT_MODEL_ID,
       goalJudge: DEFAULT_MODEL_ID,
+      vision: DEFAULT_MODEL_ID,
     });
     expect(
       resolveModelConfig(
-        { DESIREPATH_MODEL: "m-all", DESIREPATH_MODEL_GOAL_JUDGE: "m-judge" },
+        {
+          DESIREPATH_MODEL: "m-all",
+          DESIREPATH_MODEL_GOAL_JUDGE: "m-judge",
+          DESIREPATH_MODEL_VISION: "m-vision",
+        },
         { decision: "m-in" },
       ),
-    ).toEqual({ decision: "m-in", textFill: "m-all", goalJudge: "m-judge" });
+    ).toEqual({ decision: "m-in", textFill: "m-all", goalJudge: "m-judge", vision: "m-vision" });
   });
 });

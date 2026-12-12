@@ -56,6 +56,11 @@ describe("login.html", () => {
     await expectLocatorsUnique(a);
 
     await page.getByRole("button", { name: "Sign in" }).click();
+    expect(await page.getByRole("alert").textContent()).toContain("valid email");
+    expect(sig(await perceive("login invalid"))).toEqual(sig(a));
+    await page.getByRole("textbox", { name: "Email" }).fill("me@example.com");
+    await page.getByRole("textbox", { name: "Password" }).fill("hunter2");
+    await page.getByRole("button", { name: "Sign in" }).click();
     await page.locator("#dashboard-view").waitFor();
     const b = await perceive("login B");
     expect(sig(b)).toEqual(["button:Orders", "button:Account", "button:Log out"]);
@@ -77,6 +82,8 @@ describe("login-modal.html", () => {
       "button:Sign in",
       "link:Forgot password?",
     ]);
+    await page.getByRole("textbox", { name: "Email" }).fill("me@example.com");
+    await page.getByRole("textbox", { name: "Password" }).fill("hunter2");
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.locator("#dashboard-view").waitFor();
     expect(sig(await perceive("modal C"))).toEqual([

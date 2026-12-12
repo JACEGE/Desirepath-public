@@ -11,6 +11,7 @@ import type { DecisionRecorder, Logger } from "@desirepath/decision";
 import type { ActionResolver, ResolvedAction } from "./ActionResolver.js";
 import type { DatasetRecorder } from "./DatasetRecorder.js";
 import type { GoalChecker } from "./GoalChecker.js";
+import { MAX_STALLED_STEPS, RunHistory } from "./RunHistory.js";
 import type { RunOutcome } from "./RunResult.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { StepActor } from "./StepActor.js";
@@ -31,7 +32,8 @@ export type StepLoopParts = {
   decisionRecorder?: DecisionRecorder;
 };
 
-type Tally = { llmCalls: number; steps: number; blocked: Set<string> };
+type Tally = { llmCalls: number; steps: number; blocked: Set<string>; history: RunHistory };
+const STALLED_REASON = `no progress: ${MAX_STALLED_STEPS} steps in a row had no visible effect`;
 type StepOutcome = { kind: "stop"; reason: string } | { kind: "next"; observation: Observation };
 
 /** Where the loop starts: an existing observation, and whether replay already acted. */
@@ -42,7 +44,7 @@ export class StepLoop {
   constructor(private readonly parts: StepLoopParts) {}
 
   async run(goal: Goal, signal: AbortSignal, start: LoopStart = {}): Promise<RunOutcome> {
-    const tally: Tally = { llmCalls: 0, steps: 0, blocked: new Set() };
+    const tally: Tally = { llmCalls: 0, steps: 0, blocked: new Set(), history: new RunHistory() };
     let reason = "max steps reached";
     let success = false;
     let observation = start.observation ?? (await this.parts.observer.observe(signal));
@@ -81,16 +83,19 @@ export class StepLoop {
     signal: AbortSignal,
   ): Promise<StepOutcome> {
     const { goal, observation, tally } = args;
-    const open = observation.candidates.filter((c) => !tally.blocked.has(blockKey(observation, c)));
+    const open = observation.candidates.filter(
+      (c) =>
+        !tally.blocked.has(blockKey(observation, c)) && !tally.history.alreadyDone(observation, c),
+    );
     if (open.length === 0) return { kind: "stop", reason: "no actionable candidates left" };
     const decision = await this.parts.decision.decide(
-      { goal, state: observation.state, candidates: open },
+      { goal, state: observation.state, candidates: open, history: tally.history.recent() },
       signal,
     );
     if (decision.kind === "none")
       return { kind: "stop", reason: `no decision: ${decision.reason}` };
     if (decision.decidedBy === "llm" || decision.decidedBy === "vision") tally.llmCalls += 1;
-    const candidate = open.find((c) => c.id === decision.candidateId);
+    const candidate = decision.candidate ?? open.find((c) => c.id === decision.candidateId);
     if (!candidate) return { kind: "stop", reason: `unknown candidate ${decision.candidateId}` };
     await this.storeDecision({ goal, observation, open, decision, candidate });
     const block = (why: string): StepOutcome => {
@@ -133,6 +138,7 @@ export class StepLoop {
     if (!outcome.ok) return args.block(`action failed: ${outcome.error}`);
     tally.steps += 1;
     const next = await this.parts.observer.observe(signal);
+    const progress = tally.history.record({ from: observation, to: next, candidate, resolved });
     await this.parts.dataset.capture(tally.steps);
     await this.parts.trace.record(
       toTransition({
@@ -144,6 +150,8 @@ export class StepLoop {
         decidedBy: args.decidedBy,
       }),
     );
+    if (tally.history.isStalled) return { kind: "stop", reason: STALLED_REASON };
+    if (!progress) tally.blocked.add(blockKey(observation, candidate));
     return { kind: "next", observation: next };
   }
 
