@@ -38,6 +38,7 @@ export class DomPerceiver implements Perceiver {
         source: "dom",
         locator: locatorFor(r),
         status: r.status,
+        context: r.context,
       }),
     );
   }

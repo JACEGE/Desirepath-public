@@ -9,5 +9,5 @@ export { LlmDecisionModel, type LlmDecisionOptions } from "./llm/LlmDecisionMode
 export { LlmGoalJudge, type GoalJudge, type GoalVerdict } from "./llm/LlmGoalJudge.js";
 export { LlmTextFiller } from "./llm/LlmTextFiller.js";
 export { matchVariable, placeholderFor } from "./llm/variableMatch.js";
-export { DECIDE_MARKER, DONE_MARKER, FILL_MARKER } from "./llm/prompts.js";
+export { DECIDE_MARKER, DONE_MARKER, FILL_MARKER, VISION_MARKER } from "./llm/prompts.js";
 export * from "./ranker/index.js";

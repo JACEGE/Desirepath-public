@@ -22,11 +22,15 @@ export function buildStepLoop(args: {
   store: SqliteGraphStore;
   goal: string;
   collect?: RunCollectors;
+  /** Recovery retry: use deps.recoveryRungs when configured and provided. */
+  escalated?: boolean;
 }): StepLoop {
   const { page, config, deps, store, goal, collect } = args;
   const logger = deps.logger ?? silentLogger;
   const perceiver = buildPerceiver(config, deps);
-  const rungs = deps.rungs.map((r) => ({
+  const source =
+    args.escalated && config.recovery.escalate ? (deps.recoveryRungs ?? deps.rungs) : deps.rungs;
+  const rungs = source.map((r) => ({
     ...r,
     threshold: r.threshold ?? (r.name === "graph" ? 1 : config.thresholds[r.name]),
   }));

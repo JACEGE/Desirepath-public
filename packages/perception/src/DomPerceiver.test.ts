@@ -141,6 +141,18 @@ describe("list-filter.html", () => {
     expect(new Set(adds.map((c) => c.locator)).size).toBe(8);
     expect(a.map((c) => c.name)).not.toContain("Back to products");
   });
+  it("tells identical buttons apart by their card text, only where names repeat", async () => {
+    await open("list-filter.html");
+    const a = await perceive("list context");
+    const adds = a.filter((c) => c.name === "Add to cart");
+    expect(adds[0]?.context).toBe("Wireless Mouse $25");
+    expect(adds[7]?.context).toBe("Throw Blanket $40");
+    expect(new Set(adds.map((c) => c.context)).size).toBe(8);
+    expect(a.filter((c) => c.name !== "Add to cart").every((c) => c.context === undefined)).toBe(
+      true,
+    );
+    expect(adds.every((c) => c.locator.includes(">> nth="))).toBe(true); // stored target stays positional
+  });
   it("filters, add to cart and cart view", async () => {
     await open("list-filter.html");
     await page.getByRole("button", { name: "Books", exact: true }).click();

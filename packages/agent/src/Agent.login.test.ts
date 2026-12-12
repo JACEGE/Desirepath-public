@@ -81,6 +81,16 @@ describe("Agent login (rung 3 only)", () => {
     }
   });
 
+  it("re-offers Sign in after an empty submit once the fields were filled", async () => {
+    const page = await h.newPage();
+    await page.goto(`${h.server.baseUrl}/login.html`);
+    const signIn = { role: "button", name: "Sign in" };
+    const script = [signIn, ...LOGIN];
+    const result = await new Agent(page, config, scriptedDeps(script, "Log out")).run("log in");
+    expect(result).toMatchObject({ success: true, steps: 4, reason: "goal reached" });
+    expect(await page.getByRole("button", { name: "Log out" }).isVisible()).toBe(true);
+  });
+
   it("handles the cookie modal first (Accept all = storage side effect)", async () => {
     const page = await h.newPage();
     await page.goto(`${h.server.baseUrl}/login-modal.html`);

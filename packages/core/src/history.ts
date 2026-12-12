@@ -5,6 +5,10 @@ export const HistoryEntrySchema = z.object({
   kind: z.enum(["click", "fill", "select"]),
   role: z.string(),
   name: z.string(),
+  /** Viewport position ("x=44,y=44") of a vision target, which has no readable name. */
+  at: z.string().optional(),
+  /** What the model said the chosen vision element is ("red color swatch"): its only memory of the step. */
+  label: z.string().optional(),
   /** Variable placeholder that was typed, e.g. "%username%". */
   placeholder: z.string().optional(),
   outcome: z.enum(["state changed", "no visible change"]),

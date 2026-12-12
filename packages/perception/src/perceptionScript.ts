@@ -5,7 +5,7 @@ import { REACHABILITY_FRAGMENT } from "./reachabilityFragment.js";
 /**
  * In-page entry point: tags every reachable candidate with ID_ATTRIBUTE, computes how many
  * exposed elements share a role+name (so locators can disambiguate with nth) and returns the
- * raw candidate records. Runs after the collect and reachability fragments.
+ * raw candidate records. Elements whose role+name repeats also get a short `context` (their card/row text). Runs after the collect and reachability fragments.
  */
 const MAIN = String.raw`
 function xpathOf(el) {
@@ -18,6 +18,14 @@ function xpathOf(el) {
   return '/' + parts.join('/');
 }
 document.querySelectorAll('[__ATTR__]').forEach(function (e) { e.removeAttribute('__ATTR__'); });
+var CONTAINER = 'li,tr,article,[role=listitem],[role=row],[role=article],fieldset,section';
+/** Text of the nearest card/row around el minus el's own name: what tells identical buttons apart. */
+function contextOf(el, name) {
+  var box = el.closest(CONTAINER);
+  if (!box) return undefined;
+  var text = norm(contentText(box, box).replace(name, ' '));
+  return text ? text.slice(0, 80) : undefined;
+}
 var recs = collectElements();
 var counts = {};
 recs.forEach(function (r) {
@@ -35,7 +43,8 @@ recs.forEach(function (r) {
   var b = r.el.getBoundingClientRect();
   out.push({ id: id, role: r.role, name: r.name, actions: r.actions,
     box: { x: b.x, y: b.y, w: b.width, h: b.height },
-    nth: r.nth || 0, count: r.key ? counts[r.key] : 0, xpath: xpathOf(r.el), status: statusOf(r.el, r.role) });
+    nth: r.nth || 0, count: r.key ? counts[r.key] : 0, xpath: xpathOf(r.el), status: statusOf(r.el, r.role),
+    context: r.key && counts[r.key] > 1 ? contextOf(r.el, r.name) : undefined });
 });
 return out;
 `;

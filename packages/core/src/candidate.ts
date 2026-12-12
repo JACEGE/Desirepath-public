@@ -38,6 +38,12 @@ export const CandidateSchema = z.object({
   locator: z.string().min(1),
   /** Field/element state; not part of the state fingerprint. */
   status: CandidateStatusSchema.optional(),
+  /**
+   * Only for elements whose role+name repeats (8x "Add to cart"): text of their card/row, max 80
+   * chars, element name removed. For prompts only; never in the fingerprint or the stored target.
+   * Static page text, never input values.
+   */
+  context: z.string().optional(),
 });
 export type Candidate = z.infer<typeof CandidateSchema>;
 

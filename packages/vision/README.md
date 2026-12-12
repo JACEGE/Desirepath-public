@@ -25,5 +25,5 @@ Export once (needs Python, `pip install rfdetr onnx`): see `scripts/export_onnx.
 
 ## Tests
 
-Unit tests need no model. `UiDetrCanvas.test.ts` runs the real model on `fixtures/pages/canvas-editor.html` and skips itself when the ONNX file is absent. The integration test runs only with `DESIREPATH_SLOW=1` (needs the model).
+Unit tests need no model. `UiDetrCanvas.test.ts` runs the real model on `fixtures/pages/canvas-editor.html` and skips itself when the ONNX file is absent. `UiDetrModel.slow.test.ts` (recall on the fixture screenshots) also runs whenever the ONNX file exists; both use `DESIREPATH_UIDETR_MODEL` or the default cache path.
 Regenerate fixtures: `node packages/vision/scripts/gen-fixture-screenshots.mjs` (needs Playwright chromium).

@@ -73,4 +73,34 @@ describe("RunHistory", () => {
     }
     expect(h.recent()).toHaveLength(10);
   });
+
+  it("keeps the model's label of a vision target, shown with its position", () => {
+    const h = new RunHistory();
+    const c = { ...cand("region abcdefgh"), source: "vision" as const, locator: "xy=44,44" };
+    const click = {
+      ...fillAction(c),
+      action: { kind: "click", target: { role: c.role, name: c.name, locator: c.locator } },
+    } as ResolvedAction;
+    h.record({
+      from: obs("a", c),
+      to: obs("b", c),
+      candidate: c,
+      resolved: click,
+      label: "red swatch",
+    });
+    expect(h.recent()[0]).toMatchObject({ at: "x=44,y=44", label: "red swatch", name: "" });
+  });
+
+  it("counts a pixel-only change (vision frame signature) as progress, equal frames as none", () => {
+    const h = new RunHistory();
+    const c = cand("region abcdefgh");
+    const click = {
+      ...fillAction(c),
+      action: { kind: "click", target: { role: c.role, name: c.name, locator: c.locator } },
+    } as ResolvedAction;
+    const at = (frame: string): Observation => ({ ...obs("h", c), frame });
+    expect(h.record({ from: at("a"), to: at("b"), candidate: c, resolved: click })).toBe(true);
+    expect(h.record({ from: at("b"), to: at("b"), candidate: c, resolved: click })).toBe(false);
+    expect(h.record({ from: obs("h", c), to: at("b"), candidate: c, resolved: click })).toBe(false);
+  });
 });

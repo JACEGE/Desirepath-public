@@ -5,9 +5,11 @@ import type {
   DecisionModel,
   DecisionRequest,
   DecisionResult,
+  MarkedScreenshot,
 } from "@desirepath/core";
-import { DECIDE_SYSTEM, decideUserText } from "./prompts.js";
-import { LlmChoiceSchema } from "./schemas.js";
+import { candidateForMark } from "./markAnswer.js";
+import { DECIDE_SYSTEM, VISION_SYSTEM, decideUserText, visionUserText } from "./prompts.js";
+import { LlmChoiceSchema, LlmMarkSchema } from "./schemas.js";
 import { askStructured } from "./structured.js";
 
 export type LlmDecisionOptions = {
@@ -18,7 +20,10 @@ export type LlmDecisionOptions = {
   decidedBy?: DecidedBy;
 };
 
-/** Rung 3 (and 4 with a marked screenshot): asks a Vercel AI SDK model to pick a candidate. */
+/**
+ * Rung 3: asks a Vercel AI SDK model to pick a candidate id. With a marked screenshot (rung 4) the
+ * model answers the MARK NUMBER it sees instead, and the number is mapped to a candidate in code.
+ */
 export class LlmDecisionModel implements DecisionModel {
   private readonly maxCandidates: number;
 
@@ -29,36 +34,62 @@ export class LlmDecisionModel implements DecisionModel {
   async decide(req: DecisionRequest, signal: AbortSignal): Promise<DecisionResult> {
     const shown = req.candidates.slice(0, this.maxCandidates);
     if (shown.length === 0) return { kind: "none", reason: "no candidates" };
+    const decidedBy = this.options.decidedBy ?? (req.screenshot ? "vision" : "llm");
+    const choice = req.screenshot
+      ? await this.askMark(req, req.screenshot, shown, signal)
+      : await this.askId(req, shown, signal);
+    if ("reason" in choice) return choice;
+    return { kind: "choice", ...choice, decidedBy };
+  }
+
+  private async askId(req: DecisionRequest, shown: readonly Candidate[], signal: AbortSignal) {
     const choice = await askStructured({
       model: this.options.model,
       schema: LlmChoiceSchema,
       system: DECIDE_SYSTEM,
-      content: this.userContent(req, shown),
+      content: decideUserText({ goal: req.goal, candidates: shown, history: req.history }),
       signal,
     });
-    if (choice.candidateId === null) return { kind: "none", reason: choice.reason };
+    if (choice.candidateId === null) return noneOf(choice.reason);
     if (!shown.some((c) => c.id === choice.candidateId)) {
-      return { kind: "none", reason: `LLM chose unknown candidate "${choice.candidateId}"` };
+      return noneOf(`LLM chose unknown candidate "${choice.candidateId}"`);
     }
-    return {
-      kind: "choice",
-      candidateId: choice.candidateId,
-      confidence: choice.confidence,
-      decidedBy: this.options.decidedBy ?? (req.screenshot ? "vision" : "llm"),
-    };
+    return { candidateId: choice.candidateId, confidence: choice.confidence };
   }
 
-  private userContent(req: DecisionRequest, shown: readonly Candidate[]): UserContent {
-    const text = decideUserText({
+  private async askMark(
+    req: DecisionRequest,
+    screenshot: MarkedScreenshot,
+    shown: readonly Candidate[],
+    signal: AbortSignal,
+  ) {
+    const text = visionUserText({
       goal: req.goal,
       candidates: shown,
-      marks: req.screenshot?.marks,
+      marks: screenshot.marks,
       history: req.history,
     });
-    if (!req.screenshot) return text;
-    return [
-      { type: "text", text },
-      { type: "file", mediaType: "image/png", data: req.screenshot.png },
-    ];
+    const choice = await askStructured({
+      model: this.options.model,
+      schema: LlmMarkSchema,
+      system: VISION_SYSTEM,
+      content: [
+        { type: "text", text },
+        { type: "file", mediaType: "image/png", data: screenshot.png },
+      ] satisfies UserContent,
+      signal,
+    });
+    if (choice.mark === null) return noneOf(choice.reason);
+    const candidate = candidateForMark(choice.mark, shown, screenshot.marks);
+    if (!candidate) return noneOf(`vision answer "${choice.mark}" matches no mark`);
+    return {
+      candidateId: candidate.id,
+      confidence: choice.confidence,
+      ...(choice.element?.trim() ? { label: choice.element.trim().slice(0, 60) } : {}),
+    };
   }
+}
+
+function noneOf(reason: string) {
+  return { kind: "none" as const, reason };
 }

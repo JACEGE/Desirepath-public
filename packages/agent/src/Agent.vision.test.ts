@@ -61,6 +61,20 @@ describe("Agent rung 4 (vision, set-of-marks) on a canvas-only page", () => {
     expect(deps.llm.doGenerateCalls).toHaveLength(5); // no new model call
     expect(await secondPage.evaluate("window.__result")).toMatchObject({ saved: true });
     store.close();
+  }, 30_000);
+
+  it("shows the model a legible full-size marked screenshot and the steps done so far", async () => {
+    const deps = canvasDeps(DRAW_RED_RECTANGLE);
+    const page = await open();
+    await new Agent(page, { dbPath: ":memory:" }, { ...deps, isDone }).run(GOAL);
+    const png = deps.vision?.cached()?.screenshot.png ?? new Uint8Array(24);
+    const ihdr = new DataView(png.buffer, png.byteOffset + 16, 8);
+    expect([ihdr.getUint32(0), ihdr.getUint32(4)]).toEqual([1280, 720]); // the viewport, not shrunk
+    const prompts = deps.llm.doGenerateCalls.map((c) => JSON.stringify(c.prompt));
+    expect(prompts[0]).not.toContain("Steps done so far");
+    expect(prompts[1]).toContain("1. clicked element at x=44,y=44 -> state changed");
+    expect(prompts[1]).toContain("- mark 5 | actions: click");
+    expect(prompts[1]).not.toContain("region ");
   });
 
   it("is disabled with a warning, not a crash, when the ONNX model is missing", async () => {

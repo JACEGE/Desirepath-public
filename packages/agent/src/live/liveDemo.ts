@@ -57,6 +57,7 @@ export function formatRow({ run, scenario, jevCalls, result }: DemoRow): string 
     `${scenario} #${run}: ${result.success ? "OK" : "FAIL"} (${result.reason})`,
     `steps=${m.steps} llmCalls=${m.llmCalls} jevCalls=${jevCalls} byRung{${rungs}}`,
     `step ms p50=${q(m.stepMs, 0.5)} p95=${q(m.stepMs, 0.95)} total=${m.durationMs}ms`,
+    result.recoveries > 0 ? `recoveries=${result.recoveries}` : "",
     m.recordedSteps === null ? "" : `recorded=${m.recordedSteps} saved=${m.savedSteps}`,
   ]
     .filter(Boolean)

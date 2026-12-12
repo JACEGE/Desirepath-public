@@ -1,4 +1,5 @@
 import type { DecidedBy, Transition } from "@desirepath/core";
+import type { Observation } from "./StateObserver.js";
 
 /**
  * What one run cost and saved. `byRung` counts executed steps by the rung that decided them IN THIS
@@ -36,6 +37,16 @@ export type RunOutcome = {
   transitions: Transition[];
   /** Why the run stopped, e.g. "goal reached", "max steps", "no decision: ...". */
   reason: string;
+  /** Recovery attempts made (back to a known good state, then retry); absent = none. */
+  recoveries?: number;
 };
 
-export type RunResult = RunOutcome & { metrics: RunMetrics };
+/** What one StepLoop run reports to the orchestrator. */
+export type LoopOutcome = RunOutcome & {
+  /** Ended without success and without a denied irreversible action: recovery may help. */
+  stuck: boolean;
+  /** Where the page was when the loop ended. */
+  final?: Observation;
+};
+
+export type RunResult = RunOutcome & { recoveries: number; metrics: RunMetrics };

@@ -162,3 +162,14 @@ Task "draw a red rectangle and save": red swatch -> rectangle tool -> corner A -
 Result: `window.__result = { saved: true, shape, color, x, y, w, h }` (null until saved; e.g. `shape: "rectangle", color: "red"`), plus the DOM status `<p id=status>` "Saved: red rectangle" (initially `hidden`; it is plain text, not a candidate). `window.__state` exposes the editor state for debugging.
 
 UI-DETR-1 on this page (1280x720 viewport): 11 boxes in ~0.4 s (CPU, warm), covering all 8 controls plus the dashed frame and duplicate inner boxes of the corner anchors.
+
+## dead-end.html
+
+Title "Dead End Fixture". Hash views `#/pricing`, `#/support`, `#/guide` (no hash = start; the URL is not rewritten), no side effects. Used by the recovery tests (docs/decisions/006-recovery.md): the entry view offers three buttons, two of which lead into a view with no way forward.
+
+| View    | Heading (h2) | Buttons                                                                   |
+| ------- | ------------ | ------------------------------------------------------------------------- |
+| start   | Start        | Pricing, Support, Guide                                                   |
+| pricing | Pricing      | Request quote (no effect; no Back, no way out except reloading the entry) |
+| support | Support      | Open ticket (no effect; same dead end)                                    |
+| guide   | Guide        | Mark as read (the goal view of "read the guide")                          |

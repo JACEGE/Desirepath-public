@@ -21,7 +21,9 @@ const VERBS = { click: "clicked", fill: "filled", select: "selected in" } as con
 
 function describeEntry(e: HistoryEntry, index: number): string {
   const typed = e.placeholder ? ` with ${e.placeholder}` : "";
-  const target = `${e.role} ${JSON.stringify(e.name)}`;
+  const target = e.at
+    ? `${e.label ? `${JSON.stringify(e.label)} ` : "element "}at ${e.at}`
+    : `${e.role} ${JSON.stringify(e.name)}`;
   const what = e.kind === "click" ? `clicked ${target}` : `${VERBS[e.kind]} ${target}${typed}`;
   return `${index + 1}. ${what} -> ${e.outcome}`;
 }

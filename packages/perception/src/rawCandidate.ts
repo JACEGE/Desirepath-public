@@ -15,6 +15,7 @@ export const RawCandidateSchema = z.object({
   count: z.number().int().nonnegative(),
   xpath: z.string().min(1),
   status: CandidateStatusSchema.optional(),
+  context: z.string().optional(),
 });
 export type RawCandidate = z.infer<typeof RawCandidateSchema>;
 export const RawCandidatesSchema = z.array(RawCandidateSchema);

@@ -12,6 +12,11 @@ export class FallbackPerceiver implements Perceiver {
     private readonly session: VisionSession,
   ) {}
 
+  /** Pixel signature of the latest visual perception; undefined when the DOM was used. */
+  frameSignature(): string | undefined {
+    return this.session.frameSignature();
+  }
+
   async perceive(page: PageHandle, signal: AbortSignal): Promise<Candidate[]> {
     const candidates = await this.dom.perceive(page, signal);
     if (candidates.length > 0) {

@@ -8,6 +8,20 @@ export const LlmChoiceSchema = z.object({
 });
 export type LlmChoice = z.infer<typeof LlmChoiceSchema>;
 
+/** Set-of-marks answer: the NUMBER printed on the chosen mark of the screenshot. */
+export const LlmMarkSchema = z.object({
+  mark: z
+    .union([z.number(), z.string()])
+    .nullable()
+    .describe("the number printed on the chosen mark of the screenshot, or null if none fits"),
+  element: z
+    .string()
+    .optional()
+    .describe("what the chosen element is, 2-5 words, e.g. 'red color swatch' or 'save icon'"),
+  confidence: z.number().min(0).max(1).describe("0..1 how sure you are"),
+  reason: z.string().describe("one short sentence"),
+});
+
 export const LlmDoneSchema = z.object({
   done: z.boolean(),
   reason: z.string(),

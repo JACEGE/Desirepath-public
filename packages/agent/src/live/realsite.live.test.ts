@@ -51,7 +51,9 @@ describe.skipIf(!enabled)("real site: saucedemo.com checkout", () => {
       const before = defaults.usage.jevCalls;
       const agent = new Agent(page, config, {
         ...defaults.deps,
-        isDone: async (p) => p.url().includes("checkout-step-two.html"),
+        isDone: async (p) =>
+          p.url().includes("checkout-step-two.html") &&
+          (await p.getByText("Sauce Labs Backpack").count()) > 0,
       });
       const result = await agent.run(GOAL);
       agent.close();

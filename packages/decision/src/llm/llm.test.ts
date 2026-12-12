@@ -54,20 +54,67 @@ describe("LlmDecisionModel", () => {
       new LlmDecisionModel({ model: fake }).decide(request(cands), signal),
     ).rejects.toThrow();
   });
+});
 
-  it("sends the screenshot as an image part and reports vision", async () => {
+describe("LlmDecisionModel with a marked screenshot (rung 4)", () => {
+  const vision = [
+    { ...candidate("v0", "unknown", "region abcdefgh", ["click"]), source: "vision" as const },
+    { ...candidate("v1", "unknown", "region zzyyxxww", ["click"]), source: "vision" as const },
+  ];
+  const req = {
+    ...request(vision),
+    history: [
+      {
+        kind: "click" as const,
+        role: "unknown",
+        name: "",
+        at: "x=44,y=44",
+        outcome: "state changed" as const,
+      },
+    ],
+    screenshot: { png: new Uint8Array([1, 2, 3]), marks: { 1: "v0", 2: "v1" } },
+  };
+  const ask = async (mark: unknown) => {
+    const fake = createFakeLanguageModel(() => ({ mark, confidence: 0.4, reason: "r" }));
+    return { fake, result: await new LlmDecisionModel({ model: fake }).decide(req, signal) };
+  };
+
+  it("sends the image, history and marks only: no ids, no region names", async () => {
+    const { fake, result } = await ask(2);
+    expect(result).toEqual({
+      kind: "choice",
+      candidateId: "v1",
+      confidence: 0.4,
+      decidedBy: "vision",
+    });
+    const sent = JSON.stringify(fake.doGenerateCalls[0]?.prompt);
+    expect(sent).toContain('"type":"file"');
+    expect(sent).toContain("- mark 2 | actions: click");
+    expect(sent).toContain("clicked element at x=44,y=44 -> state changed");
+    for (const hidden of ["abcdefgh", "zzyyxxww", "v0", "v1"]) expect(sent).not.toContain(hidden);
+  });
+
+  it("returns the model's own description of the chosen element as the label", async () => {
     const fake = createFakeLanguageModel(() => ({
-      candidateId: "c0",
-      confidence: 0.9,
+      mark: 2,
+      element: "  red color swatch ",
+      confidence: 0.8,
       reason: "r",
     }));
-    const req = {
-      ...request(cands),
-      screenshot: { png: new Uint8Array([1, 2, 3]), marks: { 1: "c0" } },
-    };
     const result = await new LlmDecisionModel({ model: fake }).decide(req, signal);
-    expect(result).toMatchObject({ decidedBy: "vision" });
-    expect(JSON.stringify(fake.doGenerateCalls[0]?.prompt)).toContain('"type":"file"');
+    expect(result).toMatchObject({ candidateId: "v1", label: "red color swatch" });
+  });
+
+  it("maps numbers, numeric strings, ids and region names leniently", async () => {
+    for (const answer of [1, "1", "mark 1", "#1", "v0", "abcdefgh", "region abcdefgh"]) {
+      expect((await ask(answer)).result, String(answer)).toMatchObject({ candidateId: "v0" });
+    }
+  });
+
+  it("rejects null and truly unknown answers", async () => {
+    for (const answer of [null, 9, "nope"]) {
+      expect((await ask(answer)).result.kind, String(answer)).toBe("none");
+    }
   });
 });
 

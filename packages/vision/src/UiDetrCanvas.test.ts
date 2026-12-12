@@ -41,6 +41,20 @@ describe.skipIf(!existsSync(modelPath))("UI-DETR on the canvas fixture (needs ON
         );
         expect(hit, `${name} detected`).toBe(true);
       }
+      const nested = candidates.filter((a) =>
+        candidates.some(
+          (b) =>
+            b !== a &&
+            a.box.x >= b.box.x &&
+            a.box.y >= b.box.y &&
+            a.box.x + a.box.w <= b.box.x + b.box.w &&
+            a.box.y + a.box.h <= b.box.y + b.box.h,
+        ),
+      );
+      expect(
+        nested.map((c) => c.locator),
+        "no mark stacked inside another",
+      ).toEqual([]);
       expect(candidates.every((c) => /^region [a-p]{8}$/.test(c.name))).toBe(true);
       const again = await perceiver.perceive(tab, signal);
       expect(again.map((c) => `${c.locator} ${c.name}`)).toEqual(

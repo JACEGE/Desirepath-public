@@ -62,6 +62,19 @@ describe("createDefaultDeps", () => {
   });
 });
 
+describe("recovery escalation", () => {
+  it("has no recovery rungs unless DESIREPATH_MODEL_RECOVERY is set", () => {
+    const base = createDefaultDeps({ env: { ANTHROPIC_API_KEY: SECRET, DESIREPATH_MODEL: "m" } });
+    expect(base.deps.recoveryRungs).toBeUndefined();
+    const env = { ANTHROPIC_API_KEY: SECRET, DESIREPATH_MODEL_RECOVERY: "big" };
+    const { deps } = createDefaultDeps({ env });
+    expect(deps.recoveryRungs?.map((r) => r.name)).toEqual(["llm", "vision"]);
+    expect(deps.recoveryRungs?.[0]?.model).not.toBe(deps.rungs[0]?.model);
+    expect(resolveModelConfig(env).recovery).toBe("big");
+    expect(resolveModelConfig({ DESIREPATH_MODEL: "all" }).recovery).toBeUndefined();
+  });
+});
+
 describe("resolveModelConfig", () => {
   it("defaults to Haiku and lets env and input override per role", () => {
     expect(resolveModelConfig({})).toEqual({

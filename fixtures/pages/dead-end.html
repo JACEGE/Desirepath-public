@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dead End Fixture</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+  </head>
+  <body>
+    <h1>Help center</h1>
+    <section id="view-home">
+      <h2>Start</h2>
+      <button type="button" data-route="pricing">Pricing</button>
+      <button type="button" data-route="support">Support</button>
+      <button type="button" data-route="guide">Guide</button>
+    </section>
+    <section id="view-pricing" hidden>
+      <h2>Pricing</h2>
+      <button type="button">Request quote</button>
+    </section>
+    <section id="view-support" hidden>
+      <h2>Support</h2>
+      <button type="button">Open ticket</button>
+    </section>
+    <section id="view-guide" hidden>
+      <h2>Guide</h2>
+      <button type="button">Mark as read</button>
+    </section>
+    <script>
+      const VIEWS = ["home", "pricing", "support", "guide"];
+      function render() {
+        const r = location.hash.replace(/^#\//, "");
+        const view = VIEWS.includes(r) ? r : "home";
+        VIEWS.forEach((v) => (document.getElementById("view-" + v).hidden = v !== view));
+      }
+      document.querySelectorAll("[data-route]").forEach((b) =>
+        b.addEventListener("click", () => {
+          location.hash = "#/" + b.dataset.route;
+        }),
+      );
+      window.addEventListener("hashchange", render);
+      render();
+    </script>
+  </body>
+</html>

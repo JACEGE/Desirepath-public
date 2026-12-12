@@ -6,8 +6,12 @@ const SHOWN_STEPS = 10;
 /** Consecutive steps without any visible effect before the run gives up. */
 export const MAX_STALLED_STEPS = 3;
 
-/** Stable summary of everything that can change without the fingerprint changing (field states). */
-function statusSignature(observation: Observation): string {
+/**
+ * Stable summary of everything that can change without the fingerprint changing (field states).
+ * Also the "form contents" part of a block key: a click that did nothing is only known to do
+ * nothing GIVEN these states (an empty-form submit says nothing about the filled form).
+ */
+export function statusSignature(observation: Observation): string {
   return observation.candidates
     .map((c) => `${c.role}|${c.name}|${JSON.stringify(c.status ?? {})}`)
     .sort()
@@ -48,6 +52,8 @@ export class RunHistory {
     to: Observation;
     candidate: Candidate;
     resolved: ResolvedAction;
+    /** The decision model's description of a vision target. */
+    label?: string;
   }): boolean {
     const { from, to, candidate, resolved } = args;
     const kind = resolved.action.kind;
@@ -56,9 +62,10 @@ export class RunHistory {
     const progress =
       firstSelect ||
       from.state.hash !== to.state.hash ||
-      statusSignature(from) !== statusSignature(to);
+      statusSignature(from) !== statusSignature(to) ||
+      pixelsChanged(from, to);
     if (kind === "click" || kind === "fill" || kind === "select") {
-      this.entries.push(toEntry(kind, candidate, resolved, progress));
+      this.entries.push(toEntry({ kind, candidate, resolved, progress, label: args.label }));
       if (progress && isValueAction(kind)) this.done.add(stepKey(from, candidate));
     }
     this.stalled = progress ? 0 : this.stalled + 1;
@@ -66,17 +73,31 @@ export class RunHistory {
   }
 }
 
-function toEntry(
-  kind: HistoryEntry["kind"],
-  candidate: Candidate,
-  resolved: ResolvedAction,
-  progress: boolean,
-): HistoryEntry {
+/**
+ * Vision pages: a click can change pixels outside every detected box (selection ring, a drawn
+ * shape), which region signatures cannot see. Compared only when both sides have a frame.
+ */
+function pixelsChanged(from: Observation, to: Observation): boolean {
+  return from.frame !== undefined && to.frame !== undefined && from.frame !== to.frame;
+}
+
+function toEntry(args: {
+  kind: HistoryEntry["kind"];
+  candidate: Candidate;
+  resolved: ResolvedAction;
+  progress: boolean;
+  label?: string;
+}): HistoryEntry {
+  const { kind, candidate, resolved, progress, label } = args;
   const placeholder = "value" in resolved.action ? resolved.action.value : undefined;
+  // Vision targets are only known by position; their region signature would just confuse a model.
+  const at = candidate.source === "vision" ? /^xy=(\d+),(\d+)$/.exec(candidate.locator) : null;
   return {
     kind,
     role: candidate.role,
-    name: candidate.name,
+    name: at ? "" : candidate.name,
+    ...(at ? { at: `x=${at[1]},y=${at[2]}` } : {}),
+    ...(at && label ? { label } : {}),
     ...(placeholder === undefined ? {} : { placeholder }),
     outcome: progress ? "state changed" : "no visible change",
   };

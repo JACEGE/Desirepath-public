@@ -55,6 +55,8 @@ export type DecisionResult =
       decidedBy: DecidedBy;
       /** Set by rungs that perceived on their own (vision): the chosen candidate when it is not in the request. */
       candidate?: Candidate;
+      /** Vision: the model's own short description of the element it chose (shown in later history). */
+      label?: string;
     }
   | { kind: "none"; reason: string };
 

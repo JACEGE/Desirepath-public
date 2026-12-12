@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { UiDetrModel } from "./UiDetrModel.js";
+import { DEFAULT_MODEL_PATH, MODEL_ENV, UiDetrModel } from "./UiDetrModel.js";
 
 const dir = join(import.meta.dirname, "..", "..", "..", "fixtures", "screenshots");
 const Truth = z.object({
@@ -11,7 +11,10 @@ const Truth = z.object({
   ),
 });
 
-describe.skipIf(process.env.DESIREPATH_SLOW !== "1")("UiDetrModel (slow, needs ONNX model)", () => {
+const modelPath = process.env[MODEL_ENV] ?? DEFAULT_MODEL_PATH;
+
+/** Runs whenever the ONNX file exists (no extra opt-in env var); skipped on machines without the model. */
+describe.skipIf(!existsSync(modelPath))("UiDetrModel (needs ONNX model)", () => {
   const model = new UiDetrModel();
   const hits = { found: 0, total: 0 };
 

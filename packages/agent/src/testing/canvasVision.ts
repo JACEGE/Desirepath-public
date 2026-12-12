@@ -26,17 +26,24 @@ export const canvasDetector: Detector = {
   detect: async () => BOXES.map((b, i) => ({ ...b, confidence: 0.9 - i * 0.01 })),
 };
 
-/** Fake multimodal model: call i answers the candidate carrying mark `marks[i]` (null when out of script). */
+/**
+ * Like canvasDetector plus a false positive at the very top (empty toolbar background): it sorts
+ * FIRST, so it is mark 1 and every real control is shifted by one. Clicking it does nothing.
+ */
+export const decoyDetector: Detector = {
+  detect: async (png, signal) => [
+    { x: 300, y: 4, w: 30, h: 30, confidence: 0.5 },
+    ...(await canvasDetector.detect(png, signal)),
+  ],
+};
+
+/** Fake multimodal model: call i answers the MARK NUMBER `marks[i]` (null when out of script). */
 export function scriptedMarks(marks: readonly number[]) {
-  return createFakeLanguageModel((prompt, call) => {
-    const mark = marks[call];
-    const line = prompt.split("\n").find((l) => l.includes(`(mark ${mark})`));
-    return {
-      candidateId: line?.match(/^- (\S+)/)?.[1] ?? null,
-      confidence: 0.9,
-      reason: "scripted",
-    };
-  });
+  return createFakeLanguageModel((_prompt, call) => ({
+    mark: marks[call] ?? null,
+    confidence: 0.9,
+    reason: "scripted",
+  }));
 }
 
 /** Rung 4 + vision perception wired to the fake detector and a scripted multimodal model. */

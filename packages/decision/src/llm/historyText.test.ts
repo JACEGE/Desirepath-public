@@ -23,6 +23,22 @@ describe("candidate status in prompts", () => {
   });
 });
 
+describe("historyText labels", () => {
+  it("shows the model's own description of a vision step next to its position", () => {
+    const entry: HistoryEntry = {
+      kind: "click",
+      role: "unknown",
+      name: "",
+      at: "x=44,y=44",
+      label: "red color swatch",
+      outcome: "state changed",
+    };
+    expect(historyText([entry])).toContain(
+      '1. clicked "red color swatch" at x=44,y=44 -> state changed',
+    );
+  });
+});
+
 describe("historyText", () => {
   const entries: HistoryEntry[] = [
     {
@@ -49,6 +65,11 @@ describe("historyText", () => {
     expect(text).toContain('1. filled textbox "Username" with %username% -> state changed');
     expect(text).toContain('2. clicked button "Login" -> no visible change');
     expect(text.indexOf("Steps done so far")).toBeLessThan(text.indexOf("<page>"));
+  });
+
+  it("shows the card text of repeated elements", () => {
+    const add = { ...field(undefined), name: "Add to cart", context: "Sauce Labs Backpack $29.99" };
+    expect(describeCandidate(add)).toMatch(/ \| in: "Sauce Labs Backpack \$29.99"$/);
   });
 
   it("omits the block when there is no history", () => {

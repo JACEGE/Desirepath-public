@@ -15,7 +15,7 @@ const SIGNATURE_LENGTH = 8;
  * checked, filled), which is what tells two canvas states apart.
  * `box` is in screenshot pixels and is clamped to the image.
  */
-export async function regionSignature(png: Uint8Array, box: Box): Promise<string> {
+export async function regionSignature(png: Uint8Array, box: Box, grid = GRID): Promise<string> {
   const { width = 0, height = 0 } = await sharp(png).metadata();
   const left = Math.min(Math.max(0, Math.floor(box.x)), Math.max(0, width - 1));
   const top = Math.min(Math.max(0, Math.floor(box.y)), Math.max(0, height - 1));
@@ -28,7 +28,7 @@ export async function regionSignature(png: Uint8Array, box: Box): Promise<string
   const raw = await sharp(png)
     .extract(region)
     .removeAlpha()
-    .resize(GRID, GRID, { fit: "fill" })
+    .resize(grid, grid, { fit: "fill" })
     .raw()
     .toBuffer();
   const quantized = Uint8Array.from(raw, (v) => v >> LEVEL_SHIFT);
@@ -60,4 +60,16 @@ export async function nameRegions(
       return { ...c, name: `region ${sig}` };
     }),
   );
+}
+
+const FRAME_GRID = 64;
+
+/**
+ * Signature of the WHOLE screenshot (64x64 quantized thumbnail). Region signatures only see the
+ * detected boxes; a selection ring drawn just outside a box or an effect between boxes changes
+ * pixels but no region, so the loop guard also compares this to know a click did something.
+ */
+export async function frameSignature(png: Uint8Array): Promise<string> {
+  const { width = 1, height = 1 } = await sharp(png).metadata();
+  return regionSignature(png, { x: 0, y: 0, w: width, h: height }, FRAME_GRID);
 }

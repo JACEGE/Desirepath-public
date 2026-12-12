@@ -10,6 +10,7 @@ import { StateUrlLog } from "./StateUrlLog.js";
 import { finishRun } from "./finishRun.js";
 import { buildReplayer } from "./buildReplayer.js";
 import { buildStepLoop } from "./buildStepLoop.js";
+import { buildRecovery } from "./buildRecovery.js";
 import { RunOrchestrator } from "./RunOrchestrator.js";
 import { withLimits } from "./abort.js";
 
@@ -53,11 +54,14 @@ export class Agent {
     const { page, config, deps, store } = this;
     const urls = new StateUrlLog();
     const clock = new StepClock();
-    const loop = buildStepLoop({ page, config, deps, store, goal, collect: { urls, clock } });
+    const collect = { urls, clock };
+    const loopFor = (attempt: number) =>
+      buildStepLoop({ page, config, deps, store, goal, collect, escalated: attempt > 0 });
     const orchestrator = new RunOrchestrator({
       logger: this.logger,
-      replayer: buildReplayer({ page, config, deps, store, collect: { urls, clock } }),
-      loop: (g, s, start) => loop.run(g, s, start),
+      replayer: buildReplayer({ page, config, deps, store, collect }),
+      loop: (g, s, start, attempt) => loopFor(attempt).run(g, s, start),
+      recovery: buildRecovery({ page, config, deps, store, urls }),
     });
     const finish = (outcome: RunOutcome) =>
       finishRun(outcome, { goal, startedAt, store, urls, clock, config, logger: this.logger });

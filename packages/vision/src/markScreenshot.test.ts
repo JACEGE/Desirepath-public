@@ -39,6 +39,31 @@ describe("markScreenshot", () => {
     expect(await pixel(res.png, 100, 80)).toEqual([255, 255, 255]);
   });
 
+  it("shrinks a high-DPR capture before drawing so labels stay legible", async () => {
+    const big = await sharp({
+      create: { width: 3136, height: 1568, channels: 3, background: "#ffffff" },
+    })
+      .png()
+      .toBuffer();
+    // box in CSS px (scale 2): x=100..200 -> screenshot 200..400 -> marked image 100..200
+    const res = await markScreenshot(big, [cand("v0", { x: 100, y: 100, w: 100, h: 40 })], {
+      scale: 2,
+    });
+    const meta = await sharp(res.png).metadata();
+    expect([meta.width, meta.height]).toEqual([1568, 784]);
+    expect(await pixel(res.png, 100, 120)).not.toEqual([255, 255, 255]);
+  });
+
+  it("keeps a standard 1280x720 viewport capture at its size", async () => {
+    const shot = await sharp({
+      create: { width: 1280, height: 720, channels: 3, background: "#ffffff" },
+    })
+      .png()
+      .toBuffer();
+    const meta = await sharp((await markScreenshot(shot, [])).png).metadata();
+    expect([meta.width, meta.height]).toEqual([1280, 720]);
+  });
+
   it("works with no candidates", async () => {
     const blank = await sharp({
       create: { width: 10, height: 10, channels: 3, background: "#fff" },

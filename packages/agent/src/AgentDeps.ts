@@ -18,6 +18,11 @@ export type AgentDeps = {
   textFiller: PlaceholderTextFiller;
   /** LLM "done?" check, used when no isDone predicate is given. */
   goalJudge?: GoalJudge;
+  /**
+   * Rungs used for recovery retries instead of `rungs` (e.g. a stronger model, with the vision rung
+   * if wanted). Absent = retries use the same rungs. See docs/decisions/006-recovery.md.
+   */
+  recoveryRungs?: readonly Rung[];
   /** Caller-provided goal predicate; wins over goalJudge. */
   isDone?: IsDone;
   /** Asked before irreversible actions (buy/send/delete...); default deny. */

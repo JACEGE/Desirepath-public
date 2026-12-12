@@ -1,11 +1,11 @@
 import type { Candidate, MarkedScreenshot, PageHandle } from "@desirepath/core";
 import { OperationAbortedError } from "@desirepath/core";
 import { type Logger, silentLogger } from "@desirepath/decision";
-import type { VisionPerceiver } from "@desirepath/vision";
+import type { VisionCapture, VisionPerceiver } from "@desirepath/vision";
 import { loadVisionPerceiver } from "./loadVision.js";
 
-/** One vision capture: numbered candidates plus the set-of-marks screenshot they came from. */
-export type VisionFrame = { candidates: Candidate[]; screenshot: MarkedScreenshot };
+/** One vision capture: numbered candidates, the set-of-marks screenshot, and the raw pixels behind it. */
+export type VisionFrame = VisionCapture;
 
 export type VisionSessionOptions = {
   logger?: Logger;
@@ -37,6 +37,20 @@ export class VisionSession {
   /** The frame captured for the current page state, if the last perception used vision. */
   cached(): VisionFrame | undefined {
     return this.latest;
+  }
+
+  /** Whole-screenshot signature of the latest frame (undefined when the page was perceived by DOM). */
+  frameSignature(): string | undefined {
+    return this.latest?.frame;
+  }
+
+  /**
+   * The frame's screenshot re-marked for exactly `candidates` (numbered 1..n in that order), so the
+   * image shows only what the model may pick. Same pixels as the frame; the cached frame is untouched.
+   */
+  async remark(frame: VisionFrame, candidates: readonly Candidate[]): Promise<MarkedScreenshot> {
+    const perceiver = await this.perceiver;
+    return perceiver ? perceiver.remark(frame.source, candidates) : frame.screenshot;
   }
 
   /** Forget the cached frame (the page changed and DOM perception works again). */

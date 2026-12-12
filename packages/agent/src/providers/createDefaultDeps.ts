@@ -35,7 +35,7 @@ export type ProviderUsage = { jevCalls: number };
 
 export type DefaultDeps = {
   /** Spread into AgentDeps: rungs, textFiller, goalJudge. */
-  deps: Pick<AgentDeps, "rungs" | "textFiller" | "goalJudge" | "vision">;
+  deps: Pick<AgentDeps, "rungs" | "recoveryRungs" | "textFiller" | "goalJudge" | "vision">;
   usage: ProviderUsage;
   /** Names of the rungs that were configured, in order, e.g. ["ranker", "llm"]. */
   rungNames: string[];
@@ -63,6 +63,7 @@ function countingRanker(inner: Ranker, usage: ProviderUsage): Ranker {
  * 2. llm: Anthropic (default claude-haiku-5-5) via @ai-sdk/anthropic;
  * 3. vision (rung 4): set-of-marks with a multimodal Anthropic model (DESIREPATH_MODEL_VISION),
  *    always listed; it disables itself with a warning when the UI-DETR ONNX file is missing;
+ * DESIREPATH_MODEL_RECOVERY adds `recoveryRungs` (same rungs, that model for llm + vision) for recovery retries;
  * text filling and the goal judge use Anthropic as well. ANTHROPIC_API_KEY is required.
  * Key values are never logged or put in error messages.
  */
@@ -85,16 +86,19 @@ export function createDefaultDeps(options: DefaultDepsOptions): DefaultDeps {
     const ranker = countingRanker(new JevRanker({ client, logger }), usage);
     rungs.push({ name: "ranker", model: new RankerDecisionModel(ranker) });
   }
-  rungs.push({ name: "llm", model: new LlmDecisionModel({ model: anthropic(models.decision) }) });
   const vision = new VisionSession({ logger, modelPath: options.visionModelPath });
-  const visionModel = new LlmDecisionModel({
-    model: anthropic(models.vision),
-    decidedBy: "vision",
-  });
-  const allRungs = withVisionRung(rungs, vision, visionModel);
+  const llmRungs = (decision: string, visionId: string) =>
+    withVisionRung(
+      [...rungs, { name: "llm", model: new LlmDecisionModel({ model: anthropic(decision) }) }],
+      vision,
+      new LlmDecisionModel({ model: anthropic(visionId), decidedBy: "vision" }),
+    );
+  const allRungs = llmRungs(models.decision, models.vision);
+  const recoveryRungs = models.recovery ? llmRungs(models.recovery, models.recovery) : undefined;
   return {
     deps: {
       rungs: allRungs,
+      ...(recoveryRungs ? { recoveryRungs } : {}),
       vision,
       textFiller: new LlmTextFiller({ model: anthropic(models.textFill) }),
       goalJudge: new LlmGoalJudge({ model: anthropic(models.goalJudge) }),

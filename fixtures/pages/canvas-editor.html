@@ -111,7 +111,7 @@
         g.strokeRect(238, 108, 420, 310);
         g.setLineDash([]);
         ANCHORS.forEach((a, i) => {
-          const picked = i < state.corners.length;
+          const picked = state.corners.includes(i);
           roundRect(a, picked ? "#ffe082" : "#fff", picked ? "#111" : "#455a64", picked ? 4 : 2);
           g.fillStyle = "#455a64";
           g.beginPath();

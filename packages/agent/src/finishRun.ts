@@ -55,7 +55,7 @@ export async function finishRun(outcome: RunOutcome, ctx: FinishContext): Promis
     byRung,
     stepMs: [...ctx.clock.laps],
   };
-  return { ...outcome, metrics };
+  return { ...outcome, recoveries: outcome.recoveries ?? 0, metrics };
 }
 
 /** Stores this run's state URLs and derives goto edges from every known state to every stable-URL state. */

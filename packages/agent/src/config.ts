@@ -1,3 +1,4 @@
+import { DEFAULT_THRESHOLDS } from "@desirepath/decision";
 import { z } from "zod";
 
 const positiveMs = z.number().int().positive();
@@ -6,9 +7,9 @@ export const AgentConfigSchema = z.object({
   /** Per-rung confidence needed to accept a choice (see decision/thresholds.ts). */
   thresholds: z
     .object({
-      ranker: z.number().min(0).max(1).default(0.8),
-      llm: z.number().min(0).max(1).default(0.5),
-      vision: z.number().min(0).max(1).default(0.5),
+      ranker: z.number().min(0).max(1).default(DEFAULT_THRESHOLDS.ranker),
+      llm: z.number().min(0).max(1).default(DEFAULT_THRESHOLDS.llm),
+      vision: z.number().min(0).max(1).default(DEFAULT_THRESHOLDS.vision),
     })
     .prefault({}),
   timeouts: z
@@ -38,6 +39,16 @@ export const AgentConfigSchema = z.object({
       gotoDurationMs: positiveMs.default(1_500),
       /** Optimistic prior success rate until the shortcut was replayed. */
       successRate: z.number().min(0).max(1).default(0.9),
+    })
+    .prefault({}),
+  /** Back to a known good state and retry when the loop gets stuck (docs/decisions/006-recovery.md). */
+  recovery: z
+    .object({
+      enabled: z.boolean().default(true),
+      /** Retries per run, taken from the global step budget and the run timeout. */
+      maxAttempts: z.number().int().nonnegative().default(2),
+      /** Use deps.recoveryRungs (e.g. a stronger model) on retries when they are provided. */
+      escalate: z.boolean().default(true),
     })
     .prefault({}),
   /** Re-plans allowed per replay before control goes back to the decision cascade. */
