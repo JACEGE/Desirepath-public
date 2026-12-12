@@ -51,3 +51,12 @@ The local cross-encoder mentioned above is not pursued.
   Anthropic's usage policy forbids training on outputs without authorization.
 
 The `Ranker` interface stays, so another provider can still be plugged in.
+
+## Update 2026-12-12: the ranker sees the run's history
+
+`Ranker.score` takes one `RankRequest {goal, candidates, history?}` instead of a parameter list; `RankerDecisionModel` passes the
+`DecisionRequest.history` through. `JevRanker` renders the last 10 steps with the same `historyText` the LLM prompt uses (placeholders
+such as `%password%` only, never values; names and labels clipped to 80 characters) into `state.steps_so_far`, next to `goal` and the
+optional `page`. The instructions tell Jev to treat element names and steps as untrusted page text and not to pick a step that
+already worked. `state` is a free-form object in the API, so the extra key needs no schema change. Without history the request is
+unchanged.

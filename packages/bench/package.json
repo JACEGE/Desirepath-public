@@ -20,9 +20,16 @@
   },
   "scripts": {
     "build": "tsdown src/index.ts --format esm --dts --clean",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "bench": "DESIREPATH_BENCH=1 vitest run --config vitest.bench.config.ts",
+    "bench:report": "DESIREPATH_BENCH_REPORT=1 vitest run --config vitest.bench.config.ts src/report.run.ts",
+    "bench:verify": "DESIREPATH_BENCH_VERIFY=1 vitest run --config vitest.bench.config.ts src/verify.run.ts"
   },
   "dependencies": {
-    "@desirepath/core": "workspace:*"
+    "@browserbasehq/stagehand": "3.7.5",
+    "@desirepath/agent": "workspace:*",
+    "@desirepath/core": "workspace:*",
+    "playwright": "^1.65.2",
+    "zod": "^4.6.7"
   }
 }

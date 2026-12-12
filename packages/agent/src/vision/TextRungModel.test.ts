@@ -82,12 +82,19 @@ describe("TextRungModel", () => {
       signal,
     );
     expect(doubt).toMatchObject({ kind: "none" });
-    // A model that is not sure of its choice escalates even when the text is clear.
+    // Every visual candidate was read: the rung's own threshold decides, not a second escalation.
     const unsure = await new TextRungModel(inner("v0", 0.5).model).decide(
       request([link, read(0.97)]),
       signal,
     );
-    expect(unsure).toMatchObject({ kind: "none" });
+    expect(unsure).toMatchObject({ kind: "choice", candidateId: "v0" });
+    // An unsure rung still escalates while an icon (unread region) is on the page.
+    const icon: Candidate = { ...region, id: "v1", locator: "xy=300,300" };
+    const withIcon = await new TextRungModel(inner("v0", 0.5).model).decide(
+      request([link, read(0.97), icon]),
+      signal,
+    );
+    expect(withIcon).toMatchObject({ kind: "none" });
   });
 
   it("escalates an unsure DOM choice only when visual candidates exist", async () => {

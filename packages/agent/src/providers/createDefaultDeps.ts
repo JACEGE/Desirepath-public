@@ -54,9 +54,9 @@ export class MissingApiKeyError extends Error {
 
 function countingRanker(inner: Ranker, usage: ProviderUsage): Ranker {
   return {
-    score: (goal, candidates) => {
+    score: (req) => {
       usage.jevCalls += 1;
-      return inner.score(goal, candidates);
+      return inner.score(req);
     },
   };
 }

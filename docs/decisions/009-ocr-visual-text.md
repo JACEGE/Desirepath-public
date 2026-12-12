@@ -51,6 +51,9 @@ them (no detector frame, no OCR). The result is the candidate field `visibleText
 else as before ("unlabeled clickable region ... near text ..."). `TextRungModel` now lets a text rung CHOOSE a visual candidate
 directly when its text is confident and the rung's own confidence is >= 0.7: 0 multimodal calls. Icons (no text, junk like "0",
 or text below 0.85) still answer "none" and escalate.
+A text rung that is unsure (< 0.7) escalates only while some visual candidate is still unread (an icon the text cannot describe).
+When every visual candidate was read, the rung has seen all options and its own cascade threshold decides (live mixed-checkout:
+the llm rung chose "Pay now" at 0.55-0.6, escalated by the old rule, and the vision rung then clicked the "Continue" decoy twice).
 
 ### Gate (two independent sources)
 

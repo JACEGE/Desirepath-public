@@ -1,4 +1,4 @@
-import type { Ranker } from "@desirepath/core";
+import type { Ranker, RankRequest } from "@desirepath/core";
 import { describe, expect, it } from "vitest";
 import { DecisionCascade } from "../DecisionCascade.js";
 import { candidate, request } from "../testing/fixtures.js";
@@ -20,6 +20,21 @@ describe("RankerDecisionModel", () => {
       signal,
     );
     expect(r).toEqual({ kind: "choice", candidateId: "b", confidence: 0.75, decidedBy: "ranker" });
+  });
+
+  it("hands the request's goal, candidates and history to the ranker", async () => {
+    const seen: RankRequest[] = [];
+    const spy: Ranker = {
+      score: async (req) => {
+        seen.push(req);
+        return new Map([["a", 0.9]]);
+      },
+    };
+    const history = [
+      { kind: "click" as const, role: "button", name: "Go", outcome: "state changed" as const },
+    ];
+    await new RankerDecisionModel(spy).decide({ ...request(cands), history }, signal);
+    expect(seen[0]).toMatchObject({ goal: "log in", candidates: cands, history });
   });
 
   it("returns none for no candidates and for none-dominated maps", async () => {

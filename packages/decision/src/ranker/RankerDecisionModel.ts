@@ -11,7 +11,11 @@ export class RankerDecisionModel implements DecisionModel {
   async decide(req: DecisionRequest, signal: AbortSignal): Promise<DecisionResult> {
     if (req.candidates.length === 0) return { kind: "none", reason: "no candidates" };
     signal.throwIfAborted();
-    const scores = await this.ranker.score(req.goal, req.candidates);
+    const scores = await this.ranker.score({
+      goal: req.goal,
+      candidates: req.candidates,
+      history: req.history,
+    });
     let topId: string | undefined;
     let top = -1;
     let sum = 0;

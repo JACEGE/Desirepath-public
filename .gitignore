@@ -13,3 +13,4 @@ datasets/
 *.db-wal
 *.db-journal
 .bench/
+.bench-state/

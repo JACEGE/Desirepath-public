@@ -10,7 +10,8 @@
     "format": "oxfmt",
     "check-deps": "node scripts/check-deps.mjs",
     "loc": "node scripts/loc.mjs",
-    "live": "DESIREPATH_LIVE=1 vitest run packages/agent/src/live --reporter=verbose"
+    "live": "DESIREPATH_LIVE=1 vitest run packages/agent/src/live --reporter=verbose",
+    "bench": "pnpm --filter @desirepath/bench bench"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

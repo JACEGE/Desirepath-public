@@ -2,6 +2,10 @@ packages:
   - packages/*
 allowBuilds:
   onnxruntime-node: true
+  # pulled in by Stagehand (bench only); their optional native builds are not needed
+  "@google/genai": false
+  bufferutil: false
+  protobufjs: false
 permissions:
   ai:
     skills: false

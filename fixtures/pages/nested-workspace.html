@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Nested Workspace Fixture</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        margin: 0;
+        color: #1c2430;
+        background: #f4f6f9;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 24px;
+        background: #fff;
+        border-bottom: 1px solid #d5dbe3;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        border: 1px solid #8b97a8;
+        background: #fff;
+        border-radius: 6px;
+        padding: 8px 16px;
+      }
+      button.primary {
+        background: #1f5fbf;
+        color: #fff;
+        border-color: #1f5fbf;
+      }
+      #menu {
+        position: absolute;
+        right: 24px;
+        top: 58px;
+        background: #fff;
+        border: 1px solid #d5dbe3;
+        border-radius: 6px;
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        z-index: 5;
+      }
+      #menu[hidden],
+      [hidden] {
+        display: none !important;
+      }
+      main {
+        padding: 20px 24px;
+      }
+      [role="tablist"] {
+        display: flex;
+        gap: 8px;
+        margin: 12px 0;
+      }
+      [role="tab"][aria-selected="true"] {
+        background: #1f5fbf;
+        color: #fff;
+        border-color: #1f5fbf;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin: 10px 0;
+      }
+      #backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(20, 28, 40, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 100;
+      }
+      [role="dialog"] {
+        background: #fff;
+        border-radius: 10px;
+        padding: 20px 24px;
+        width: 640px;
+      }
+      [role="dialog"] h2 {
+        margin: 0 0 12px;
+      }
+      input[type="text"] {
+        font: inherit;
+        padding: 8px 10px;
+        width: 320px;
+        border: 1px solid #8b97a8;
+        border-radius: 6px;
+      }
+      iframe {
+        border: 1px solid #d5dbe3;
+        border-radius: 6px;
+        display: block;
+      }
+      #msg {
+        color: #a32121;
+        min-height: 1.4em;
+        margin: 6px 0 0;
+      }
+      canvas {
+        border: 1px solid #d5dbe3;
+        border-radius: 6px;
+        background: #fff;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Workspace</h1>
+      <button id="menu-btn" aria-expanded="false" aria-controls="menu">Menu</button>
+    </header>
+    <div id="menu" role="menu" aria-label="Main menu" hidden>
+      <button role="menuitem" data-view="dashboard">Dashboard</button>
+      <button role="menuitem" data-view="settings">Settings</button>
+      <button role="menuitem" data-view="help">Help</button>
+    </div>
+    <main>
+      <section id="view-dashboard">
+        <h2>Dashboard</h2>
+        <p>Nothing to do here.</p>
+      </section>
+      <section id="view-help" hidden>
+        <h2>Help</h2>
+        <p>Contact support for assistance.</p>
+      </section>
+      <section id="view-settings" hidden>
+        <h2>Settings</h2>
+        <div role="tablist" aria-label="Settings sections">
+          <button role="tab" aria-selected="true" data-tab="general">General</button>
+          <button role="tab" aria-selected="false" data-tab="integrations">Integrations</button>
+          <button role="tab" aria-selected="false" data-tab="security">Security</button>
+        </div>
+        <div id="tab-general" role="tabpanel"><p>General preferences.</p></div>
+        <div id="tab-security" role="tabpanel" hidden><p>Security preferences.</p></div>
+        <div id="tab-integrations" role="tabpanel" hidden>
+          <div class="row">
+            <button id="add-connection" class="primary">Add connection</button>
+            <span id="conn-status" role="status">No connection yet.</span>
+          </div>
+          <div id="extras" hidden>
+            <div class="row"><alert-toggle></alert-toggle><terms-box></terms-box></div>
+            <h3>Publish</h3>
+            <canvas id="publish" width="380" height="80" aria-hidden="true"></canvas>
+          </div>
+        </div>
+      </section>
+    </main>
+    <div id="backdrop" hidden>
+      <div role="dialog" aria-modal="true" aria-label="New connection">
+        <h2>New connection</h2>
+        <div class="row">
+          <label for="conn-name">Connection name</label>
+          <input id="conn-name" type="text" autocomplete="off" />
+        </div>
+        <p id="frame-slot"></p>
+        <p id="msg" role="alert"></p>
+        <button id="cancel">Cancel</button>
+      </div>
+    </div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      // the inner frame comes from a second origin (tests/bench pass it as ?frame=<origin>); default: same origin
+      const frameOrigin = params.get("frame") || location.origin;
+      const state = { conn: null, alerts: false, terms: false, published: false };
+      window.__state = state;
+      window.__result = null;
+      const $ = (id) => document.getElementById(id);
+      const show = (id, on) => {
+        $(id).hidden = !on;
+      };
+
+      $("menu-btn").addEventListener("click", () => {
+        const open = $("menu").hidden;
+        show("menu", open);
+        $("menu-btn").setAttribute("aria-expanded", String(open));
+      });
+      document.querySelectorAll("[data-view]").forEach((b) =>
+        b.addEventListener("click", () => {
+          for (const v of ["dashboard", "settings", "help"])
+            show("view-" + v, v === b.dataset.view);
+          show("menu", false);
+          $("menu-btn").setAttribute("aria-expanded", "false");
+        }),
+      );
+      document.querySelectorAll("[data-tab]").forEach((b) =>
+        b.addEventListener("click", () => {
+          document
+            .querySelectorAll("[data-tab]")
+            .forEach((t) => t.setAttribute("aria-selected", String(t === b)));
+          for (const t of ["general", "integrations", "security"])
+            show("tab-" + t, t === b.dataset.tab);
+        }),
+      );
+
+      function closeDialog() {
+        show("backdrop", false);
+        $("frame-slot").replaceChildren();
+        $("msg").textContent = "";
+      }
+      $("add-connection").addEventListener("click", () => {
+        const frame = document.createElement("iframe");
+        frame.id = "outer";
+        frame.title = "Connection options";
+        frame.width = "590";
+        frame.height = "290";
+        frame.src =
+          "nested-workspace-outer.html?inner=" +
+          encodeURIComponent(frameOrigin + "/nested-workspace-inner.html");
+        $("frame-slot").replaceChildren(frame);
+        $("conn-name").value = "";
+        show("backdrop", true);
+      });
+      $("cancel").addEventListener("click", closeDialog);
+
+      window.addEventListener("message", (e) => {
+        const d = e.data;
+        if (!d || d.type !== "nw-save") return;
+        const name = $("conn-name").value.trim();
+        if (name === "") {
+          $("msg").textContent = "Enter a connection name first.";
+          return;
+        }
+        state.conn = { name, region: d.region, sync: d.sync };
+        $("conn-status").textContent =
+          `Connection saved: ${name} (${d.region}, sync ${d.sync ? "on" : "off"})`;
+        show("extras", true);
+        closeDialog();
+      });
+
+      customElements.define(
+        "alert-toggle",
+        class extends HTMLElement {
+          constructor() {
+            super();
+            const root = this.attachShadow({ mode: "open" });
+            root.innerHTML = `<style>div{display:flex;gap:12px;align-items:center} button{font:inherit;padding:8px 16px;border:1px solid #8b97a8;border-radius:6px;background:#fff;cursor:pointer}</style>
+            <div><span>Alerts: <b id="s">off</b></span><button type="button">Turn on alerts</button></div>`;
+            root.querySelector("button").addEventListener("click", () => {
+              state.alerts = true;
+              root.getElementById("s").textContent = "on";
+            });
+          }
+        },
+      );
+      customElements.define(
+        "terms-box",
+        class extends HTMLElement {
+          constructor() {
+            super();
+            const root = this.attachShadow({ mode: "closed" });
+            root.innerHTML = `<style>div{display:flex;gap:12px;align-items:center} button{font:inherit;padding:8px 16px;border:1px solid #8b97a8;border-radius:6px;background:#fff;cursor:pointer}</style>
+            <div><span>Terms: <b id="s">pending</b></span><button type="button">Accept terms</button></div>`;
+            root.querySelector("button").addEventListener("click", () => {
+              state.terms = true;
+              root.getElementById("s").textContent = "accepted";
+            });
+          }
+        },
+      );
+
+      // The final control is painted on a canvas: no DOM element, no ARIA.
+      const canvas = $("publish");
+      const ctx = canvas.getContext("2d");
+      const BTN = { x: 20, y: 14, w: 240, h: 52 };
+      function paint(note) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = state.published ? "#1d8a4b" : "#1f5fbf";
+        ctx.beginPath();
+        ctx.roundRect(BTN.x, BTN.y, BTN.w, BTN.h, 8);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 18px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(
+          state.published ? "Published" : "Publish connection",
+          BTN.x + BTN.w / 2,
+          BTN.y + BTN.h / 2,
+        );
+        if (note) {
+          ctx.fillStyle = "#a32121";
+          ctx.font = "12px system-ui, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText(note, BTN.x, 76);
+        }
+      }
+      canvas.addEventListener("click", (e) => {
+        const r = canvas.getBoundingClientRect();
+        const x = e.clientX - r.left;
+        const y = e.clientY - r.top;
+        if (x < BTN.x || x > BTN.x + BTN.w || y < BTN.y || y > BTN.y + BTN.h) return;
+        const ready =
+          state.conn &&
+          state.conn.region === "eu" &&
+          state.conn.sync &&
+          state.alerts &&
+          state.terms;
+        if (!ready) {
+          paint("Finish the steps above first.");
+          return;
+        }
+        state.published = true;
+        window.__result = {
+          published: true,
+          connection: state.conn,
+          alerts: state.alerts,
+          terms: state.terms,
+        };
+        paint();
+      });
+      paint();
+    </script>
+  </body>
+</html>

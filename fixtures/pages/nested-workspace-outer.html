@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Nested Workspace Fixture (outer frame)</title>
+    <style>
+      body {
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        margin: 8px;
+        color: #1c2430;
+      }
+      h3 {
+        margin: 0 0 8px;
+      }
+      iframe {
+        border: 1px solid #d5dbe3;
+        border-radius: 6px;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <h3>Connection options</h3>
+    <iframe id="inner" title="Region and sync" width="560" height="220"></iframe>
+    <script>
+      // ?inner=<url of the inner frame>; the inner frame lives on another origin in the benchmark
+      const inner = new URLSearchParams(location.search).get("inner");
+      document.getElementById("inner").src = inner;
+      // relay messages from the inner frame to the workspace page
+      window.addEventListener("message", (e) => parent.postMessage(e.data, "*"));
+    </script>
+  </body>
+</html>

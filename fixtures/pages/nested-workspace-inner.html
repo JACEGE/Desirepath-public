@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Nested Workspace Fixture (inner frame)</title>
+    <style>
+      body {
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        margin: 12px;
+        color: #1c2430;
+      }
+      p {
+        margin: 0 0 6px;
+        font-weight: 600;
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        border: 1px solid #8b97a8;
+        background: #fff;
+        border-radius: 6px;
+        padding: 10px 18px;
+        min-width: 190px;
+      }
+      button[aria-checked="true"] {
+        background: #1c2430;
+        color: #fff;
+        border-color: #1c2430;
+      }
+      #save {
+        background: #1f5fbf;
+        color: #fff;
+        border-color: #1f5fbf;
+      }
+      #note {
+        color: #a32121;
+        margin-left: 12px;
+        font-weight: 400;
+      }
+    </style>
+  </head>
+  <body>
+    <p>Region</p>
+    <div class="row" role="radiogroup" aria-label="Region">
+      <button type="button" role="radio" aria-checked="false" data-region="eu">Europe (EU)</button>
+      <button type="button" role="radio" aria-checked="false" data-region="us">
+        United States (US)
+      </button>
+    </div>
+    <div class="row">
+      <button type="button" role="switch" aria-checked="false" id="sync">Enable sync</button>
+    </div>
+    <div class="row">
+      <button type="button" id="save">Save connection</button>
+      <span id="note" role="alert"></span>
+    </div>
+    <script>
+      let region = null;
+      let sync = false;
+      const radios = [...document.querySelectorAll("[data-region]")];
+      for (const r of radios) {
+        r.addEventListener("click", () => {
+          region = r.dataset.region;
+          for (const o of radios) o.setAttribute("aria-checked", String(o === r));
+        });
+      }
+      const syncBtn = document.getElementById("sync");
+      syncBtn.addEventListener("click", () => {
+        sync = !sync;
+        syncBtn.setAttribute("aria-checked", String(sync));
+      });
+      document.getElementById("save").addEventListener("click", () => {
+        if (!region) {
+          document.getElementById("note").textContent = "Choose a region first.";
+          return;
+        }
+        parent.postMessage({ type: "nw-save", region, sync }, "*");
+      });
+    </script>
+  </body>
+</html>

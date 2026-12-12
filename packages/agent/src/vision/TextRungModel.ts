@@ -13,7 +13,8 @@ export const ESCALATE_BELOW = 0.7;
  * (hybrid perception) are described by the text OCR read in them, else by position and nearby text.
  * Choosing a visual one without confidently read text, or being unsure while one exists, answers
  * "none" so the cascade escalates to rung 4 with the marked screenshot. A visual candidate whose text
- * was read confidently may be chosen directly (docs/decisions/009-ocr-visual-text.md). No DOM
+ * was read confidently may be chosen directly, and unsureness only escalates while some visual
+ * candidate is still unread (docs/decisions/009-ocr-visual-text.md). No DOM
  * candidates at all: "none" without a model call.
  */
 export class TextRungModel implements DecisionModel {
@@ -34,8 +35,11 @@ export class TextRungModel implements DecisionModel {
     if (chosen && confidentText(chosen) === undefined) {
       return { kind: "none", reason: "chose a visual candidate: escalating to the vision rung" };
     }
-    return result.confidence < this.escalateBelow
-      ? { kind: "none", reason: `unsure (${result.confidence}) with visual candidates: escalating` }
+    // Unsure while a region the text cannot describe exists: the right control may be that one.
+    // When every visual candidate was read, the rung weighed all of them; its own threshold decides.
+    const unread = visual.some((v) => confidentText(v) === undefined);
+    return unread && result.confidence < this.escalateBelow
+      ? { kind: "none", reason: `unsure (${result.confidence}) with unread regions: escalating` }
       : result;
   }
 }

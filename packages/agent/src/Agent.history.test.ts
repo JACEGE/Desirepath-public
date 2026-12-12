@@ -5,8 +5,10 @@ import {
   LlmDecisionModel,
   LlmGoalJudge,
   LlmTextFiller,
+  RankerDecisionModel,
 } from "@desirepath/decision";
 import { createFakeLanguageModel } from "@desirepath/decision/testing";
+import type { Ranker, RankRequest } from "@desirepath/core";
 import { SqliteGraphStore } from "@desirepath/memory";
 import { Agent } from "./Agent.js";
 import { type Harness, startHarness } from "./testing/harness.js";
@@ -120,6 +122,35 @@ describe("loop guard and step history", () => {
     expect(prompts).toHaveLength(2);
     expect(prompts[1]).toContain('clicked button "Sign in" -> no visible change');
     expect(prompts[1]).not.toMatch(/- c\d+ \| button \| "Sign in"/);
+    store.close();
+  });
+
+  it("hands the run's history to a rung-2 ranker, placeholders only", async () => {
+    const { page, store, config } = await openForm();
+    const seen: RankRequest[] = [];
+    let submitted = false;
+    const ranker: Ranker = {
+      score: async (req) => {
+        seen.push(req);
+        const empty = req.candidates.find((c) => c.actions.includes("fill") && !c.status?.filled);
+        const pick = empty ?? req.candidates.find((c) => c.name === "Submit");
+        submitted ||= pick?.name === "Submit";
+        return new Map(req.candidates.map((c) => [c.id, c.id === pick?.id ? 0.95 : 0]));
+      },
+    };
+    const { deps } = fakeDeps(
+      () => undefined,
+      () => submitted,
+    );
+    const rungs = [{ name: "ranker" as const, model: new RankerDecisionModel(ranker) }];
+    const result = await new Agent(page, config, { ...deps, rungs, store }).run("send the form");
+    expect(result.success).toBe(true);
+    expect(seen[0]?.history ?? []).toHaveLength(0);
+    const last = seen.at(-1)?.history ?? [];
+    expect(last.length).toBeGreaterThan(1);
+    expect(JSON.stringify(last)).toContain("%name%");
+    for (const secret of Object.values(variables))
+      expect(JSON.stringify(last)).not.toContain(secret);
     store.close();
   });
 });

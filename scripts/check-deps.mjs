@@ -14,6 +14,9 @@ const externalRules = {
   decision: ["zod", "ai"], // "ai": Vercel AI SDK, the only LLM abstraction (providers are injected by callers)
   // "@ai-sdk/anthropic": the one concrete LLM provider, wired in agent/src/providers (createDefaultDeps)
   agent: ["playwright", "zod", "@ai-sdk/anthropic"],
+  // bench: "@browserbasehq/stagehand" is the competitor under test (benchmark only, never imported by
+  // product packages); playwright drives/checks the shared browser; vitest only hosts `pnpm bench`.
+  bench: ["playwright", "zod", "@browserbasehq/stagehand", "vitest"],
 };
 /** Allowed workspace packages per package; undefined = unrestricted. */
 const workspaceRules = {

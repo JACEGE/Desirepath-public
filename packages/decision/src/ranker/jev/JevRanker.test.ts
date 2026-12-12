@@ -1,4 +1,4 @@
-import { toGoal } from "@desirepath/core";
+import { type HistoryEntry, toGoal } from "@desirepath/core";
 import { describe, expect, it } from "vitest";
 import { candidate } from "../../testing/fixtures.js";
 import { JevClient } from "./JevClient.js";
@@ -23,7 +23,7 @@ describe("JevRanker", () => {
     const { f, ranker } = setup(() =>
       jsonResponse(answer({ c1: 0.7, c2: 0.1, [NONE_OPTION]: 0.2 })),
     );
-    const scores = await ranker.score(goal, cands);
+    const scores = await ranker.score({ goal, candidates: cands });
     expect([...scores]).toEqual([
       ["c1", 0.7],
       ["c2", 0.1],
@@ -43,14 +43,14 @@ describe("JevRanker", () => {
       client: new JevClient({ apiKey: "k", fetch: f.impl }),
       includeNone: false,
     });
-    const scores = await ranker.score(goal, cands);
+    const scores = await ranker.score({ goal, candidates: cands });
     expect(scores.get("c2")).toBe(0);
     expect(Object.keys(f.calls[0]?.body.questions["pick"]?.criteria ?? {})).toEqual(["c1", "c2"]);
   });
 
   it("makes no request without candidates", async () => {
     const { f, ranker } = setup(() => jsonResponse(answer({})));
-    expect((await ranker.score(goal, [])).size).toBe(0);
+    expect((await ranker.score({ goal, candidates: [] })).size).toBe(0);
     expect(f.calls).toHaveLength(0);
   });
 
@@ -60,7 +60,7 @@ describe("JevRanker", () => {
     );
     many.push(candidate("login", "button", "Log in", ["click"]));
     const { f, ranker } = setup(() => jsonResponse(answer({ login: 0.9 })));
-    const scores = await ranker.score(goal, many);
+    const scores = await ranker.score({ goal, candidates: many });
     const criteria = f.calls[0]?.body.questions["pick"]?.criteria ?? {};
     expect(Object.keys(criteria)).toHaveLength(255);
     expect(criteria["login"]).toBeDefined();
@@ -70,7 +70,10 @@ describe("JevRanker", () => {
 
   it("never lets a candidate collide with the none key", async () => {
     const { f, ranker } = setup(() => jsonResponse(answer({ c1: 1 })));
-    await ranker.score(goal, [candidate(NONE_OPTION, "link", "x", ["click"]), ...cands]);
+    await ranker.score({
+      goal,
+      candidates: [candidate(NONE_OPTION, "link", "x", ["click"]), ...cands],
+    });
     expect(Object.keys(f.calls[0]?.body.questions["pick"]?.criteria ?? {})).toEqual([
       "c1",
       "c2",
@@ -82,11 +85,42 @@ describe("JevRanker", () => {
     const missing = setup(() =>
       jsonResponse({ ...answer({ c1: 1 }), answers: { other: answer({}).answers.pick } }),
     );
-    await expect(missing.ranker.score(goal, cands)).rejects.toBeInstanceOf(JevError);
+    await expect(missing.ranker.score({ goal, candidates: cands })).rejects.toBeInstanceOf(
+      JevError,
+    );
     const bad = setup(() => jsonResponse({ detail: "x" }, 400));
-    await expect(bad.ranker.score(goal, cands)).rejects.toMatchObject({
+    await expect(bad.ranker.score({ goal, candidates: cands })).rejects.toMatchObject({
       kind: "http",
       status: 400,
     });
+  });
+
+  it("sends the last 10 steps as placeholder-only text and clips page text", async () => {
+    const { f, ranker } = setup(() => jsonResponse(answer({ c1: 1 })));
+    const step = (name: string, placeholder?: string): HistoryEntry => ({
+      kind: placeholder ? "fill" : "click",
+      role: "button",
+      name,
+      ...(placeholder ? { placeholder } : {}),
+      outcome: "state changed",
+    });
+    const history = [
+      ...Array.from({ length: 12 }, (_, i) => step(`Old ${i}`)),
+      step("Password", "%password%"),
+      step(`Long ${"x".repeat(300)}`),
+    ];
+    await ranker.score({ goal, candidates: cands, history });
+    const state = f.calls[0]?.body.state as { steps_so_far: string };
+    expect(state.steps_so_far).toContain('filled button "Password" with %password%');
+    expect(state.steps_so_far).not.toContain("Old 3");
+    expect(state.steps_so_far.split("\n").filter((l) => /^\d+\./.test(l))).toHaveLength(10);
+    expect(state.steps_so_far).not.toContain("x".repeat(100));
+    expect(f.calls[0]?.body.questions["pick"]?.instructions).toContain("untrusted");
+  });
+
+  it("sends no steps without history", async () => {
+    const { f, ranker } = setup(() => jsonResponse(answer({ c1: 1 })));
+    await ranker.score({ goal, candidates: cands, history: [] });
+    expect(f.calls[0]?.body.state).toEqual({ goal: "log in" });
   });
 });

@@ -40,7 +40,7 @@ describe.skipIf(!live)("JevRanker (live)", () => {
     for (let i = 0; i < 10; i++) {
       const [goal, cands] = cases[i % cases.length] ?? [goalFallback, login];
       const t = performance.now();
-      const scores = await ranker.score(toGoal(goal), cands);
+      const scores = await ranker.score({ goal: toGoal(goal), candidates: cands });
       latencies.push(performance.now() - t);
       const best = [...scores].sort((a, b) => b[1] - a[1])[0];
       out(`"${goal}" -> ${best?.[0]} (${best?.[1].toFixed(3)})`);

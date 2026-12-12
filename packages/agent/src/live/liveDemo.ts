@@ -99,10 +99,11 @@ export async function runDemo(args: {
   // DESIREPATH_SCENARIO=<substring> runs only the matching scenarios (e.g. "mixed-checkout").
   const only = args.env["DESIREPATH_SCENARIO"];
   for (const s of SCENARIOS.filter((x) => !only || x.name.includes(only))) {
-    const defaults = createDefaultDeps({
-      env: args.env,
-      logger: { warn: (m) => args.report(`warn: ${m}`) },
-    });
+    const logger = {
+      warn: (m: string, data?: Record<string, unknown>) =>
+        args.report(`warn: ${m}${data ? ` ${JSON.stringify(data)}` : ""}`),
+    };
+    const defaults = createDefaultDeps({ env: args.env, logger });
     const config = {
       dbPath: `${args.dbDir}/${s.name.replace(/\W+/g, "-")}.db`,
       // stand-in credentials for the fixture login form
@@ -116,6 +117,7 @@ export async function runDemo(args: {
         ...defaults.deps,
         isDone: s.isDone,
         confirm: s.confirm,
+        logger,
       });
       const result = await agent.run(s.goal);
       agent.close();
