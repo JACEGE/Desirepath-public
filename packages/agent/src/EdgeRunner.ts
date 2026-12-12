@@ -3,9 +3,9 @@ import type { Logger } from "@desirepath/decision";
 import type { ExecStep } from "./Executor.js";
 import type { Observation } from "./StateObserver.js";
 import type { StepActor } from "./StepActor.js";
-import type { ConfirmFn } from "./irreversible.js";
-import { gateClick, needsLiveLook } from "./irreversibleGate.js";
-import { elementExec, findCandidate, placeholderValue } from "./replayTarget.js";
+import { ClickGate } from "./ClickGate.js";
+import { needsLiveLook } from "./irreversibleGate.js";
+import { elementExec, findCandidate, isVisualTarget, placeholderValue } from "./replayTarget.js";
 
 export type EdgeRun =
   | { kind: "done"; durationMs: number }
@@ -17,7 +17,8 @@ export type EdgeRun =
 export type EdgeRunnerOptions = {
   actor: Pick<StepActor, "act">;
   variables: Readonly<Record<string, string>>;
-  confirm?: ConfirmFn;
+  /** The run's irreversible-click gate (shared with the decision loop); denies every risky click when absent. */
+  gate?: ClickGate;
   logger: Logger;
 };
 
@@ -25,7 +26,11 @@ type Prepared = { exec: ExecStep; candidate?: Candidate } | EdgeRun;
 
 /** Runs one stored edge against the live page: map target, fill placeholder, gate, act. No LLM. */
 export class EdgeRunner {
-  constructor(private readonly options: EdgeRunnerOptions) {}
+  private readonly gate: ClickGate;
+
+  constructor(private readonly options: EdgeRunnerOptions) {
+    this.gate = options.gate ?? new ClickGate({ logger: options.logger });
+  }
 
   async run(
     args: { edge: Transition; observation: Observation },
@@ -49,8 +54,9 @@ export class EdgeRunner {
     if (live) return { kind: "unresolvable", why: live };
     const candidate = findCandidate(observation.candidates, action.target);
     if (!candidate) {
-      const moved = needsLiveLook(action, true);
-      return moved ? { kind: "unresolvable", why: moved } : { kind: "missing" };
+      return isVisualTarget(action.target)
+        ? { kind: "unresolvable", why: "visual control moved and no live control reads the same" }
+        : { kind: "missing" };
     }
     let value: string | undefined;
     if (action.kind !== "click") {
@@ -62,13 +68,8 @@ export class EdgeRunner {
     return { exec: elementExec(action, candidate, value), candidate };
   }
 
-  private allowed(edge: Transition, candidate: Candidate): Promise<boolean> {
-    return gateClick({
-      action: edge.action,
-      candidate,
-      confirm: this.options.confirm,
-      logger: this.options.logger,
-      phase: "replay",
-    });
+  private async allowed(edge: Transition, candidate: Candidate): Promise<boolean> {
+    const verdict = await this.gate.check({ action: edge.action, candidate, phase: "replay" });
+    return verdict === "ok";
   }
 }

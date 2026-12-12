@@ -64,6 +64,32 @@ describe("TextRungModel", () => {
     expect(result).toMatchObject({ kind: "none", reason: expect.stringContaining("escalating") });
   });
 
+  it("describes a visual candidate by its text and lets the text rung choose it when confident", async () => {
+    const read = (confidence: number): Candidate => ({
+      ...region,
+      visibleText: { text: "Pay now", confidence },
+    });
+    const sure = inner("v0", 0.9);
+    const result = await new TextRungModel(sure.model).decide(request([link, read(0.97)]), signal);
+    expect(result).toMatchObject({ kind: "choice", candidateId: "v0" });
+    expect(sure.seen[0]?.map((c) => c.name)).toEqual([
+      "Continue",
+      'button-like region "Pay now" at x=140,y=105 size 200x50',
+    ]);
+    // Text read with doubt is no better than none: it escalates.
+    const doubt = await new TextRungModel(inner("v0", 0.9).model).decide(
+      request([link, read(0.7)]),
+      signal,
+    );
+    expect(doubt).toMatchObject({ kind: "none" });
+    // A model that is not sure of its choice escalates even when the text is clear.
+    const unsure = await new TextRungModel(inner("v0", 0.5).model).decide(
+      request([link, read(0.97)]),
+      signal,
+    );
+    expect(unsure).toMatchObject({ kind: "none" });
+  });
+
   it("escalates an unsure DOM choice only when visual candidates exist", async () => {
     const unsure = new TextRungModel(inner("c0", 0.5).model);
     expect(await unsure.decide(request([link, region]), signal)).toMatchObject({ kind: "none" });

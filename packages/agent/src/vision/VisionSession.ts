@@ -1,8 +1,9 @@
 import type { Candidate, MarkedScreenshot, PageHandle } from "@desirepath/core";
 import { OperationAbortedError } from "@desirepath/core";
 import { type Logger, silentLogger } from "@desirepath/decision";
-import type { VisionCapture, VisionPerceiver } from "@desirepath/vision";
+import type { TextReader, VisionCapture, VisionPerceiver } from "@desirepath/vision";
 import { loadVisionPerceiver } from "./loadVision.js";
+import { TextScan } from "./TextScan.js";
 
 /** One vision capture: numbered candidates, the set-of-marks screenshot, and the raw pixels behind it. */
 export type VisionFrame = VisionCapture;
@@ -13,6 +14,11 @@ export type VisionSessionOptions = {
   modelPath?: string;
   /** Replaces the default lazy loader (tests inject a fake detector here). */
   load?: () => Promise<VisionPerceiver | undefined>;
+  /**
+   * Loads the OCR that reads the text of visual candidates (loadTextReader, or a fake in tests).
+   * Absent = no OCR: visual candidates carry no text. Loading may resolve undefined (model missing).
+   */
+  reader?: () => Promise<TextReader | undefined>;
 };
 
 /**
@@ -26,12 +32,40 @@ export class VisionSession {
   private perceiver: Promise<VisionPerceiver | undefined> | undefined;
   private page: PageHandle | undefined;
   private latest: VisionFrame | undefined;
+  private readonly scan: TextScan;
+  /** Ids of the latest frame's candidates OCR already looked at. */
+  private scanned = new Set<string>();
 
   constructor(options: VisionSessionOptions = {}) {
     this.logger = options.logger ?? silentLogger;
     this.load =
       options.load ??
       (() => loadVisionPerceiver({ modelPath: options.modelPath, logger: this.logger }));
+    this.scan = new TextScan(options.reader, this.logger);
+  }
+
+  /**
+   * The given candidates with the text OCR read in their boxes (visual ones only, each read once
+   * per frame; the cached frame learns it too). Unchanged when OCR is off, failed or found nothing.
+   */
+  async readText(candidates: readonly Candidate[], signal: AbortSignal): Promise<Candidate[]> {
+    const frame = this.latest;
+    if (!frame || !this.scan.enabled) return [...candidates];
+    const fresh = candidates.filter((c) => c.source === "vision" && !this.scanned.has(c.id));
+    const found = await this.scan.read(frame, fresh, signal);
+    for (const c of fresh) this.scanned.add(c.id);
+    if (found.size > 0 && this.latest === frame) {
+      const withText = (c: Candidate): Candidate => {
+        const visibleText = found.get(c.id);
+        return visibleText ? { ...c, visibleText } : c;
+      };
+      this.latest = { ...frame, candidates: frame.candidates.map(withText) };
+    }
+    const known = new Map((this.latest?.candidates ?? []).map((c) => [c.id, c.visibleText]));
+    return candidates.map((c) => {
+      const visibleText = c.visibleText ?? (c.source === "vision" ? known.get(c.id) : undefined);
+      return visibleText ? { ...c, visibleText } : c;
+    });
   }
 
   /** The frame captured for the current page state, if the last perception used vision. */
@@ -56,6 +90,7 @@ export class VisionSession {
   /** Forget the cached frame (the page changed and DOM perception works again). */
   discard(): void {
     this.latest = undefined;
+    this.scanned = new Set();
   }
 
   /** Remembers the page and captures it; undefined when vision is unavailable or failed. */
@@ -71,12 +106,14 @@ export class VisionSession {
     if (!perceiver || !this.page) return undefined;
     try {
       this.latest = await perceiver.perceiveMarked(this.page, signal);
+      this.scanned = new Set();
       return this.latest;
     } catch (error) {
       if (signal.aborted)
         throw new OperationAbortedError("Vision perception aborted", { cause: error });
       this.logger.warn("vision perception failed", { error: String(error) });
       this.latest = undefined;
+      this.scanned = new Set();
       return undefined;
     }
   }

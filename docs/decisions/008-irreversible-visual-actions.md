@@ -1,6 +1,6 @@
 # 008 - Irreversible actions behind visual candidates
 
-Status: accepted (2026-12-12). Fixes a hole in the gate that 004 (vision) and 007 (hybrid perception) opened.
+Status: accepted (2026-12-12); extended by 009 (OCR text as a second source, no more "only visual candidate" fallback, denials per run). Fixes a hole in the gate that 004 (vision) and 007 (hybrid perception) opened.
 
 ## Problem
 

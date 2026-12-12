@@ -1,13 +1,18 @@
 import { createFakeLanguageModel } from "@desirepath/decision/testing";
 import { DECIDE_MARKER, DONE_MARKER } from "@desirepath/decision";
 
-export type ScriptStep = { role: string; name: string };
+/** One scripted pick: the element by role and name, or the first prompt line matching `match`. */
+export type ScriptStep = { role: string; name: string } | { match: RegExp };
 
 /** Finds the candidate id in the prompt line `- c3 | button | "Sign in" | actions: click`. */
 function idFor(prompt: string, step: ScriptStep): string | null {
   const line = prompt
     .split("\n")
-    .find((l) => l.includes(`| ${step.role} | ${JSON.stringify(step.name)} |`));
+    .find((l) =>
+      "match" in step
+        ? step.match.test(l)
+        : l.includes(`| ${step.role} | ${JSON.stringify(step.name)} |`),
+    );
   return line?.match(/^- (\S+)/)?.[1] ?? null;
 }
 

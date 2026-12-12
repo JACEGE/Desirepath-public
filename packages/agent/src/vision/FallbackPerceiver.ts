@@ -39,7 +39,7 @@ export class FallbackPerceiver implements Perceiver {
       return candidates;
     }
     const frame = await this.session.capture(page, signal);
-    return frame?.candidates ?? candidates;
+    return frame ? this.session.readText(frame.candidates, signal) : candidates;
   }
 
   /** DOM candidates plus the uncovered visual ones; the input itself when there is nothing to add. */
@@ -56,10 +56,8 @@ export class FallbackPerceiver implements Perceiver {
       if (regions.length === 0) return candidates;
     }
     const frame = await this.session.capture(page, signal);
-    const extras = uncoveredVisual(frame?.candidates ?? [], dom, regions).slice(
-      0,
-      this.hybrid.maxExtras,
-    );
+    const found = uncoveredVisual(frame?.candidates ?? [], dom, regions);
+    const extras = await this.session.readText(found.slice(0, this.hybrid.maxExtras), signal);
     if (extras.length === 0) {
       this.session.discard();
       return candidates;

@@ -1,6 +1,6 @@
 # 002 - Jev (TypeSafe AI System One) as the initial rung-2 ranker
 
-Status: accepted (initial; expected to be replaced or backed by a local model in M6)
+Status: accepted. Jev stays in rung 2; the local replacement planned for M6 was dropped (see "Update 2026-12-12").
 
 ## Context
 
@@ -38,3 +38,16 @@ Use TypeSafe AI's Jev via `POST https://api.typesafe.ai/v1/systemone` behind the
   The `Ranker` interface stays, so the M6 local cross-encoder (e.g. `cross-encoder/ms-marco-MiniLM-L6-v2`
   fine-tuned on DecisionRecords) can replace or back it.
 - DecisionRecords produced by Jev and the LLM become distillation data for that local model.
+
+## Update 2026-12-12: no own ranker
+
+The local cross-encoder mentioned above is not pursued.
+
+- Zero-shot local rerankers were not good enough: the best of four reached 27% top-1 on 300 Mind2Web steps.
+- The gain would be small. Replay covers known routes without any model, and on new pages the LLM rung
+  (1.5-3 s) dominates, not Jev (about 0.2 s).
+- Recorded decisions must not be used as training data: TypeSafe's customer agreement, section 2.3(b)
+  (https://typesafe.ai/legal/mca), forbids distillation and building a similar product with its help, and
+  Anthropic's usage policy forbids training on outputs without authorization.
+
+The `Ranker` interface stays, so another provider can still be plugged in.

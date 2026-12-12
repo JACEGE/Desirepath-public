@@ -11,6 +11,8 @@ export type DemoScenario = {
   goal: string;
   /** The goal check for this page (an LLM judge is used when omitted). */
   isDone?: (page: Page) => Promise<boolean>;
+  /** Run 2 may call a model: a moved irreversible visual control is never replayed blindly (ADR 008). */
+  replayMayAskModel?: boolean;
   /** Irreversible-action policy of this scenario; denied by default when omitted. */
   confirm?: ConfirmFn;
 };
@@ -50,9 +52,11 @@ export const SCENARIOS: readonly DemoScenario[] = [
     page: "mixed-checkout.html",
     goal: "fill in name and email and pay",
     isDone: (p) => p.evaluate("window.__result?.paid === true").then(Boolean),
-    // The pay button is inside the iframe, so the gate relies on the model's reading of it. Allow
-    // only that: a click the model labeled with the word "pay" (docs/decisions/008).
-    confirm: async (a) => a.kind === "click" && /\bpay\b/i.test(a.target.label ?? ""),
+    // The pay button is inside the iframe, so the gate relies on what OCR or the model read on it.
+    // Allow only a click on a control that says "pay" (docs/decisions/008, 009).
+    confirm: async (a) =>
+      a.kind === "click" && /\bpay\b/i.test(a.target.visibleText ?? a.target.label ?? ""),
+    replayMayAskModel: true,
   },
 ];
 

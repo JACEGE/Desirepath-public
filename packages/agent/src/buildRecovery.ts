@@ -7,6 +7,7 @@ import { EdgeRunner } from "./EdgeRunner.js";
 import { RecoveryNavigator } from "./RecoveryNavigator.js";
 import { RecoveryPolicy } from "./RecoveryPolicy.js";
 import { StateObserver } from "./StateObserver.js";
+import type { ClickGate } from "./ClickGate.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
 import { buildPerceiver } from "./buildPerceiver.js";
 import { buildStepActor } from "./buildStepActor.js";
@@ -18,8 +19,9 @@ export function buildRecovery(args: {
   deps: AgentDeps;
   store: SqliteGraphStore;
   urls: StateUrlLog;
+  gate: ClickGate;
 }): RecoveryPolicy | undefined {
-  const { page, config, deps, store, urls } = args;
+  const { page, config, deps, store, urls, gate } = args;
   const { enabled, maxAttempts } = config.recovery;
   if (!enabled || maxAttempts <= 0) return undefined;
   const logger = deps.logger ?? silentLogger;
@@ -27,7 +29,7 @@ export function buildRecovery(args: {
   const navigator = new RecoveryNavigator({
     actor,
     observer: new StateObserver(page, buildPerceiver(config, deps), { urls }),
-    runner: new EdgeRunner({ actor, variables: config.variables, confirm: deps.confirm, logger }),
+    runner: new EdgeRunner({ actor, variables: config.variables, gate, logger }),
     store,
   });
   return new RecoveryPolicy({

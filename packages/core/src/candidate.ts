@@ -11,6 +11,16 @@ export const BoxSchema = z.object({
 });
 export type Box = z.infer<typeof BoxSchema>;
 
+/**
+ * Text a local OCR read inside a visual (detector) candidate's box, 0..1 mean character probability.
+ * Untrusted page content: sanitized and capped, only ever shown to a model inside the <page> data section.
+ */
+export const VisibleTextSchema = z.object({
+  text: z.string().max(60),
+  confidence: z.number().min(0).max(1),
+});
+export type VisibleText = z.infer<typeof VisibleTextSchema>;
+
 export const CandidateSourceSchema = z.enum(["dom", "vision"]);
 
 /**
@@ -44,6 +54,8 @@ export const CandidateSchema = z.object({
    * Static page text, never input values.
    */
   context: z.string().optional(),
+  /** Visual candidates only, and only when OCR is available and found text. Not in the fingerprint or the stored target's identity. */
+  visibleText: VisibleTextSchema.optional(),
 });
 export type Candidate = z.infer<typeof CandidateSchema>;
 
@@ -59,5 +71,11 @@ export const ActionTargetSchema = CandidateSchema.pick({
    * replay. A model's reading: can be wrong or steered by page content. Absent on older edges.
    */
   label: z.string().max(60).optional(),
+  /**
+   * Visual targets only: what the local OCR read in the control's box when it was learned. Second,
+   * model-independent identity of the control: the gate reads it, and replay accepts a moved box only
+   * when the live text matches. Absent when OCR was off or found no text.
+   */
+  visibleText: z.string().max(60).optional(),
 });
 export type ActionTarget = z.infer<typeof ActionTargetSchema>;

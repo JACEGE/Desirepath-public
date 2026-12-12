@@ -21,7 +21,7 @@ export function buildStepLoop(args: {
   deps: AgentDeps;
   store: SqliteGraphStore;
   goal: string;
-  collect?: RunCollectors;
+  collect: RunCollectors;
   /** Recovery retry: use deps.recoveryRungs when configured and provided. */
   escalated?: boolean;
 }): StepLoop {
@@ -35,10 +35,10 @@ export function buildStepLoop(args: {
     threshold: r.threshold ?? (r.name === "graph" ? 1 : config.thresholds[r.name]),
   }));
   return new StepLoop({
-    observer: new StateObserver(page, perceiver, { urls: collect?.urls, hybrid: true }),
+    observer: new StateObserver(page, perceiver, { urls: collect.urls, hybrid: true }),
     decision: new DecisionCascade({ rungs, logger }),
     resolver: new ActionResolver(deps.textFiller, config.variables),
-    actor: buildStepActor(page, config, { logger, clock: collect?.clock }),
+    actor: buildStepActor(page, config, { logger, clock: collect.clock }),
     checker: new GoalChecker({ isDone: deps.isDone, judge: deps.goalJudge, page, logger }),
     trace: new TraceRecorder({ store, goal, logger }),
     dataset: new DatasetRecorder(page, {
@@ -49,7 +49,7 @@ export function buildStepLoop(args: {
     }),
     logger,
     maxSteps: config.maxSteps,
-    confirm: deps.confirm,
+    gate: collect.gate,
     decisionRecorder: deps.decisionRecorder,
   });
 }

@@ -16,19 +16,19 @@ export function buildReplayer(args: {
   config: AgentConfig;
   deps: AgentDeps;
   store: SqliteGraphStore;
-  collect?: RunCollectors;
+  collect: RunCollectors;
 }): Replayer {
   const { page, config, deps, store, collect } = args;
   const logger = deps.logger ?? silentLogger;
   const perceiver = buildPerceiver(config, deps);
   const graph = store.loadGraph();
-  const actor = buildStepActor(page, config, { logger, clock: collect?.clock });
+  const actor = buildStepActor(page, config, { logger, clock: collect.clock });
   return new Replayer({
     graph,
     planner: new RoutePlanner(graph),
     store,
-    observer: new StateObserver(page, perceiver, { urls: collect?.urls }),
-    runner: new EdgeRunner({ actor, variables: config.variables, confirm: deps.confirm, logger }),
+    observer: new StateObserver(page, perceiver, { urls: collect.urls }),
+    runner: new EdgeRunner({ actor, variables: config.variables, gate: collect.gate, logger }),
     maxReplans: config.maxReplans,
     logger,
   });

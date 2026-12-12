@@ -1,65 +1,44 @@
 import type { Action, Candidate } from "@desirepath/core";
-import type { Logger } from "@desirepath/decision";
-import {
-  type ConfirmFn,
-  irreversibleLabel,
-  irreversibleReason,
-  isConfirmed,
-} from "./irreversible.js";
+import { irreversibleLabel, irreversibleReason, irreversibleText } from "./irreversible.js";
 import { isVisualTarget } from "./replayTarget.js";
+import { hasLetters, textOf } from "./vision/visibleText.js";
 
 /** Reason given for a click on a pixel-detected control nobody could read. */
 export const UNLABELED = "visual control without a readable label";
 
 /** A label is usable when it has at least two letters or digits. */
 export function usableLabel(label: string | undefined): boolean {
-  return (label?.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 2;
+  return hasLetters(label);
 }
 
+type Clicked = Pick<Candidate, "name" | "source" | "locator" | "visibleText">;
+
 /**
- * Why a click needs confirmation, or undefined when it may run. Two sources: the candidate's own
- * name (DOM controls) and the model's label stored in the target (visual controls). A visual click
- * with no usable label fails closed: nothing is known about what it does.
+ * Why a click needs confirmation, or undefined when it may run. Independent sources, any one is
+ * enough: the candidate's own name (DOM controls), the model's label stored in the target and the
+ * text the local OCR read in the control's box (visual controls). A visual click with neither a
+ * usable label nor readable OCR text fails closed: nothing is known about what it does.
  */
-export function clickRisk(
-  action: Action,
-  candidate: Pick<Candidate, "name" | "source" | "locator">,
-): string | undefined {
+export function clickRisk(action: Action, candidate: Clicked): string | undefined {
   if (action.kind !== "click") return undefined;
   const { target } = action;
-  const phrase = irreversibleReason(candidate) ?? irreversibleLabel(target);
+  const phrase =
+    irreversibleReason(candidate) ??
+    irreversibleLabel(target) ??
+    irreversibleText(candidate.visibleText?.text) ??
+    irreversibleText(target.visibleText);
   if (phrase !== undefined) return phrase;
   const visual = candidate.source === "vision" || isVisualTarget(candidate);
-  return visual && !usableLabel(target.label) ? UNLABELED : undefined;
-}
-
-/**
- * The one irreversible-action gate (decision loop, replay, recovery routes): asks `confirm`
- * (denied when absent) before a risky click and logs the outcome.
- */
-export async function gateClick(args: {
-  action: Action;
-  candidate: Candidate;
-  confirm: ConfirmFn | undefined;
-  logger: Logger;
-  phase: "step" | "replay";
-}): Promise<boolean> {
-  const why = clickRisk(args.action, args.candidate);
-  if (why === undefined) return true;
-  const ok = await isConfirmed(args.action, args.confirm);
-  args.logger.warn(`irreversible ${args.phase} click "${why}" ${ok ? "confirmed" : "denied"}`, {
-    candidate: args.candidate.name,
-  });
-  return ok;
+  const readable = usableLabel(target.label) || textOf(candidate) !== undefined;
+  return visual && !readable ? UNLABELED : undefined;
 }
 
 /**
  * Stored edges the replayer must not click without a model looking at the live page: a visual click
- * that has no usable label (an old edge), or (`moved`) one labeled irreversible whose control was not
- * found exactly. Returns the hand-off reason.
+ * that has neither a usable label nor stored text (an old edge). Returns the hand-off reason.
  */
-export function needsLiveLook(action: Action, moved = false): string | undefined {
+export function needsLiveLook(action: Action): string | undefined {
   if (action.kind !== "click" || !isVisualTarget(action.target)) return undefined;
-  if (!moved) return usableLabel(action.target.label) ? undefined : `stored ${UNLABELED}`;
-  return irreversibleLabel(action.target) ? "irreversible visual control moved" : undefined;
+  const { label, visibleText } = action.target;
+  return usableLabel(label) || hasLetters(visibleText) ? undefined : `stored ${UNLABELED}`;
 }

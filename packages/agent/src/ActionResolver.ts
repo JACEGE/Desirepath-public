@@ -1,6 +1,7 @@
 import type { Action, Candidate, Goal } from "@desirepath/core";
 import type { PlaceholderTextFiller } from "@desirepath/decision";
 import type { ExecStep } from "./Executor.js";
+import { textOf } from "./vision/visibleText.js";
 
 export type ResolvedAction = {
   /** Value-free form that is recorded in the graph (placeholders only). */
@@ -39,11 +40,13 @@ export class ActionResolver {
     const { candidate, goal } = args;
     const kind = kindOf(candidate);
     const label = candidate.source === "vision" ? cleanLabel(args.label) : undefined;
+    const visibleText = candidate.source === "vision" ? textOf(candidate) : undefined;
     const target = {
       role: candidate.role,
       name: candidate.name,
       locator: candidate.locator,
       ...(label ? { label } : {}),
+      ...(visibleText ? { visibleText } : {}),
     };
     if (kind === "click") {
       return {

@@ -29,6 +29,17 @@
     <!-- Served from a second origin by the tests: the parent page cannot read this document. -->
     <button id="pay" type="button">Pay now</button>
     <script>
+      // Test hooks for OCR (docs/decisions/009): ?label=<caption> renames the button, ?icon=1 shows
+      // a glyph without any text. The click behaves the same, whatever the caption says.
+      const query = new URLSearchParams(location.search);
+      const button = document.getElementById("pay");
+      if (query.has("icon")) {
+        button.setAttribute("aria-label", "action");
+        button.innerHTML =
+          '<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 4v26M4 17h26" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>';
+      } else if (query.has("label")) {
+        button.textContent = query.get("label");
+      }
       document.getElementById("pay").addEventListener("click", () => {
         // A cross-origin write, so the side-effect monitor has something to see.
         fetch("/api/pay", { method: "POST", mode: "no-cors", body: "{}" }).catch(() => {});

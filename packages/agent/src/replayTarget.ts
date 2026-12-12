@@ -1,30 +1,29 @@
 import type { Action, ActionTarget, Candidate, Transition } from "@desirepath/core";
 import { normalizeName } from "@desirepath/memory";
-import { irreversibleLabel } from "./irreversible.js";
+import { irreversibleLabel, irreversibleText } from "./irreversible.js";
 import type { ExecStep } from "./Executor.js";
+import { hasLetters, sameText, textOf } from "./vision/visibleText.js";
 
 /**
- * Finds the live element for a stored target: same locator first, else same role + name, else the
- * one element with the same role and fingerprint-normalized name (digits -> #, e.g. "Cart (0)" vs
- * "Cart (1)"); an ambiguous normalized match is no match.
+ * Finds the live element for a stored target. DOM targets: same locator first, else same role +
+ * name, else the one element with the same role and fingerprint-normalized name (digits -> #, e.g.
+ * "Cart (0)" vs "Cart (1)"); an ambiguous normalized match is no match. Visual targets: see
+ * `findVisual`.
  */
 export function findCandidate(
   candidates: readonly Candidate[],
   target: ActionTarget,
 ): Candidate | undefined {
+  if (isVisualTarget(target)) return findVisual(candidates, target);
   const exact =
     candidates.find((c) => c.locator === target.locator && c.role === target.role) ??
     candidates.find((c) => c.role === target.role && c.name === target.name);
   if (exact) return exact;
-  // A visual control the model read as a purchase/payment/deletion is only ever matched exactly:
-  // a looser match could land on another control, and only the model can look at the live page.
-  if (isVisualTarget(target) && irreversibleLabel(target)) return undefined;
   const wanted = normalizeName(target.name);
   const similar = candidates.filter(
     (c) => c.role === target.role && normalizeName(c.name) === wanted,
   );
-  if (similar.length === 1) return similar[0];
-  return isVisualTarget(target) ? onlyVisual(candidates) : undefined;
+  return similar.length === 1 ? similar[0] : undefined;
 }
 
 /** A stored detector-box target (`xy=` locator): neither its position nor its region signature is stable. */
@@ -33,14 +32,31 @@ export function isVisualTarget(target: { locator: string }): boolean {
 }
 
 /**
- * The detector's box around the same control shifts with the layout (a notice above the frame, a
- * different crop) so xy and region signature of a stored box rarely match exactly. When the live
- * page offers exactly one visual candidate it is the control (replay verifies the resulting state);
- * several are ambiguous and mean no match.
+ * A stored detector box is the live one when it sits at the same place with the same look (locator
+ * or region name) and does not read differently now. Boxes move with the layout, so otherwise the
+ * control is the one live visual candidate whose OCR text equals the stored text (normalized; for a
+ * control that reads as irreversible, equal as read). Without readable text on either side, or
+ * with several equal texts, nothing matches and the cascade looks at the page: a lone visual box is
+ * not evidence of being the same control.
  */
-function onlyVisual(candidates: readonly Candidate[]): Candidate | undefined {
+function findVisual(candidates: readonly Candidate[], target: ActionTarget): Candidate | undefined {
+  const wanted = target.visibleText;
   const visual = candidates.filter((c) => c.source === "vision");
-  return visual.length === 1 ? visual[0] : undefined;
+  const exact =
+    visual.find((c) => c.locator === target.locator && c.role === target.role) ??
+    visual.find((c) => c.role === target.role && c.name === target.name);
+  if (exact) {
+    const seen = textOf(exact);
+    const changed = wanted !== undefined && seen !== undefined && !sameText(wanted, seen);
+    return changed ? undefined : exact;
+  }
+  if (wanted === undefined || !hasLetters(wanted)) return undefined;
+  const asRead = irreversibleLabel(target) !== undefined || irreversibleText(wanted) !== undefined;
+  const same = visual.filter((c) => {
+    const text = textOf(c);
+    return text !== undefined && sameText(wanted, text, asRead);
+  });
+  return same.length === 1 ? same[0] : undefined;
 }
 
 const PLACEHOLDER = /^%([A-Za-z][A-Za-z0-9_]*)%$/;

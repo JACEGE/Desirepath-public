@@ -12,8 +12,7 @@ import type { StepActor } from "./StepActor.js";
 import type { TraceRecorder } from "./TraceRecorder.js";
 import { storeDecision } from "./storeDecision.js";
 import { toTransition } from "./toTransition.js";
-import type { ConfirmFn } from "./irreversible.js";
-import { gateClick } from "./irreversibleGate.js";
+import type { ClickGate, Verdict } from "./ClickGate.js";
 
 export type StepLoopParts = {
   observer: StateObserver;
@@ -25,7 +24,8 @@ export type StepLoopParts = {
   dataset: DatasetRecorder;
   logger: Logger;
   maxSteps: number;
-  confirm?: ConfirmFn;
+  /** The run's irreversible-click gate and its denials, shared with replay and recovery. */
+  gate: ClickGate;
   decisionRecorder?: DecisionRecorder;
 };
 
@@ -35,6 +35,7 @@ type Tally = {
   guard: LoopGuard;
   denied: boolean;
 };
+const REPEAT_DENIED = "the only way forward is an irreversible action denied earlier in this run";
 const STALLED_REASON = `no progress: ${MAX_STALLED_STEPS} steps in a row had no visible effect`;
 type ChoiceDecision = Extract<DecisionResult, { kind: "choice" }>;
 type StepOutcome = { kind: "stop"; reason: string } | { kind: "next"; observation: Observation };
@@ -59,7 +60,7 @@ export class StepLoop {
     const tally: Tally = {
       llmCalls: 0,
       steps: 0,
-      guard: new LoopGuard(start.blocked, start.avoid),
+      guard: new LoopGuard(start.blocked, start.avoid, this.parts.gate.denials),
       denied: false,
     };
     const maxSteps = start.maxSteps ?? this.parts.maxSteps;
@@ -136,8 +137,11 @@ export class StepLoop {
       });
     if (typeof resolved === "string") return block(`could not resolve action: ${resolved}`);
     tally.llmCalls += resolved.usedLlm ? 1 : 0;
-    if (!(await this.allowed(resolved, candidate))) {
+    const verdict = await this.gate(resolved, candidate);
+    if (verdict !== "ok") {
       tally.denied = true;
+      // The same control again, only drawn elsewhere: nothing else is left that the user allows.
+      if (verdict === "repeat") return { kind: "stop", reason: REPEAT_DENIED };
       return block("irreversible action denied");
     }
     return this.execute({ goal, observation, candidate, resolved, tally, block, decision }, signal);
@@ -186,13 +190,7 @@ export class StepLoop {
     return { kind: "next", observation: next };
   }
 
-  private allowed(resolved: ResolvedAction, candidate: Candidate): Promise<boolean> {
-    return gateClick({
-      action: resolved.action,
-      candidate,
-      confirm: this.parts.confirm,
-      logger: this.parts.logger,
-      phase: "step",
-    });
+  private gate(resolved: ResolvedAction, candidate: Candidate): Promise<Verdict> {
+    return this.parts.gate.check({ action: resolved.action, candidate, phase: "step" });
   }
 }

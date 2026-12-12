@@ -5,8 +5,7 @@ import { RuleBasedGoalNormalizer, SqliteGraphStore } from "@desirepath/memory";
 import type { AgentDeps } from "./AgentDeps.js";
 import { type AgentConfig, type AgentConfigInput, parseAgentConfig } from "./config.js";
 import type { RunOutcome, RunResult } from "./RunResult.js";
-import { StepClock } from "./StepClock.js";
-import { StateUrlLog } from "./StateUrlLog.js";
+import { createCollectors } from "./RunCollectors.js";
 import { finishRun } from "./finishRun.js";
 import { buildReplayer } from "./buildReplayer.js";
 import { buildStepLoop } from "./buildStepLoop.js";
@@ -52,16 +51,15 @@ export class Agent {
     const limit = AbortSignal.timeout(this.config.timeouts.runMs);
     const signal = options.signal ? AbortSignal.any([limit, options.signal]) : limit;
     const { page, config, deps, store } = this;
-    const urls = new StateUrlLog();
-    const clock = new StepClock();
-    const collect = { urls, clock };
+    const collect = createCollectors({ confirm: deps.confirm, logger: this.logger });
+    const { urls, clock, gate } = collect;
     const loopFor = (attempt: number) =>
       buildStepLoop({ page, config, deps, store, goal, collect, escalated: attempt > 0 });
     const orchestrator = new RunOrchestrator({
       logger: this.logger,
       replayer: buildReplayer({ page, config, deps, store, collect }),
       loop: (g, s, start, attempt) => loopFor(attempt).run(g, s, start),
-      recovery: buildRecovery({ page, config, deps, store, urls }),
+      recovery: buildRecovery({ page, config, deps, store, urls, gate }),
     });
     const finish = (outcome: RunOutcome) =>
       finishRun(outcome, { goal, startedAt, store, urls, clock, config, logger: this.logger });
@@ -71,7 +69,9 @@ export class Agent {
         { signal, timeoutMs: this.config.timeouts.runMs },
         "run",
       );
-      return await finish(outcome);
+      return await finish(
+        outcome.success ? outcome : { ...outcome, reason: gate.explain(outcome.reason) },
+      );
     } catch (error) {
       if (error instanceof OperationAbortedError) {
         this.logger.warn("run aborted", { reason: error.message });

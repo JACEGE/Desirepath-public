@@ -1,5 +1,6 @@
 import type { DecisionModel, DecisionRequest, DecisionResult } from "@desirepath/core";
 import { describeVisual } from "./describeVisual.js";
+import { confidentText } from "./visibleText.js";
 
 /**
  * Text rungs that answered below this confidence while the page has visual (pixel-only) candidates
@@ -9,9 +10,11 @@ export const ESCALATE_BELOW = 0.7;
 
 /**
  * Rungs 2 and 3 reason about names. DOM candidates go through as they are; visual candidates
- * (hybrid perception) are described by position and nearby text. Choosing a visual one, or being
- * unsure while one exists, answers "none" so the cascade escalates to rung 4 with the marked
- * screenshot. No DOM candidates at all: "none" without a model call.
+ * (hybrid perception) are described by the text OCR read in them, else by position and nearby text.
+ * Choosing a visual one without confidently read text, or being unsure while one exists, answers
+ * "none" so the cascade escalates to rung 4 with the marked screenshot. A visual candidate whose text
+ * was read confidently may be chosen directly (docs/decisions/009-ocr-visual-text.md). No DOM
+ * candidates at all: "none" without a model call.
  */
 export class TextRungModel implements DecisionModel {
   constructor(
@@ -27,7 +30,8 @@ export class TextRungModel implements DecisionModel {
     const described = [...dom, ...visual.map((v) => describeVisual(v, dom))];
     const result = await this.inner.decide({ ...req, candidates: described }, signal);
     if (result.kind === "none") return result;
-    if (visual.some((v) => v.id === result.candidateId)) {
+    const chosen = visual.find((v) => v.id === result.candidateId);
+    if (chosen && confidentText(chosen) === undefined) {
       return { kind: "none", reason: "chose a visual candidate: escalating to the vision rung" };
     }
     return result.confidence < this.escalateBelow

@@ -11,7 +11,7 @@ import {
   silentLogger,
 } from "@desirepath/decision";
 import type { AgentDeps } from "../AgentDeps.js";
-import { VisionSession, withVisionRung } from "../vision/index.js";
+import { VisionSession, loadTextReader, withVisionRung } from "../vision/index.js";
 import { type ModelConfigInput, resolveModelConfig } from "./modelConfig.js";
 
 /** Environment variables read by createDefaultDeps. */
@@ -28,6 +28,10 @@ export type DefaultDepsOptions = {
   logger?: Logger;
   /** UI-DETR ONNX file override for rung 4 (default: $DESIREPATH_UIDETR_MODEL or the cache dir). */
   visionModelPath?: string;
+  /** Read the text of visual candidates locally (PP-OCR, docs/decisions/009). Default true; a missing model only logs a warning. */
+  ocr?: boolean;
+  /** PP-OCR recognizer ONNX override (default: $DESIREPATH_OCR_MODEL or the cache dir). */
+  ocrModelPath?: string;
 };
 
 /** Counters for the paid/remote calls the deps made (LLM calls are counted by the agent in RunMetrics). */
@@ -86,7 +90,14 @@ export function createDefaultDeps(options: DefaultDepsOptions): DefaultDeps {
     const ranker = countingRanker(new JevRanker({ client, logger }), usage);
     rungs.push({ name: "ranker", model: new RankerDecisionModel(ranker) });
   }
-  const vision = new VisionSession({ logger, modelPath: options.visionModelPath });
+  const vision = new VisionSession({
+    logger,
+    modelPath: options.visionModelPath,
+    reader:
+      options.ocr === false
+        ? undefined
+        : () => loadTextReader({ logger, modelPath: options.ocrModelPath }),
+  });
   const llmRungs = (decision: string, visionId: string) =>
     withVisionRung(
       [...rungs, { name: "llm", model: new LlmDecisionModel({ model: anthropic(decision) }) }],

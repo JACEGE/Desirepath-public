@@ -21,7 +21,8 @@ export class VisionDecisionModel implements DecisionModel {
   async decide(req: DecisionRequest, signal: AbortSignal): Promise<DecisionResult> {
     const frame = await this.frameFor(req, signal);
     if (!frame) return { kind: "none", reason: "vision unavailable" };
-    const candidates = this.offered(req, frame);
+    // The text OCR reads in the offered boxes travels with the chosen candidate to the safety gate.
+    const candidates = await this.session.readText(this.offered(req, frame), signal);
     const screenshot = await this.screenshotFor(frame, candidates);
     const result = await this.inner.decide({ ...req, candidates, screenshot }, signal);
     if (result.kind === "none") return result;

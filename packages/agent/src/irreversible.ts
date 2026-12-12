@@ -49,6 +49,11 @@ export function irreversibleLabel(target: { label?: string }): string | undefine
   return target.label === undefined ? undefined : PATTERN.exec(target.label)?.[1];
 }
 
+/** Matched phrase when text read from the screen (OCR) reads like an irreversible action. */
+export function irreversibleText(text: string | undefined): string | undefined {
+  return text === undefined ? undefined : PATTERN.exec(text)?.[1];
+}
+
 /** Asked before an irreversible action runs; resolves true to allow it. */
 export type ConfirmFn = (action: Action) => Promise<boolean>;
 

@@ -16,6 +16,7 @@ import {
   paid,
   startFrameServer,
 } from "./testing/mixedCheckout.js";
+import { hasRealOcr, realOcr } from "./testing/ocrCheckout.js";
 import { VisionSession } from "./vision/index.js";
 
 const modelPath = process.env[MODEL_ENV] ?? DEFAULT_MODEL_PATH;
@@ -44,18 +45,22 @@ function describeEdges(transitions: readonly Transition[]): string {
 }
 
 // Run 1 detours through the decoy "Continue" link first: its notice shifts the frame down, so the
-// pay box is learned at a position and crop the clean page of run 2 does not have. A harmless label
-// still replays through the only-visual-candidate fallback; a payment label (docs/decisions/008) must
-// not: the replayer hands off and the model looks at the live page again.
+// pay box is learned at a position and crop the clean page of run 2 does not have. A moved visual
+// control is only recognized by the text OCR reads in it (docs/decisions/009): with OCR run 2 finds
+// "Pay now" again (exactly the same text, and `confirm` is still asked) and needs 0 model calls;
+// without OCR the replayer hands off and the model looks at the live page again.
 describe.skipIf(!existsSync(modelPath))("hybrid replay with the real UI-DETR", () => {
   it.each([
-    ["cross-origin", "green button", 0],
-    ["same-origin", "green button", 0],
-    ["cross-origin", "pay button", 1],
-    ["same-origin", "pay button", 1],
+    ["cross-origin", hasRealOcr, hasRealOcr ? 0 : 1],
+    ["same-origin", hasRealOcr, hasRealOcr ? 0 : 1],
+    ["cross-origin", false, 1],
+    ["same-origin", false, 1],
   ] as const)(
-    "run 2 on a %s frame after a layout-shifting detour, labeled %s: %i model calls",
-    async (kind, element, modelCalls) => {
+    "run 2 on a %s frame after a layout-shifting detour, OCR %s: %i model calls",
+    async (kind, ocr, modelCalls) => {
+      const element = "pay button";
+      const reader = ocr && hasRealOcr ? async () => realOcr : undefined;
+      const session = () => new VisionSession({ reader });
       const store = new SqliteGraphStore(":memory:");
       const open = async () => {
         const page = await h.newPage();
@@ -65,7 +70,7 @@ describe.skipIf(!existsSync(modelPath))("hybrid replay with the real UI-DETR", (
         return page;
       };
       const script = [...CHECKOUT_SCRIPT, { role: "link", name: "Continue" }];
-      const learn = checkoutDeps(undefined as never, script, new VisionSession(), element);
+      const learn = checkoutDeps(undefined as never, script, session(), element);
       const first = await new Agent(await open(), config, {
         ...learn.deps,
         store,
@@ -77,9 +82,9 @@ describe.skipIf(!existsSync(modelPath))("hybrid replay with the real UI-DETR", (
       const log: string[] = [];
       const logger: Logger = { warn: (m, c) => void log.push(`${m} ${JSON.stringify(c ?? {})}`) };
       const fake = throwingDeps();
-      const cascade = checkoutDeps(undefined as never, [], new VisionSession(), element);
+      const cascade = checkoutDeps(undefined as never, [], session(), element);
       const second = await new Agent(await open(), config, {
-        ...(modelCalls === 0 ? { ...fake, vision: new VisionSession() } : cascade.deps),
+        ...(modelCalls === 0 ? { ...fake, vision: session() } : cascade.deps),
         store,
         isDone: paid,
         confirm: allowPayOnly,
@@ -94,7 +99,10 @@ describe.skipIf(!existsSync(modelPath))("hybrid replay with the real UI-DETR", (
       expect(fake.calls()).toBe(0);
       if (modelCalls === 0) {
         expect(second.reason).toBe("goal reached (replay)");
-        expect(log).toEqual([]);
+        // The only warning is the gate asking `confirm` again for the pay click (it is read as "Pay now").
+        expect(log).toHaveLength(1);
+        expect(log[0]).toContain("irreversible replay click");
+        expect(log[0]).toContain("confirmed");
       } else {
         expect(cascade.vision.doGenerateCalls).toHaveLength(1);
       }

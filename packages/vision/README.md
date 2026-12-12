@@ -23,7 +23,13 @@ Optional package: it is the only one depending on `onnxruntime-node` (native ONN
 Export once (needs Python, `pip install rfdetr onnx`): see `scripts/export_onnx.py`. Place the result at
 `~/.cache/desirepath/models/ui-detr-1-576.onnx` or set `DESIREPATH_UIDETR_MODEL`. ~0.45 s load, ~0.3 s/inference on CPU.
 
+## OCR (text of visual candidates)
+
+`TextReader` (`ocr/TextReader.ts`) reads the text inside boxes of a screenshot; `PpOcrReader` implements it with the PP-OCRv5 latin recognizer (PaddleOCR, Apache-2.0; English, German and other Latin-script languages) on the same `onnxruntime-node`. No text detector: a box is one control, so each is trimmed to its ink (`tightTextBox`), scaled to 48 px height, batched and decoded greedily (CTC) with a mean confidence. Output is `sanitizeText`-ed (markup characters dropped, 60 chars max) because it is untrusted page content. The agent uses it as described in docs/decisions/009-ocr-visual-text.md.
+
+Download once (pinned revision, sha256 verified, ~7.9 MB): `node packages/vision/scripts/download-ocr-model.mjs` -> `~/.cache/desirepath/models/ppocrv5-latin-rec.onnx` + `ppocrv5-latin-dict.txt` (override: `DESIREPATH_OCR_MODEL`, `DESIREPATH_OCR_DICT`). Without the files the agent logs one warning and runs without OCR.
+
 ## Tests
 
-Unit tests need no model. `UiDetrCanvas.test.ts` runs the real model on `fixtures/pages/canvas-editor.html` and skips itself when the ONNX file is absent. `UiDetrModel.slow.test.ts` (recall on the fixture screenshots) also runs whenever the ONNX file exists; both use `DESIREPATH_UIDETR_MODEL` or the default cache path.
+Unit tests need no model. `UiDetrCanvas.test.ts` runs the real model on `fixtures/pages/canvas-editor.html` and skips itself when the ONNX file is absent. `UiDetrModel.slow.test.ts` (recall on the fixture screenshots) also runs whenever the ONNX file exists; both use `DESIREPATH_UIDETR_MODEL` or the default cache path. `ocr/PpOcrReader.test.ts` renders English and German buttons in Chromium and reads them with the real model (skipped when the OCR files are absent).
 Regenerate fixtures: `node packages/vision/scripts/gen-fixture-screenshots.mjs` (needs Playwright chromium).

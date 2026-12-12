@@ -12,3 +12,4 @@ export {
   type VisionSource,
 } from "./VisionPerceiver.js";
 export { regionSignature, nameRegions, frameSignature } from "./regionSignature.js";
+export * from "./ocr/index.js";

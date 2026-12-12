@@ -182,4 +182,6 @@ DOM candidates: textbox Name, textbox Email, link "Continue" (decoy: `href="#con
 
 The frame button posts `{type:"pay"}` to the parent. With Name and Email filled the parent sets `window.__result = { paid: true, name, email }`, shows `<p role=status>` "Payment received" and reveals the link "Download receipt" (a new DOM candidate, so the state changes). With either empty it only shows "Enter your name and email first." (`window.__result` stays null). `window.__clicks` records "continue".
 
+Frame hooks for the OCR tests (docs/decisions/009-ocr-visual-text.md): `mixed-checkout-frame.html?label=<caption>` renames the button ("Jetzt bezahlen", "Löschen", "Save draft"; the click still posts the same message, so the caption alone says what the control claims to do), `?icon=1` replaces the caption with a white plus glyph and no text. Tests pass them in the `frame` URL.
+
 Goal "fill in name and email and pay": fill Name, fill Email, click the frame button (3 steps; the last edge is a vision `xy=` edge). Real UI-DETR on this page (1280x720): the auto-mode extra is the "Pay now" label box (~94x37) inside the frame; `always` mode adds the heading and further text boxes.

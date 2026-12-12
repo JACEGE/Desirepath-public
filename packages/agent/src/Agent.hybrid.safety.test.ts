@@ -176,7 +176,8 @@ describe("irreversible visual actions (iframe pay button)", () => {
     store.close();
   }, 30_000);
 
-  it("still uses the only-visual-candidate fallback for a harmless label", async () => {
+  it("hands a harmless visual edge to the cascade when the layout moved and no text was read", async () => {
+    // Without OCR a lone visual box is no evidence of being the learned control (docs/decisions/009).
     const store = new SqliteGraphStore(":memory:");
     const page1 = await open();
     const { deps } = checkoutDeps(
@@ -190,14 +191,15 @@ describe("irreversible visual actions (iframe pay button)", () => {
 
     const page = await open();
     const asked: Action[] = [];
-    const fresh = checkoutDeps(checkoutDetector(page), []);
+    const fresh = checkoutDeps(checkoutDetector(page), [], undefined, "green button");
     const second = await new Agent(page, config, {
       ...fresh.deps,
       store,
       isDone: paid,
       confirm: async (a) => (asked.push(a), false),
     }).run(GOAL);
-    expect(second).toMatchObject({ success: true, llmCalls: 0 });
+    expect(second.success).toBe(true);
+    expect(fresh.vision.doGenerateCalls).toHaveLength(1); // the model looked at the live page
     expect(asked).toHaveLength(0);
     store.close();
   }, 30_000);
