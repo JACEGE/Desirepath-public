@@ -2,7 +2,8 @@ import type { Action, Candidate } from "@desirepath/core";
 import { irreversibleText } from "./irreversible.js";
 import { normalizeText } from "./vision/visibleText.js";
 
-type Clicked = Pick<Candidate, "role" | "name" | "visibleText">;
+type Clicked = Pick<Candidate, "role" | "name" | "visibleText"> &
+  Partial<Pick<Candidate, "actions">>;
 
 /** The forms a click's meaning is remembered by (never coordinates): role+name, and what it says. */
 function meanings(candidate: Clicked, action?: Action): { named: string; said: string[] } {
@@ -10,7 +11,12 @@ function meanings(candidate: Clicked, action?: Action): { named: string; said: s
   const said = [target?.label, target?.visibleText, candidate.visibleText?.text]
     .map((t) => (t === undefined ? "" : normalizeText(t)))
     .filter((t) => t !== "");
-  return { named: `${candidate.role}|${candidate.name}`.toLowerCase(), said };
+  // Enter in a field is another thing than the field: denying one must not hide the other.
+  const press = action?.kind === "press" || (!action && candidate.actions?.[0] === "press");
+  return {
+    named: `${press ? "press|" : ""}${candidate.role}|${candidate.name}`.toLowerCase(),
+    said,
+  };
 }
 
 /**

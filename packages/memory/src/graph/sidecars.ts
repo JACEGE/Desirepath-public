@@ -1,4 +1,5 @@
 import type { Database } from "better-sqlite3";
+import { FINGERPRINT_VERSION } from "@desirepath/core";
 import { z } from "zod";
 import type { StateUrl } from "../routing/shortcuts.js";
 
@@ -22,7 +23,10 @@ export function readStateUrls(db: Database): StateUrl[] {
     .all()
     .map((raw) => {
       const r = StateUrlRowSchema.parse(raw);
-      return { state: { version: 1 as const, origin: r.origin, hash: r.state_hash }, url: r.url };
+      return {
+        state: { version: FINGERPRINT_VERSION, origin: r.origin, hash: r.state_hash },
+        url: r.url,
+      };
     });
 }
 

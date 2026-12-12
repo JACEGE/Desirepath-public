@@ -11,15 +11,31 @@ export function usableLabel(label: string | undefined): boolean {
   return hasLetters(label);
 }
 
-type Clicked = Pick<Candidate, "name" | "source" | "locator" | "visibleText">;
+/** Reason given for Enter in a field whose form has a submit control nobody could read. */
+export const UNNAMED_SUBMIT = "form submit control without a readable label";
+
+type Clicked = Pick<Candidate, "name" | "source" | "locator" | "visibleText" | "form">;
 
 /**
- * Why a click needs confirmation, or undefined when it may run. Independent sources, any one is
+ * Enter in a text field submits its form, so it is judged like a click on the form's submit
+ * controls: the field's own name and every submit control's name count, and a submit control with
+ * no readable name fails closed. A field outside a <form> is only judged by its own name.
+ */
+function pressRisk(field: Clicked): string | undefined {
+  const submits = field.form?.submits ?? [];
+  const phrase = irreversibleReason(field) ?? submits.map(irreversibleText).find((p) => p);
+  if (phrase !== undefined) return phrase;
+  return submits.some((name) => !usableLabel(name)) ? UNNAMED_SUBMIT : undefined;
+}
+
+/**
+ * Why a click (or Enter in a text field, see pressRisk) needs confirmation, or undefined when it may run. Independent sources, any one is
  * enough: the candidate's own name (DOM controls), the model's label stored in the target and the
  * text the local OCR read in the control's box (visual controls). A visual click with neither a
  * usable label nor readable OCR text fails closed: nothing is known about what it does.
  */
 export function clickRisk(action: Action, candidate: Clicked): string | undefined {
+  if (action.kind === "press") return pressRisk(candidate);
   if (action.kind !== "click") return undefined;
   const { target } = action;
   const phrase =

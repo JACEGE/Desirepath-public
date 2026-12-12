@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CandidateActionSchema = z.enum(["click", "fill", "select"]);
+export const CandidateActionSchema = z.enum(["click", "fill", "select", "press"]);
 export type CandidateAction = z.infer<typeof CandidateActionSchema>;
 
 export const BoxSchema = z.object({
@@ -33,8 +33,26 @@ export const CandidateStatusSchema = z.object({
   disabled: z.boolean().optional(),
   expanded: z.boolean().optional(),
   hasSelection: z.boolean().optional(),
+  /**
+   * The element is in the document but not in the viewport (or clipped by a scroll container).
+   * Whether it can be reached is only known after scrolling it into view, at action time. Changes
+   * with every scroll, so it is never part of the field-state signature or shown to a model.
+   */
+  offscreen: z.boolean().optional(),
 });
 export type CandidateStatus = z.infer<typeof CandidateStatusSchema>;
+
+/** Landmark region an element sits in (nearest ancestor); used to keep navigation elements in a trimmed list. */
+export const LandmarkSchema = z.enum(["navigation", "banner", "search", "main", "form", "other"]);
+export type Landmark = z.infer<typeof LandmarkSchema>;
+
+/**
+ * Text fields only: the controls that submit the field's form, by accessible name (max 5, an empty
+ * string = a submit control without a readable name). Pressing Enter in the field runs the form's
+ * submit, so the irreversible-action gate reads these names. Absent outside a <form>.
+ */
+export const FormInfoSchema = z.object({ submits: z.array(z.string().max(80)).max(5) });
+export type FormInfo = z.infer<typeof FormInfoSchema>;
 
 /** An interactable element the agent could act on. */
 export const CandidateSchema = z.object({
@@ -54,6 +72,10 @@ export const CandidateSchema = z.object({
    * Static page text, never input values.
    */
   context: z.string().optional(),
+  /** Nearest landmark region; only for ranking what to show on large pages, never in the fingerprint. */
+  landmark: LandmarkSchema.optional(),
+  /** Text fields in a <form>: the form's submit controls (see FormInfoSchema). Never in the fingerprint. */
+  form: FormInfoSchema.optional(),
   /** Visual candidates only, and only when OCR is available and found text. Not in the fingerprint or the stored target's identity. */
   visibleText: VisibleTextSchema.optional(),
 });

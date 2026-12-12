@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Form Enter Fixture</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        margin: 0;
+        padding: 16px;
+      }
+      fieldset {
+        margin: 8px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Forms</h1>
+    <form id="pay" onsubmit="send(event, 'pay')">
+      <fieldset>
+        <legend>Payment</legend>
+        <input aria-label="Card holder" />
+        <button type="submit">Pay now</button>
+      </fieldset>
+    </form>
+    <form id="search" onsubmit="send(event, 'search')">
+      <input type="search" aria-label="Find products" />
+      <button type="submit">Search</button>
+    </form>
+    <form id="icon" onsubmit="send(event, 'icon')">
+      <input aria-label="Coupon code" />
+      <button type="submit">
+        <svg width="12" height="12"><circle cx="6" cy="6" r="5" /></svg>
+      </button>
+    </form>
+    <form id="named" onsubmit="send(event, 'named')">
+      <input aria-label="Newsletter email" />
+    </form>
+    <script>
+      // A submit is recorded in window.__sent and shows a receipt button, so the page state changes.
+      function send(event, form) {
+        event.preventDefault();
+        window.__sent = (window.__sent || []).concat(form);
+        document.body.insertAdjacentHTML("beforeend", "<button>Receipt " + form + "</button>");
+      }
+    </script>
+  </body>
+</html>

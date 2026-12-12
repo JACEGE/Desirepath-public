@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Long Page Fixture</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        margin: 0;
+        padding: 16px;
+      }
+      .gap {
+        height: 1800px;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="home">
+      <h1>Welcome</h1>
+      <a href="#home-top">Home</a>
+      <div class="gap"></div>
+      <a href="#form" id="form-link">Form Authentication</a>
+    </main>
+    <main id="auth" hidden>
+      <h1>Login Page</h1>
+      <button>Login</button>
+    </main>
+    <script>
+      document.getElementById("form-link").addEventListener("click", (e) => {
+        e.preventDefault();
+        document.getElementById("home").hidden = true;
+        document.getElementById("auth").hidden = false;
+      });
+    </script>
+  </body>
+</html>

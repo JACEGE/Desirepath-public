@@ -13,5 +13,17 @@ export {
 export { LlmGoalJudge, type GoalJudge, type GoalVerdict } from "./llm/LlmGoalJudge.js";
 export { LlmTextFiller } from "./llm/LlmTextFiller.js";
 export { matchVariable, placeholderFor } from "./llm/variableMatch.js";
-export { DECIDE_MARKER, DONE_MARKER, FILL_MARKER, VISION_MARKER } from "./llm/prompts.js";
+export {
+  DECIDE_MARKER,
+  DECIDE_SYSTEM,
+  DONE_MARKER,
+  FILL_MARKER,
+  VISION_MARKER,
+  decideUserText,
+} from "./llm/prompts.js";
 export * from "./ranker/index.js";
+export {
+  selectCandidates,
+  type Selection,
+  type SelectionRequest,
+} from "./selection/selectCandidates.js";

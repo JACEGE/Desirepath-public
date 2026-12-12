@@ -76,8 +76,8 @@ export function elementExec(
   candidate: Candidate,
   value: string | undefined,
 ): ExecStep {
-  return action.kind === "click"
-    ? { kind: "click", locator: candidate.locator }
+  return action.kind === "click" || action.kind === "press"
+    ? { kind: action.kind, locator: candidate.locator }
     : { kind: action.kind, locator: candidate.locator, value: value ?? "" };
 }
 

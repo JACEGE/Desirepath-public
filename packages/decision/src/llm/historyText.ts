@@ -17,7 +17,12 @@ export function statusLabels(status: CandidateStatus | undefined): string[] {
   return LABELS.filter(([key, value]) => status[key] === value).map(([, , label]) => label);
 }
 
-const VERBS = { click: "clicked", fill: "filled", select: "selected in" } as const;
+const VERBS = {
+  click: "clicked",
+  fill: "filled",
+  select: "selected in",
+  press: "pressed Enter in",
+} as const;
 
 function describeEntry(e: HistoryEntry, index: number): string {
   const typed = e.placeholder ? ` with ${e.placeholder}` : "";

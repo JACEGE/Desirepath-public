@@ -66,6 +66,14 @@ describe("JevRanker", () => {
     expect(criteria["login"]).toBeDefined();
     expect(scores.size).toBe(254);
     expect(scores.get("login")).toBe(0.9);
+    const state = (f.calls[0]?.body.state ?? {}) as Record<string, unknown>;
+    expect(state["not_listed"]).toBe("147 more elements on the page");
+  });
+
+  it("sends no not_listed note when every candidate fits", async () => {
+    const { f, ranker } = setup(() => jsonResponse(answer({ c1: 0.7 })));
+    await ranker.score({ goal, candidates: cands });
+    expect(f.calls[0]?.body.state).toEqual({ goal: "log in" });
   });
 
   it("never lets a candidate collide with the none key", async () => {

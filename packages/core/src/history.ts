@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** One executed step of the current run, as shown to the decision model. Never holds real values. */
 export const HistoryEntrySchema = z.object({
-  kind: z.enum(["click", "fill", "select"]),
+  kind: z.enum(["click", "fill", "select", "press"]),
   role: z.string(),
   name: z.string(),
   /** Viewport position ("x=44,y=44") of a vision target, which has no readable name. */

@@ -1,27 +1,62 @@
 import type { Locator } from "playwright";
 
-/**
- * Page-side check on the target element (`el`): true when it is safe to click without Playwright's
- * actionability polling (~30 ms of animation-frame "stable" checks per click). The element must be
- * enabled, non-empty, not animating, and the topmost thing at its centre.
- */
-const CLICKABLE_NOW = `(el) => {
-  if (el.disabled || el.getAttribute("aria-disabled") === "true") return false;
-  el.scrollIntoView({ block: "nearest", inline: "nearest" });
-  const box = el.getBoundingClientRect();
-  if (box.width < 1 || box.height < 1) return false;
-  if (el.getAnimations().some((a) => a.playState === "running")) return false;
-  const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-  return hit !== null && (el.contains(hit) || hit.contains(el));
-}`;
+/** What `reveal` found after scrolling the element into view. */
+export type Reveal = "ok" | "covered" | "busy";
 
 /**
- * Clicks quickly when the element passes `clickableNow`; otherwise falls back to the full
- * Playwright click (waits until actionable, up to `timeout`). Replay already perceived the page a
- * few ms ago, so the usual case needs no second round of waiting.
+ * Page-side step on the target element (`el`): scroll it into view (only when it is not fully
+ * inside the viewport; a scroll container scrolls too), then report whether it can be acted on
+ * right away. "ok" = enabled, non-empty, not animating and the topmost thing at its centre,
+ * "covered" = something else is on top of it once scrolled in, "busy" = not ready yet (disabled,
+ * empty box, animating).
+ */
+const REVEAL_BODY = `
+  const view = el.getBoundingClientRect();
+  const inside = view.top >= 0 && view.left >= 0 && view.bottom <= innerHeight && view.right <= innerWidth;
+  const where = inside ? "nearest" : "center";
+  el.scrollIntoView({ block: where, inline: where, behavior: "instant" });
+  if (el.disabled || el.getAttribute("aria-disabled") === "true") return "busy";
+  const box = el.getBoundingClientRect();
+  if (box.width < 1 || box.height < 1) return "busy";
+  const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  const label = hit && hit.closest("label");
+  const mine = hit !== null && (el.contains(hit) || hit.contains(el) || (label && el.labels && [...el.labels].includes(label)));
+  if (!mine) return "covered";
+  return el.getAnimations().some((a) => a.playState === "running") ? "busy" : "ok";
+`;
+
+/**
+ * Playwright only calls a real function in the page (a string is evaluated as an expression and a
+ * function value comes back as undefined), and this package has no DOM types to write one in.
+ */
+const REVEAL_SCRIPT = new Function("el", REVEAL_BODY) as (el: unknown) => Reveal;
+
+/** Scrolls the element into view and says whether it can be acted on. Never throws (busy on error). */
+export async function reveal(target: Locator, timeout: number): Promise<Reveal> {
+  const state = await target.evaluate(REVEAL_SCRIPT, undefined, { timeout }).catch(() => "busy");
+  return state === "ok" || state === "covered" ? state : "busy";
+}
+
+/** How long a covered element is given to uncover itself (a closing spinner) before the step fails. */
+const COVERED_WAIT_MS = 1500;
+
+/**
+ * Clicks quickly when the element is revealed and ready (skips Playwright's ~30 ms of actionability
+ * polling); otherwise falls back to the full Playwright click (waits until actionable, up to
+ * `timeout`, but only briefly for an element that is still covered once scrolled into view).
  */
 export async function clickFast(target: Locator, timeout: number): Promise<void> {
-  const ready = await target.evaluate(CLICKABLE_NOW, undefined, { timeout }).catch(() => false);
-  if (ready) await target.click({ force: true, timeout });
-  else await target.click({ timeout });
+  const state = await reveal(target, timeout);
+  if (state === "ok") await target.click({ force: true, timeout });
+  else
+    await target.click({
+      timeout: state === "covered" ? Math.min(timeout, COVERED_WAIT_MS) : timeout,
+    });
+}
+
+/** Scrolls an input into view for typing; a covered one fails fast (a user could not reach it). */
+export async function revealForInput(target: Locator, timeout: number): Promise<void> {
+  if ((await reveal(target, timeout)) === "covered") {
+    throw new Error("element is covered after scrolling it into view");
+  }
 }

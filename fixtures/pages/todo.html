@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Todo Fixture</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        margin: 0;
+        padding: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>todos</h1>
+    <input id="new" aria-label="Todo" placeholder="What needs to be done?" />
+    <ul id="list"></ul>
+    <script>
+      // ?keep=1: the field keeps its text after Enter (many search and chat inputs do).
+      const keep = new URLSearchParams(location.search).get("keep") === "1";
+      const input = document.getElementById("new");
+      input.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || !input.value.trim()) return;
+        const li = document.createElement("li");
+        li.innerHTML = '<label><input type="checkbox" /> <span></span></label>';
+        li.querySelector("span").textContent = input.value.trim();
+        li.querySelector("input").setAttribute(
+          "aria-label",
+          "Toggle " + input.value.trim() + " " + document.querySelectorAll("li").length,
+        );
+        document.getElementById("list").appendChild(li);
+        if (!keep) input.value = "";
+      });
+    </script>
+  </body>
+</html>

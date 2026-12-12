@@ -14,7 +14,7 @@ import { Replayer } from "./Replayer.js";
 import type { Observation } from "./StateObserver.js";
 import type { StepActor } from "./StepActor.js";
 
-const fp = (hash: string): StateFingerprint => ({ version: 1, origin: "http://t.test", hash });
+const fp = (hash: string): StateFingerprint => ({ version: 2, origin: "http://t.test", hash });
 const cand = (name: string): Candidate => ({
   id: name,
   role: "button",

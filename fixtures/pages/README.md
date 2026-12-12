@@ -3,7 +3,7 @@
 Self-contained, deterministic, no network. Serve statically (e.g. `python3 -m http.server`) or open via `file://`.
 Note: Chromium does not persist cookies on `file://`, so `document.cookie` side effects (`session=1`) are only observable over http. localStorage works on both. The `fetch` POSTs (`/api/login`, `/api/contact`) are wrapped in try/catch; on a static server they return 404/501 and the UI proceeds anyway (the request is still observable as a non-GET).
 
-"Reachable" = visible, in viewport (scrolled-in), not covered (elementFromPoint hits element), not disabled for actions. Names below are the Playwright accessible names (verified with `ariaSnapshot`).
+"Reachable" = visible, enabled and either in the viewport and not covered (elementFromPoint hits element), or outside it but reachable by scrolling the page or a scroll container (offered with `status.offscreen`; see docs/decisions/010-whole-page-perception.md). Not disabled for actions. Names below are the Playwright accessible names (verified with `ariaSnapshot`).
 
 Note on a11y tree vs reachability: `display:none`, `hidden` and `visibility:hidden` elements are absent from the aria snapshot; the off-screen and covered elements are PRESENT in the snapshot, so only geometry/hit-testing filters them.
 
@@ -204,3 +204,15 @@ Flow (goal "open the menu and go to Settings, open the Integrations tab and add 
 | 8    | "Publish connection" button                                                                                                                                                                                                              | painted on a `<canvas>`, no DOM/ARIA |
 
 Save without a region shows "Choose a region first." in the frame. The canvas answers "Finish the steps above first." until the connection is saved with region EU and sync on and alerts and terms are done. Result: `window.__result = { published: true, connection: {name, region, sync}, alerts, terms }` (null until published); `window.__state` holds the live state.
+
+## Whole-page fixtures (docs/decisions/010-whole-page-perception.md)
+
+| File               | What it has                                                                                                                                                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| long-page.html     | link "Form Authentication" 1800 px below the fold; it shows a view with button "Login"                                                                                                                                     |
+| list-300.html      | 300 links "Article 0".."Article 299" (one opens a detail view with button "Back to list")                                                                                                                                  |
+| nested-scroll.html | 40 buttons "Row 0".."Row 39" in a 160 px scroll box (clicking sets `window.__opened`), a collapsed menu (max-height 0)                                                                                                     |
+| modal-long.html    | a modal `<dialog>` (button "Accept") over a long page with "Top link" and "Far link" 1800 px down                                                                                                                          |
+| todo.html          | textbox "Todo"; Enter adds a list item (checkbox "Toggle ..."); `?keep=1` keeps the text in the field                                                                                                                      |
+| sortable.html      | table with script-only sortable headers "Last Name", "First Name", "Due" (class tablesorter, listeners only)                                                                                                               |
+| form-enter.html    | four forms: "Card holder" + "Pay now", "Find products" + "Search", "Coupon code" + an unnamed icon submit, "Newsletter email" without any submit control; a submit sets `window.__sent` and adds a button "Receipt <form>" |

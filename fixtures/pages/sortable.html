@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sortable Table Fixture</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        margin: 0;
+        padding: 16px;
+      }
+      th {
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Data Tables</h1>
+    <table id="t" class="tablesorter">
+      <thead>
+        <tr>
+          <th>Last Name</th>
+          <th>First Name</th>
+          <th>Due</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Smith</td>
+          <td>John</td>
+          <td>$50.00</td>
+        </tr>
+        <tr>
+          <td>Bach</td>
+          <td>Frank</td>
+          <td>$51.00</td>
+        </tr>
+        <tr>
+          <td>Doe</td>
+          <td>Jason</td>
+          <td>$100.00</td>
+        </tr>
+      </tbody>
+    </table>
+    <script>
+      // Sorting is wired by a listener only: no role, no tabindex, no onclick attribute.
+      document.querySelectorAll("th").forEach((th, col) =>
+        th.addEventListener("click", () => {
+          const body = document.querySelector("tbody");
+          const rows = [...body.rows].sort((a, b) =>
+            a.cells[col].textContent.localeCompare(b.cells[col].textContent),
+          );
+          rows.forEach((r) => body.appendChild(r));
+        }),
+      );
+    </script>
+  </body>
+</html>

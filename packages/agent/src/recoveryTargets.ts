@@ -12,7 +12,7 @@ const FORM_ROLES = new Set(["checkbox", "radio", "switch"]);
 export function irreversibleStep(t: Transition): boolean {
   const { action } = t;
   const named =
-    action.kind === "click" &&
+    (action.kind === "click" || action.kind === "press") &&
     (irreversibleReason(action.target) ?? irreversibleLabel(action.target));
   if (named) return true;
   if (!t.sideEffect) return false;

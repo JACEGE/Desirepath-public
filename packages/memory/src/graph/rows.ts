@@ -8,7 +8,7 @@ import { z } from "zod";
 
 export const TransitionRowSchema = z.object({
   key: z.string(),
-  from_version: z.literal(1),
+  from_version: z.union([z.literal(1), z.literal(2)]),
   origin: z.string(),
   from_hash: z.string(),
   to_origin: z.string(),
@@ -66,7 +66,7 @@ export function fromRow(raw: unknown): { transition: Transition; durations: numb
     from: { version: r.from_version, origin: r.origin, hash: r.from_hash },
     goal: r.goal,
     action: ActionSchema.parse(JSON.parse(r.action_json)),
-    to: { version: 1, origin: r.to_origin, hash: r.to_hash },
+    to: { version: r.from_version, origin: r.to_origin, hash: r.to_hash },
     sideEffect: r.side_effect === 1,
     requires: r.requires === 1,
     cost: { medianDurationMs: r.median_duration_ms, successRate: r.success_rate },

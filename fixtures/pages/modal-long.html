@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Modal Over Long Page Fixture</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        margin: 0;
+        padding: 16px;
+      }
+      .gap {
+        height: 1800px;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Docs</h1>
+    <a href="#top-link" class="x">Top link</a>
+    <div class="gap"></div>
+    <a href="#far" id="far">Far link</a>
+    <dialog id="d" aria-label="Cookie consent">
+      <p>We use cookies.</p>
+      <button id="accept">Accept</button>
+    </dialog>
+    <script>
+      document.getElementById("d").showModal();
+      document
+        .getElementById("accept")
+        .addEventListener("click", () => document.getElementById("d").close());
+      document.getElementById("far").addEventListener("click", (e) => {
+        e.preventDefault();
+        document.title = "far clicked";
+      });
+    </script>
+  </body>
+</html>

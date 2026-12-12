@@ -14,7 +14,8 @@ const DEFAULT_TIMEOUT_MS = 5000;
 export type DomPerceiverOptions = { timeoutMs?: number };
 
 /**
- * Perceives reachable interactive elements in ONE page.evaluate. Candidate ids ("c0", "c1", ...)
+ * Perceives the exposed, enabled interactive elements of the whole document in ONE page.evaluate
+ * (those outside the viewport carry `status.offscreen`; covered ones and what lies behind a modal are left out). Candidate ids ("c0", "c1", ...)
  * are only valid for the snapshot they came from; the element is also tagged with
  * `data-desirepath-id="<id>"` until the next perceive() call.
  */
@@ -39,6 +40,8 @@ export class DomPerceiver implements Perceiver {
         locator: locatorFor(r),
         status: r.status,
         context: r.context,
+        landmark: r.landmark,
+        form: r.form,
       }),
     );
   }

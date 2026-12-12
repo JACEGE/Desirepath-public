@@ -86,7 +86,9 @@ export class RecoveryPolicy {
     const dead = trail.slice(target.index);
     const entering = dead[0];
     if (entering && "target" in entering.action) {
-      this.carry.avoid.add(avoidKey(entering.from, entering.action.target.locator));
+      this.carry.avoid.add(
+        avoidKey(entering.from, entering.action.target.locator, entering.action.kind === "press"),
+      );
     }
     for (const t of dead) {
       if (t !== entering && (t.sideEffect || stateKey(t.from) !== stateKey(t.to))) continue;

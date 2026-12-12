@@ -187,7 +187,7 @@ describe("spa-tabs.html", () => {
 });
 
 describe("misc", () => {
-  it("handles quoted names, aria-label, below-the-fold and covered elements", async () => {
+  it("handles quoted names, aria-label, below-the-fold (offered, flagged offscreen) and transparent elements", async () => {
     await page.setContent(`
       <button>Say "hi"</button>
       <button aria-label="Close dialog">x</button>
@@ -197,7 +197,13 @@ describe("misc", () => {
       <button disabled>Nope</button>
       <button aria-disabled="true">Nope2</button>`);
     const c = await perceive("misc");
-    expect(sig(c)).toEqual(['button:Say "hi"', "button:Close dialog", "textbox:Find"]);
+    expect(sig(c)).toEqual([
+      'button:Say "hi"',
+      "button:Close dialog",
+      "textbox:Find",
+      "button:Far below",
+    ]);
+    expect(c.map((x) => x.status?.offscreen === true)).toEqual([false, false, false, true]);
     await expectLocatorsUnique(c);
   });
   it("aborts", async () => {

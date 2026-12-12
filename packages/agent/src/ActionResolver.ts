@@ -11,7 +11,8 @@ export type ResolvedAction = {
   usedLlm: boolean;
 };
 
-function kindOf(candidate: Candidate): "click" | "fill" | "select" {
+function kindOf(candidate: Candidate): "click" | "fill" | "select" | "press" {
+  if (candidate.actions.includes("press")) return "press";
   if (candidate.actions.includes("fill")) return "fill";
   if (candidate.actions.includes("select")) return "select";
   return "click";
@@ -48,7 +49,7 @@ export class ActionResolver {
       ...(label ? { label } : {}),
       ...(visibleText ? { visibleText } : {}),
     };
-    if (kind === "click") {
+    if (kind === "click" || kind === "press") {
       return {
         action: { kind, target },
         exec: { kind, locator: candidate.locator },

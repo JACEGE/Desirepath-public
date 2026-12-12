@@ -52,10 +52,10 @@ describe("fingerprintState", () => {
     ).not.toBe(fingerprintState("http://x.test", [cand("link", "A")]).hash);
   });
 
-  it("origin is scheme+host+port without path, version 1", () => {
+  it("origin is scheme+host+port without path, version 2", () => {
     const f = fingerprintState("https://x.test:8443/a/b?q=1#h", base);
     expect(f.origin).toBe("https://x.test:8443");
-    expect(f.version).toBe(1);
+    expect(f.version).toBe(2);
     expect(f.hash).toMatch(/^[0-9a-f]{24}$/);
     expect(fingerprintState("https://x.test:8443", base)).toEqual(f);
   });

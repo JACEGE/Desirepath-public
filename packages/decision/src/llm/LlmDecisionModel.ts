@@ -11,13 +11,18 @@ import { candidateForMark } from "./markAnswer.js";
 import { DECIDE_SYSTEM, VISION_SYSTEM, decideUserText, visionUserText } from "./prompts.js";
 import { LlmChoiceSchema, LlmMarkSchema } from "./schemas.js";
 import { askStructured } from "./structured.js";
+import { selectCandidates } from "../selection/selectCandidates.js";
 
 /** Candidates shown to the model unless configured otherwise. */
 export const DEFAULT_MAX_CANDIDATES = 100;
 
 export type LlmDecisionOptions = {
   model: LanguageModel;
-  /** Candidates shown to the model (default {@link DEFAULT_MAX_CANDIDATES}); the rest cannot be chosen. */
+  /**
+   * Candidates shown to the model (default {@link DEFAULT_MAX_CANDIDATES}). Beyond it the most
+   * relevant ones are chosen (see selectCandidates) and the model is told how many were left out;
+   * those cannot be chosen.
+   */
   maxCandidates?: number;
   /** Override the reported rung; default "vision" when a screenshot is sent, else "llm". */
   decidedBy?: DecidedBy;
@@ -35,22 +40,32 @@ export class LlmDecisionModel implements DecisionModel {
   }
 
   async decide(req: DecisionRequest, signal: AbortSignal): Promise<DecisionResult> {
-    const shown = req.candidates.slice(0, this.maxCandidates);
+    const { shown, omitted } = selectCandidates({
+      goal: req.goal,
+      history: req.history,
+      candidates: req.candidates,
+      limit: this.maxCandidates,
+    });
     if (shown.length === 0) return { kind: "none", reason: "no candidates" };
     const decidedBy = this.options.decidedBy ?? (req.screenshot ? "vision" : "llm");
     const choice = req.screenshot
       ? await this.askMark(req, req.screenshot, shown, signal)
-      : await this.askId(req, shown, signal);
+      : await this.askId(req, { shown, omitted }, signal);
     if ("reason" in choice) return choice;
     return { kind: "choice", ...choice, decidedBy };
   }
 
-  private async askId(req: DecisionRequest, shown: readonly Candidate[], signal: AbortSignal) {
+  private async askId(
+    req: DecisionRequest,
+    list: { shown: readonly Candidate[]; omitted: number },
+    signal: AbortSignal,
+  ) {
+    const { shown, omitted } = list;
     const choice = await askStructured({
       model: this.options.model,
       schema: LlmChoiceSchema,
       system: DECIDE_SYSTEM,
-      content: decideUserText({ goal: req.goal, candidates: shown, history: req.history }),
+      content: decideUserText({ goal: req.goal, candidates: shown, history: req.history, omitted }),
       signal,
     });
     if (choice.candidateId === null) return noneOf(choice.reason);

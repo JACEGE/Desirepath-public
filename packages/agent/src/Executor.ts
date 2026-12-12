@@ -1,10 +1,10 @@
 import type { Page } from "playwright";
 import { type Limits, withLimits } from "./abort.js";
-import { clickFast } from "./fastClick.js";
+import { clickFast, revealForInput } from "./fastClick.js";
 
 /** An action with its real (resolved) value, ready to run. Never persisted. */
 export type ExecStep =
-  | { kind: "click" | "fill" | "select"; locator: string; value?: string }
+  | { kind: "click" | "fill" | "select" | "press"; locator: string; value?: string }
   | { kind: "goto"; url: string }
   | { kind: "back" };
 
@@ -44,7 +44,7 @@ export class Executor {
   }
 
   private async runElement(
-    step: { kind: "click" | "fill" | "select"; locator: string; value?: string },
+    step: { kind: "click" | "fill" | "select" | "press"; locator: string; value?: string },
     timeout: number,
   ): Promise<void> {
     const point = XY.exec(step.locator);
@@ -53,17 +53,20 @@ export class Executor {
       return;
     }
     const target = this.page.locator(step.locator);
-    if (step.kind === "click") await clickFast(target, timeout);
-    else if (step.kind === "fill") await target.fill(step.value ?? "", { timeout });
+    if (step.kind === "click") return clickFast(target, timeout);
+    await revealForInput(target, timeout);
+    if (step.kind === "fill") await target.fill(step.value ?? "", { timeout });
+    else if (step.kind === "press") await target.press("Enter", { timeout });
     else await target.selectOption(step.value ?? "", { timeout });
   }
 
   private async runAtPoint(
-    step: { kind: "click" | "fill" | "select"; value?: string },
+    step: { kind: "click" | "fill" | "select" | "press"; value?: string },
     point: { x: number; y: number },
   ): Promise<void> {
     await this.page.mouse.click(point.x, point.y);
     if (step.kind === "fill") await this.page.keyboard.insertText(step.value ?? "");
+    else if (step.kind === "press") throw new Error("press is not supported for vision targets");
     else if (step.kind === "select") throw new Error("select is not supported for vision targets");
   }
 }

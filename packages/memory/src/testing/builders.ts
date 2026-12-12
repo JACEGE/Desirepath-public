@@ -1,7 +1,13 @@
-import type { Action, Candidate, StateFingerprint, Transition } from "@desirepath/core";
+import {
+  FINGERPRINT_VERSION,
+  type Action,
+  type Candidate,
+  type StateFingerprint,
+  type Transition,
+} from "@desirepath/core";
 
 export function fp(name: string, origin = "http://shop.test"): StateFingerprint {
-  return { version: 1, origin, hash: name };
+  return { version: FINGERPRINT_VERSION, origin, hash: name };
 }
 
 export function click(name: string): Action {

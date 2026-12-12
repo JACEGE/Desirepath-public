@@ -52,4 +52,15 @@ CREATE TABLE goal_runs (
 );
 `,
   },
+  {
+    version: 3,
+    // Fingerprint version 2 (whole page, scroll independent) hashes differently from version 1
+    // (viewport only). Hashes cannot be recomputed, so the old edges can never match a new state;
+    // they and the tables keyed by state hash (which carry no version) are dropped.
+    sql: `
+DELETE FROM transitions WHERE from_version < 2;
+DELETE FROM goal_targets;
+DELETE FROM state_urls;
+`,
+  },
 ];

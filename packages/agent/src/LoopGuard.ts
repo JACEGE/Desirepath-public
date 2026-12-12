@@ -3,6 +3,7 @@ import type { DenialLog } from "./DenialLog.js";
 import { RunHistory } from "./RunHistory.js";
 import type { Observation } from "./StateObserver.js";
 import { avoidKey, blockKey } from "./candidateKeys.js";
+import { pressOffer } from "./pressCandidates.js";
 
 /**
  * The loop's memory of what not to offer again: candidates that had no effect or failed (blocked,
@@ -18,14 +19,22 @@ export class LoopGuard {
     private readonly denials?: DenialLog,
   ) {}
 
-  /** The candidates still worth offering to the decision model. */
+  /**
+   * The candidates still worth offering to the decision model: the perceived ones, and right after
+   * typing into a text field a "press Enter" step for it (see pressOffer).
+   */
   open(observation: Observation): Candidate[] {
-    return observation.candidates.filter(
-      (c) =>
-        !this.blocked.has(blockKey(observation, c)) &&
-        !this.avoid.has(avoidKey(observation.state, c.locator)) &&
-        !this.history.alreadyDone(observation, c) &&
-        !this.denials?.isDenied(c),
+    return observation.candidates
+      .flatMap((c) => [c, this.history.justFilled(observation, c) ? pressOffer(c) : undefined])
+      .filter((c): c is Candidate => c !== undefined && this.isOpen(observation, c));
+  }
+
+  private isOpen(observation: Observation, c: Candidate): boolean {
+    return (
+      !this.blocked.has(blockKey(observation, c)) &&
+      !this.avoid.has(avoidKey(observation.state, c.locator, c.actions.includes("press"))) &&
+      !this.history.alreadyDone(observation, c) &&
+      !this.denials?.isDenied(c)
     );
   }
 

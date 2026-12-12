@@ -37,7 +37,8 @@ export class ClickGate {
     if (!ok && !earlier) this.denials.remember(action, candidate);
     const verdict: Verdict = ok ? "ok" : earlier ? "repeat" : "denied";
     const said = { ok: "confirmed", denied: "denied", repeat: "denied earlier in this run" };
-    this.options.logger.warn(`irreversible ${phase} click "${why}" ${said[verdict]}`, {
+    const what = action.kind === "press" ? "Enter" : "click";
+    this.options.logger.warn(`irreversible ${phase} ${what} "${why}" ${said[verdict]}`, {
       candidate: candidate.name,
     });
     return verdict;

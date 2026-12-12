@@ -1,5 +1,6 @@
 import Database from "better-sqlite3";
 import {
+  FINGERPRINT_VERSION,
   type GraphStore,
   type StateFingerprint,
   type Transition,
@@ -131,7 +132,7 @@ export class SqliteGraphStore implements GraphStore {
         const r = GoalTargetRowSchema.parse(raw);
         return {
           goal: r.goal,
-          terminal: { version: 1 as const, origin: r.origin, hash: r.state_hash },
+          terminal: { version: FINGERPRINT_VERSION, origin: r.origin, hash: r.state_hash },
           required: RequiredStatesSchema.parse(JSON.parse(r.required_json)),
         };
       });

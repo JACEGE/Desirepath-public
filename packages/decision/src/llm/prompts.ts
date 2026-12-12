@@ -1,4 +1,5 @@
 import type { Candidate, HistoryEntry } from "@desirepath/core";
+import { omittedNote } from "../selection/omittedNote.js";
 import { describeStatus, historyText } from "./historyText.js";
 
 /** Marker phrases the scripted test models key on. Keep them stable. */
@@ -22,6 +23,9 @@ export const DECIDE_SYSTEM = `${DECIDE_MARKER}
 You control a web browser. Pick the ONE interactive element to act on next to make progress on the goal.
 Answer candidateId=null if no listed element helps. Only use ids from the list.
 Elements marked filled/checked/has selection are already set; do not fill them again.
+An element with actions "press" means pressing Enter in that text field (offered once it holds text): use it
+to submit a field that has no submit button (adding a list item, running a search) or to send its form.
+The whole page is listed, also what lies below the fold; acting on an element scrolls it into view.
 ${DIALOG_GUIDANCE}
 ${DATA_NOTICE}`;
 
@@ -68,9 +72,12 @@ export function decideUserText(args: {
   goal: string;
   candidates: readonly Candidate[];
   history?: readonly HistoryEntry[];
+  /** Candidates left out of the list because there were too many. */
+  omitted?: number;
 }): string {
   const lines = args.candidates.map((c) => describeCandidate(c));
-  return `Goal: ${args.goal}\n${historyText(args.history)}<page>\n${lines.join("\n")}\n</page>`;
+  const note = omittedNote(args.omitted ?? 0);
+  return `Goal: ${args.goal}\n${historyText(args.history)}${note}<page>\n${lines.join("\n")}\n</page>`;
 }
 
 /** Marks only: no ids and no opaque region names (they made models answer with those instead). */

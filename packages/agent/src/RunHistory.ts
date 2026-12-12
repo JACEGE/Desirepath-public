@@ -14,10 +14,17 @@ function isValueAction(kind: string): boolean {
 /**
  * What the current run has done so far: feeds the decision model ("steps done so far") and the
  * loop guard (a step without effect, or re-filling an already filled field, is not offered again).
+ * A filled field is offered again only after the page moved on: a click or Enter came after the
+ * fill AND the state differs from the one the fill ended in (a todo list that grew, a form that
+ * stays filled after submit). Filling a field never re-opens another one.
  */
 export class RunHistory {
   private readonly entries: HistoryEntry[] = [];
-  private readonly done = new Set<string>();
+  private readonly done = new Map<string, { hash: string; moves: number }>();
+  /** Clicks and Enter presses recorded so far. */
+  private moves = 0;
+  /** The field the last step typed into (undefined after any other step). */
+  private lastFill: string | undefined;
   private stalled = 0;
 
   /** The last steps, oldest first. */
@@ -29,10 +36,19 @@ export class RunHistory {
     return this.stalled >= MAX_STALLED_STEPS;
   }
 
-  /** True when this fill/select already succeeded and the field still reports a value. */
+  /** True when the last step typed into this field: the only one Enter is offered for. */
+  justFilled(observation: Observation, candidate: Candidate): boolean {
+    return this.lastFill === stepKey(observation, candidate);
+  }
+
+  /** True when this fill/select already succeeded, the field still reports a value and nothing moved on since. */
   alreadyDone(observation: Observation, candidate: Candidate): boolean {
+    if (!candidate.actions.some(isValueAction)) return false;
     const set = candidate.status?.filled === true || candidate.status?.hasSelection === true;
-    return set && this.done.has(stepKey(observation, candidate));
+    const entry = this.done.get(stepKey(observation, candidate));
+    if (!set || !entry) return false;
+    const movedOn = entry.hash !== observation.state.hash && this.moves > entry.moves;
+    return !movedOn;
   }
 
   /** Records an executed step; returns whether it had any visible effect. */
@@ -53,12 +69,21 @@ export class RunHistory {
       from.state.hash !== to.state.hash ||
       statusSignature(from) !== statusSignature(to) ||
       pixelsChanged(from, to);
-    if (kind === "click" || kind === "fill" || kind === "select") {
+    this.lastFill = kind === "fill" ? stepKey(from, candidate) : undefined;
+    if (kind !== "goto" && kind !== "back") {
       this.entries.push(toEntry({ kind, candidate, resolved, progress, label: args.label }));
-      if (progress && isValueAction(kind)) this.done.add(stepKey(from, candidate));
+      this.noteMove({ kind, progress, key: stepKey(from, candidate), hash: to.state.hash });
     }
     this.stalled = progress ? 0 : this.stalled + 1;
     return progress;
+  }
+
+  /** Counts clicks and Enter presses, and remembers where a successful fill/select left the page. */
+  private noteMove(step: { kind: string; progress: boolean; key: string; hash: string }): void {
+    if (step.kind === "click" || step.kind === "press") this.moves += 1;
+    if (step.progress && isValueAction(step.kind)) {
+      this.done.set(step.key, { hash: step.hash, moves: this.moves });
+    }
   }
 }
 

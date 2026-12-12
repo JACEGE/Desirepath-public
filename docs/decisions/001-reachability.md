@@ -1,6 +1,6 @@
 # 001 – Reachability: elementFromPoint, not Annotated Page Content
 
-Status: accepted (2026-12-11). Settles open question 1.
+Status: accepted (2026-12-11). Settles open question 1. The "inside the current viewport" rule was replaced by whole-page candidates in 010.
 
 **Finding.** `Page.getAnnotatedPageContent` (experimental CDP command, param `includeActionableInformation`) is reachable via plain Playwright `newCDPSession` with no extension and no flags. Verified on Playwright Chromium 160 and Google Chrome 145 (older versions untested). Returns a base64 protobuf (`common_quality_data.proto`); `commonAncestorDomNodeId` is a BackendNodeId resolvable with `DOM.describeNode`. Stagehand calls it directly too and treats -32601 as "browser too old".
 

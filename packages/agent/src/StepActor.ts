@@ -21,7 +21,7 @@ const FORM_STATE_ROLES = new Set(["checkbox", "radio", "switch"]);
  * dropping them (PLAN: "form fill" counts as a side effect).
  */
 export function changesFormState(exec: ExecStep, role: Candidate["role"]): boolean {
-  if (exec.kind === "fill" || exec.kind === "select") return true;
+  if (exec.kind === "fill" || exec.kind === "select" || exec.kind === "press") return true;
   return exec.kind === "click" && FORM_STATE_ROLES.has(role);
 }
 

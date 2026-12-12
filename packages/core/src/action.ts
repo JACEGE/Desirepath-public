@@ -2,7 +2,8 @@ import { z } from "zod";
 import { ActionTargetSchema } from "./candidate.js";
 
 const ElementActionSchema = z.object({
-  kind: z.enum(["click", "fill", "select"]),
+  /** `press` = the Enter key in a text field (nothing else can be pressed); it can submit the field's form. */
+  kind: z.enum(["click", "fill", "select", "press"]),
   target: ActionTargetSchema,
   /** Placeholder such as "%email%", never a real value. */
   value: z.string().optional(),

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Candidate, StateFingerprint } from "@desirepath/core";
+import { FINGERPRINT_VERSION, type Candidate, type StateFingerprint } from "@desirepath/core";
 import { normalizeName } from "./normalizeName.js";
 
 const HASH_HEX_LENGTH = 24;
@@ -22,7 +22,7 @@ function candidateSignature(c: Pick<Candidate, "role" | "actions" | "name">): st
 /**
  * Pure fingerprint of a page state: sha256 over the sorted multiset of
  * `role|sortedActions|normalizedName` of its candidates. Order-insensitive;
- * ignores numbers, boxes, locators, ids and selected-tab state (a tab view is
+ * ignores numbers, boxes, locators, ids, scroll position (offscreen) and selected-tab state (a tab view is
  * told apart by the buttons it shows, not by aria-selected).
  */
 export function fingerprintState(
@@ -34,5 +34,5 @@ export function fingerprintState(
     .update(signatures.join("\n"))
     .digest("hex")
     .slice(0, HASH_HEX_LENGTH);
-  return { version: 1, origin: originOf(urlOrOrigin), hash };
+  return { version: FINGERPRINT_VERSION, origin: originOf(urlOrOrigin), hash };
 }

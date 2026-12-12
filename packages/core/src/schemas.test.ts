@@ -45,7 +45,7 @@ describe("schemas", () => {
 
   it("validates fingerprints", () => {
     expect(StateFingerprintSchema.safeParse(fp("h")).success).toBe(true);
-    expect(StateFingerprintSchema.safeParse({ ...fp("h"), version: 2 }).success).toBe(false);
+    expect(StateFingerprintSchema.safeParse({ ...fp("h"), version: 3 }).success).toBe(false);
   });
 
   it("parses action variants", () => {

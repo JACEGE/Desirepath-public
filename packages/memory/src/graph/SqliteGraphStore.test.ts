@@ -95,7 +95,7 @@ describe("SqliteGraphStore", () => {
 describe("SqliteGraphStore sidecar tables", () => {
   it("keeps the first URL per state and the last goal run, normalizing the goal", async () => {
     const store = new SqliteGraphStore(":memory:");
-    const state = { version: 1 as const, origin: "http://a.test", hash: "h1" };
+    const state = { version: 2 as const, origin: "http://a.test", hash: "h1" };
     await store.recordStateUrl({ state, url: "http://a.test/x" });
     await store.recordStateUrl({ state, url: "http://a.test/y" });
     expect(await store.stateUrls()).toEqual([{ state, url: "http://a.test/x" }]);

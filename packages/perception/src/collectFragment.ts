@@ -1,7 +1,7 @@
 /**
  * In-page (plain JS) fragment. Defines `collectElements()` returning
  * `[{ el, role, name, actions }]` for every interactive element in DOM order (light DOM only,
- * hidden or not; filtering happens in reachability). Name = simplified accname: aria-labelledby,
+ * hidden or not; filtering happens in reachability). Script-only clickables come from scriptRole(). Name = simplified accname: aria-labelledby,
  * aria-label, native labels, content (for content roles), value/alt, placeholder, title.
  */
 export const COLLECT_FRAGMENT = String.raw`
@@ -89,8 +89,9 @@ function nameOf(el, role) {
   var title = el.getAttribute('title');
   return title ? norm(title) : '';
 }
-function statusOf(el, role) {
+function statusOf(el, role, offscreen) {
   var st = {};
+  if (offscreen) st.offscreen = true;
   if (el.tagName === 'SELECT') st.hasSelection = el.selectedIndex >= 0 && el.value !== '';
   else if (role === 'textbox' || role === 'searchbox' || role === 'spinbutton' || (role === 'combobox' && el.tagName === 'INPUT')) {
     var text = el.isContentEditable && !('value' in el) ? el.textContent : el.value;
@@ -106,9 +107,10 @@ function statusOf(el, role) {
 }
 function collectElements() {
   var out = [];
-  document.querySelectorAll(SELECTOR).forEach(function (el) {
+  document.querySelectorAll('*').forEach(function (el) {
     if (el.tagName === 'INPUT' && el.type === 'hidden') return;
-    var role = roleOf(el);
+    var role = el.matches(SELECTOR) ? roleOf(el) : null;
+    if (!role) role = scriptRole(el);
     if (!role) return;
     out.push({ el: el, role: role, name: nameOf(el, role), actions: actionsOf(el, role) });
   });

@@ -37,7 +37,8 @@ describe("blind spots", () => {
         constructor() { super(); this.attachShadow({ mode: "closed" }).innerHTML = "<button>Hidden</button>"; }
       });</script>`);
     expect(spots.map((s) => s.kind).sort()).toEqual(["canvas", "component", "frame", "pointer"]);
-    expect(regions).toHaveLength(4);
+    // The pointer tile has its own short text, so DOM perception offers it and it is no blind region.
+    expect(regions).toHaveLength(3);
   });
 
   it("treats a pointer row that wraps a real DOM candidate as covered", async () => {
