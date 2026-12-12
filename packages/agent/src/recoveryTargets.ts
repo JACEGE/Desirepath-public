@@ -1,5 +1,6 @@
 import { type StateFingerprint, type Transition, sameState } from "@desirepath/core";
 import { stateKey } from "@desirepath/memory";
+import { irreversibleLabel, irreversibleReason } from "./irreversible.js";
 
 const FORM_ROLES = new Set(["checkbox", "radio", "switch"]);
 
@@ -9,8 +10,12 @@ const FORM_ROLES = new Set(["checkbox", "radio", "switch"]);
  * `sideEffect` (so loop erasure keeps them), but they are re-doable, so they do not count here.
  */
 export function irreversibleStep(t: Transition): boolean {
-  if (!t.sideEffect) return false;
   const { action } = t;
+  const named =
+    action.kind === "click" &&
+    (irreversibleReason(action.target) ?? irreversibleLabel(action.target));
+  if (named) return true;
+  if (!t.sideEffect) return false;
   if (action.kind === "fill" || action.kind === "select") return false;
   return !(action.kind === "click" && FORM_ROLES.has(action.target.role));
 }

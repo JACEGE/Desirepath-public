@@ -36,6 +36,16 @@ function search(trail: Transition[], over: Partial<TargetSearch> = {}): TargetSe
 const names = (s: TargetSearch) => recoveryTargets(s).targets.map((t) => t.state.hash);
 
 describe("irreversibleStep", () => {
+  it("counts a click named or labeled like a purchase, even without a monitored side effect", () => {
+    const click = (name: string, label?: string): Transition =>
+      step("a", "b", {
+        action: { kind: "click", target: { role: "unknown", name, locator: "xy=1,1", label } },
+      });
+    expect(irreversibleStep(click("region abcdefgh", "Pay now"))).toBe(true);
+    expect(irreversibleStep(click("Delete account"))).toBe(true);
+    expect(irreversibleStep(click("region abcdefgh", "save icon"))).toBe(false);
+  });
+
   it("counts monitored side effects but not re-doable form input", () => {
     expect(irreversibleStep(step("a", "b"))).toBe(false);
     expect(irreversibleStep(step("a", "b", { sideEffect: true }))).toBe(true);

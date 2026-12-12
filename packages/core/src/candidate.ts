@@ -48,5 +48,16 @@ export const CandidateSchema = z.object({
 export type Candidate = z.infer<typeof CandidateSchema>;
 
 /** The part of a candidate that is persisted in the graph. */
-export const ActionTargetSchema = CandidateSchema.pick({ role: true, name: true, locator: true });
+export const ActionTargetSchema = CandidateSchema.pick({
+  role: true,
+  name: true,
+  locator: true,
+}).extend({
+  /**
+   * Visual targets only: the vision model's reading of the control ("pay button", "save icon"),
+   * max 60 chars. Lets the irreversible-action gate judge a control that has no DOM name, also on
+   * replay. A model's reading: can be wrong or steered by page content. Absent on older edges.
+   */
+  label: z.string().max(60).optional(),
+});
 export type ActionTarget = z.infer<typeof ActionTargetSchema>;

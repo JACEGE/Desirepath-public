@@ -29,6 +29,14 @@ describe("findCandidate for stored detector boxes", () => {
     );
   });
 
+  it("never uses the fallback or a looser match for a visual edge labeled irreversible", () => {
+    const live = [visual("region bbbb", "187,307")];
+    expect(findCandidate(live, { ...stored, label: "Pay now" })).toBeUndefined();
+    expect(findCandidate(live, { ...stored, label: "save icon" })?.locator).toBe("xy=187,307");
+    const exact = [visual("region aaaa", "50,50")];
+    expect(findCandidate(exact, { ...stored, label: "Pay now" })?.name).toBe("region aaaa");
+  });
+
   it("does not guess among several visual candidates, nor for DOM targets", () => {
     const two = [visual("region bbbb", "1,1"), visual("region cccc", "2,2")];
     expect(findCandidate(two, stored)).toBeUndefined();

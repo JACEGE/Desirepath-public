@@ -3,7 +3,8 @@ import type { Logger } from "@desirepath/decision";
 import type { ExecStep } from "./Executor.js";
 import type { Observation } from "./StateObserver.js";
 import type { StepActor } from "./StepActor.js";
-import { type ConfirmFn, irreversibleReason, isConfirmed } from "./irreversible.js";
+import type { ConfirmFn } from "./irreversible.js";
+import { gateClick, needsLiveLook } from "./irreversibleGate.js";
 import { elementExec, findCandidate, placeholderValue } from "./replayTarget.js";
 
 export type EdgeRun =
@@ -44,8 +45,13 @@ export class EdgeRunner {
     const { action } = edge;
     if (action.kind === "goto") return { exec: { kind: "goto", url: action.url } };
     if (action.kind === "back") return { exec: { kind: "back" } };
+    const live = needsLiveLook(action);
+    if (live) return { kind: "unresolvable", why: live };
     const candidate = findCandidate(observation.candidates, action.target);
-    if (!candidate) return { kind: "missing" };
+    if (!candidate) {
+      const moved = needsLiveLook(action, true);
+      return moved ? { kind: "unresolvable", why: moved } : { kind: "missing" };
+    }
     let value: string | undefined;
     if (action.kind !== "click") {
       value = placeholderValue(action.value, this.options.variables);
@@ -56,14 +62,13 @@ export class EdgeRunner {
     return { exec: elementExec(action, candidate, value), candidate };
   }
 
-  private async allowed(edge: Transition, candidate: Candidate): Promise<boolean> {
-    if (edge.action.kind !== "click") return true;
-    const why = irreversibleReason(candidate);
-    if (why === undefined) return true;
-    const ok = await isConfirmed(edge.action, this.options.confirm);
-    this.options.logger.warn(`irreversible replay step "${why}" ${ok ? "confirmed" : "denied"}`, {
-      candidate: candidate.name,
+  private allowed(edge: Transition, candidate: Candidate): Promise<boolean> {
+    return gateClick({
+      action: edge.action,
+      candidate,
+      confirm: this.options.confirm,
+      logger: this.options.logger,
+      phase: "replay",
     });
-    return ok;
   }
 }

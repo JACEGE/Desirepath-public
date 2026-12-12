@@ -9,6 +9,7 @@ import { throwingDeps } from "./testing/throwingDeps.js";
 import type { FixtureServer } from "./testing/testServer.js";
 import { Agent } from "./Agent.js";
 import {
+  allowPayOnly,
   CHECKOUT_SCRIPT,
   checkoutDeps,
   openCheckout,
@@ -43,11 +44,18 @@ function describeEdges(transitions: readonly Transition[]): string {
 }
 
 // Run 1 detours through the decoy "Continue" link first: its notice shifts the frame down, so the
-// pay box is learned at a position and crop the clean page of run 2 does not have.
+// pay box is learned at a position and crop the clean page of run 2 does not have. A harmless label
+// still replays through the only-visual-candidate fallback; a payment label (docs/decisions/008) must
+// not: the replayer hands off and the model looks at the live page again.
 describe.skipIf(!existsSync(modelPath))("hybrid replay with the real UI-DETR", () => {
-  it.each(["cross-origin", "same-origin"])(
-    "run 2 replays the pay click on a %s frame after a layout-shifting detour: 0 model calls, no deviation",
-    async (kind) => {
+  it.each([
+    ["cross-origin", "green button", 0],
+    ["same-origin", "green button", 0],
+    ["cross-origin", "pay button", 1],
+    ["same-origin", "pay button", 1],
+  ] as const)(
+    "run 2 on a %s frame after a layout-shifting detour, labeled %s: %i model calls",
+    async (kind, element, modelCalls) => {
       const store = new SqliteGraphStore(":memory:");
       const open = async () => {
         const page = await h.newPage();
@@ -57,30 +65,39 @@ describe.skipIf(!existsSync(modelPath))("hybrid replay with the real UI-DETR", (
         return page;
       };
       const script = [...CHECKOUT_SCRIPT, { role: "link", name: "Continue" }];
-      const { deps } = checkoutDeps(undefined as never, script, new VisionSession());
-      const first = await new Agent(await open(), config, { ...deps, store, isDone: paid }).run(
-        GOAL,
-      );
+      const learn = checkoutDeps(undefined as never, script, new VisionSession(), element);
+      const first = await new Agent(await open(), config, {
+        ...learn.deps,
+        store,
+        isDone: paid,
+        confirm: allowPayOnly,
+      }).run(GOAL);
       expect(first.success).toBe(true);
 
       const log: string[] = [];
       const logger: Logger = { warn: (m, c) => void log.push(`${m} ${JSON.stringify(c ?? {})}`) };
       const fake = throwingDeps();
+      const cascade = checkoutDeps(undefined as never, [], new VisionSession(), element);
       const second = await new Agent(await open(), config, {
-        ...fake,
-        vision: new VisionSession(),
+        ...(modelCalls === 0 ? { ...fake, vision: new VisionSession() } : cascade.deps),
         store,
         isDone: paid,
+        confirm: allowPayOnly,
         logger,
       }).run(GOAL);
       const route = second.transitions.map((t) => `${t.action.kind}:${t.decidedBy}`).join(" ");
       process.stdout.write(
         `[${kind}] run 1 learned\n  ${describeEdges(first.transitions)}\n[${kind}] run 2 ${route} | steps=${second.steps} ${second.reason} | warnings=${log.length}\n`,
       );
-      expect(second).toMatchObject({ success: true, steps: 3, llmCalls: 0 });
-      expect(second.reason).toBe("goal reached (replay)");
-      expect(log).toEqual([]);
+      expect(second.success).toBe(true);
+      expect(second.llmCalls).toBe(modelCalls);
       expect(fake.calls()).toBe(0);
+      if (modelCalls === 0) {
+        expect(second.reason).toBe("goal reached (replay)");
+        expect(log).toEqual([]);
+      } else {
+        expect(cascade.vision.doGenerateCalls).toHaveLength(1);
+      }
       store.close();
     },
     60_000,

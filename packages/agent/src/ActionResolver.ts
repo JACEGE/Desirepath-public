@@ -16,6 +16,12 @@ function kindOf(candidate: Candidate): "click" | "fill" | "select" {
   return "click";
 }
 
+/** The model's label for a visual control: one line, at most 60 chars (what the schema allows). */
+function cleanLabel(label: string | undefined): string | undefined {
+  const clean = label?.replace(/\s+/g, " ").trim().slice(0, 60);
+  return clean ? clean : undefined;
+}
+
 /**
  * Turns a chosen candidate into the recorded action (placeholder) and the executable step (value).
  * Fill/select values come from the TextFiller; literal values it invents are executed but not recorded.
@@ -27,12 +33,18 @@ export class ActionResolver {
   ) {}
 
   async resolve(
-    args: { candidate: Candidate; goal: Goal },
+    args: { candidate: Candidate; goal: Goal; label?: string },
     signal: AbortSignal,
   ): Promise<ResolvedAction> {
     const { candidate, goal } = args;
     const kind = kindOf(candidate);
-    const target = { role: candidate.role, name: candidate.name, locator: candidate.locator };
+    const label = candidate.source === "vision" ? cleanLabel(args.label) : undefined;
+    const target = {
+      role: candidate.role,
+      name: candidate.name,
+      locator: candidate.locator,
+      ...(label ? { label } : {}),
+    };
     if (kind === "click") {
       return {
         action: { kind, target },

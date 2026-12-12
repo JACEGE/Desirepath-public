@@ -38,6 +38,8 @@ describe("Agent rung 4 (vision, set-of-marks) on a canvas-only page", () => {
       shape: "rectangle",
       color: "red",
     });
+    // The model's reading of each control is stored; none is irreversible, so no confirm is needed.
+    expect(first.transitions[4]?.action).toMatchObject({ target: { label: "save icon" } });
     expect(first.transitions.map((t) => t.action)).toMatchObject([
       { kind: "click", target: { role: "unknown", locator: "xy=44,44" } },
       { kind: "click", target: { locator: "xy=44,244" } },
@@ -72,7 +74,9 @@ describe("Agent rung 4 (vision, set-of-marks) on a canvas-only page", () => {
     expect([ihdr.getUint32(0), ihdr.getUint32(4)]).toEqual([1280, 720]); // the viewport, not shrunk
     const prompts = deps.llm.doGenerateCalls.map((c) => JSON.stringify(c.prompt));
     expect(prompts[0]).not.toContain("Steps done so far");
-    expect(prompts[1]).toContain("1. clicked element at x=44,y=44 -> state changed");
+    expect(prompts[1]).toContain(
+      String.raw`1. clicked \"red swatch\" at x=44,y=44 -> state changed`,
+    );
     expect(prompts[1]).toContain("- mark 5 | actions: click");
     expect(prompts[1]).not.toContain("region ");
   });

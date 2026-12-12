@@ -17,7 +17,9 @@ export const LlmMarkSchema = z.object({
   element: z
     .string()
     .optional()
-    .describe("what the chosen element is, 2-5 words, e.g. 'red color swatch' or 'save icon'"),
+    .describe(
+      "the visible text of the chosen element when it has any (copy it exactly, e.g. 'Pay now'), else what it is in 2-5 words, e.g. 'red color swatch' or 'save icon'",
+    ),
   confidence: z.number().min(0).max(1).describe("0..1 how sure you are"),
   reason: z.string().describe("one short sentence"),
 });

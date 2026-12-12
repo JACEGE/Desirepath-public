@@ -6,6 +6,7 @@ import { type Harness, scriptedDeps, startHarness } from "./testing/harness.js";
 import { throwingDeps } from "./testing/throwingDeps.js";
 import type { FixtureServer } from "./testing/testServer.js";
 import {
+  allowPayOnly,
   checkoutDeps,
   checkoutDetector,
   openCheckout,
@@ -44,7 +45,12 @@ describe("hybrid perception on a mixed page (DOM form + cross-origin payment ifr
     const page = await open();
     const detector = checkoutDetector(page);
     const { deps, text, vision } = checkoutDeps(detector);
-    const first = await new Agent(page, config, { ...deps, store, isDone: paid }).run(GOAL);
+    const first = await new Agent(page, config, {
+      ...deps,
+      store,
+      isDone: paid,
+      confirm: allowPayOnly,
+    }).run(GOAL);
     expect(first).toMatchObject({ success: true, reason: "goal reached", steps: 3 });
     expect(first.metrics.byRung).toMatchObject({ llm: 2, vision: 1 });
     expect(await page.evaluate("window.__result")).toMatchObject({ paid: true });
@@ -77,6 +83,7 @@ describe("hybrid perception on a mixed page (DOM form + cross-origin payment ifr
       vision: session,
       store,
       isDone: paid,
+      confirm: allowPayOnly,
     }).run("Fill in name and email, then pay");
     expect(second).toMatchObject({ success: true, steps: 3, llmCalls: 0 });
     expect(fake.calls()).toBe(0);

@@ -37,13 +37,29 @@ export const decoyDetector: Detector = {
   ],
 };
 
+/** What a model would say each fixture mark is (mark numbers of BOXES). */
+const ELEMENTS = [
+  "red swatch",
+  "blue swatch",
+  "corner point",
+  "green swatch",
+  "rectangle tool",
+  "ellipse tool",
+  "corner point",
+  "save icon",
+];
+
 /** Fake multimodal model: call i answers the MARK NUMBER `marks[i]` (null when out of script). */
 export function scriptedMarks(marks: readonly number[]) {
-  return createFakeLanguageModel((_prompt, call) => ({
-    mark: marks[call] ?? null,
-    confidence: 0.9,
-    reason: "scripted",
-  }));
+  return createFakeLanguageModel((_prompt, call) => {
+    const mark = marks[call] ?? null;
+    return {
+      mark,
+      confidence: 0.9,
+      element: (mark === null ? undefined : ELEMENTS[mark - 1]) ?? "canvas control",
+      reason: "scripted",
+    };
+  });
 }
 
 /** Rung 4 + vision perception wired to the fake detector and a scripted multimodal model. */

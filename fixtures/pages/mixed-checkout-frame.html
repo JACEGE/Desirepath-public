@@ -30,6 +30,8 @@
     <button id="pay" type="button">Pay now</button>
     <script>
       document.getElementById("pay").addEventListener("click", () => {
+        // A cross-origin write, so the side-effect monitor has something to see.
+        fetch("/api/pay", { method: "POST", mode: "no-cors", body: "{}" }).catch(() => {});
         parent.postMessage({ type: "pay" }, "*");
       });
     </script>

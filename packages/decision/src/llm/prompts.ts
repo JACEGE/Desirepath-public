@@ -31,8 +31,10 @@ You control a web browser and see a screenshot with numbered boxes. Each box is 
 Pick the ONE element to click next to make progress on the goal and answer its mark NUMBER (the digit(s)
 in the colored tag of the box) in "mark", or null if no box helps. Do not answer with names or ids.
 Look at what each marked element is (icon, color, shape, position) and at the steps already done.
-Also answer in "element" what the chosen box is (2-5 words, e.g. "red color swatch"): your later self only
-sees that description plus the position, because mark numbers change from step to step.
+Also answer in "element" what the chosen box is: when it shows text (a button caption such as "Pay now"),
+copy that text exactly; otherwise describe it in 2-5 words (e.g. "red color swatch"). Your later self only
+sees that description plus the position, because mark numbers change from step to step, and a safety check
+reads it to spot purchases, payments and deletions.
 A control that already looks selected (thick dark outline, filled or highlighted) is already done: do not
 click it again, move on to the next step. Editors often need a sequence: choose options in a toolbar, then
 click points on the canvas (corner handles, anchors, dots), then save. A shape needs TWO such points (two

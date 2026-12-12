@@ -39,9 +39,14 @@ const PATTERN = new RegExp(
 
 /** Returns the matched phrase when the candidate looks irreversible, else undefined. */
 export function irreversibleReason(
-  candidate: Pick<Candidate, "name" | "role">,
+  candidate: Pick<Candidate, "name"> & Partial<Pick<Candidate, "role">>,
 ): string | undefined {
   return PATTERN.exec(candidate.name)?.[1];
+}
+
+/** Matched phrase when the model's label of a stored visual target reads like an irreversible action. */
+export function irreversibleLabel(target: { label?: string }): string | undefined {
+  return target.label === undefined ? undefined : PATTERN.exec(target.label)?.[1];
 }
 
 /** Asked before an irreversible action runs; resolves true to allow it. */

@@ -12,7 +12,8 @@ import type { StepActor } from "./StepActor.js";
 import type { TraceRecorder } from "./TraceRecorder.js";
 import { storeDecision } from "./storeDecision.js";
 import { toTransition } from "./toTransition.js";
-import { type ConfirmFn, irreversibleReason, isConfirmed } from "./irreversible.js";
+import type { ConfirmFn } from "./irreversible.js";
+import { gateClick } from "./irreversibleGate.js";
 
 export type StepLoopParts = {
   observer: StateObserver;
@@ -128,7 +129,7 @@ export class StepLoop {
       return { kind: "next", observation };
     };
     const resolved = await this.parts.resolver
-      .resolve({ candidate, goal }, signal)
+      .resolve({ candidate, goal, label: decision.label }, signal)
       .catch((error: unknown) => {
         if (signal.aborted) throw new OperationAbortedError("Run aborted", { cause: error });
         return String(error);
@@ -185,14 +186,13 @@ export class StepLoop {
     return { kind: "next", observation: next };
   }
 
-  private async allowed(resolved: ResolvedAction, candidate: Candidate): Promise<boolean> {
-    if (resolved.action.kind !== "click") return true;
-    const why = irreversibleReason(candidate);
-    if (why === undefined) return true;
-    const ok = await isConfirmed(resolved.action, this.parts.confirm);
-    this.parts.logger.warn(`irreversible action "${why}" ${ok ? "confirmed" : "denied"}`, {
-      candidate: candidate.name,
+  private allowed(resolved: ResolvedAction, candidate: Candidate): Promise<boolean> {
+    return gateClick({
+      action: resolved.action,
+      candidate,
+      confirm: this.parts.confirm,
+      logger: this.parts.logger,
+      phase: "step",
     });
-    return ok;
   }
 }

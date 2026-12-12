@@ -1,5 +1,6 @@
 import type { Page } from "playwright";
 import { Agent } from "../Agent.js";
+import type { ConfirmFn } from "../irreversible.js";
 import type { RunResult } from "../RunResult.js";
 import { createDefaultDeps, type ProviderEnv } from "../providers/index.js";
 
@@ -10,6 +11,8 @@ export type DemoScenario = {
   goal: string;
   /** The goal check for this page (an LLM judge is used when omitted). */
   isDone?: (page: Page) => Promise<boolean>;
+  /** Irreversible-action policy of this scenario; denied by default when omitted. */
+  confirm?: ConfirmFn;
 };
 
 export const SCENARIOS: readonly DemoScenario[] = [
@@ -47,6 +50,9 @@ export const SCENARIOS: readonly DemoScenario[] = [
     page: "mixed-checkout.html",
     goal: "fill in name and email and pay",
     isDone: (p) => p.evaluate("window.__result?.paid === true").then(Boolean),
+    // The pay button is inside the iframe, so the gate relies on the model's reading of it. Allow
+    // only that: a click the model labeled with the word "pay" (docs/decisions/008).
+    confirm: async (a) => a.kind === "click" && /\bpay\b/i.test(a.target.label ?? ""),
   },
 ];
 
@@ -105,6 +111,7 @@ export async function runDemo(args: {
       const agent = new Agent(page, config, {
         ...defaults.deps,
         isDone: s.isDone,
+        confirm: s.confirm,
       });
       const result = await agent.run(s.goal);
       agent.close();

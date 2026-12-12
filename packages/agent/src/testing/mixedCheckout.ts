@@ -3,6 +3,7 @@ import { LlmDecisionModel } from "@desirepath/decision";
 import { createFakeLanguageModel } from "@desirepath/decision/testing";
 import { type Detector, VisionPerceiver } from "@desirepath/vision";
 import type { AgentDeps } from "../AgentDeps.js";
+import type { ConfirmFn } from "../irreversible.js";
 import { VisionSession, withVisionRung } from "../vision/index.js";
 import { scriptedDeps } from "./harness.js";
 import { startFixtureServer, type FixtureServer } from "./testServer.js";
@@ -64,13 +65,13 @@ export const CHECKOUT_SCRIPT = [
 ];
 
 /** Multimodal stand-in: clicks the mark of the visual (role-less) line of the prompt. */
-export function visualMarkModel() {
+export function visualMarkModel(element: string | null = "pay button") {
   return createFakeLanguageModel((prompt) => {
     const mark = /^- mark (\d+) \| actions/m.exec(prompt)?.[1];
     return {
       mark: mark === undefined ? null : Number(mark),
       confidence: 0.9,
-      element: "pay button",
+      ...(element === null ? {} : { element }),
       reason: "scripted",
     };
   });
@@ -84,9 +85,10 @@ export function checkoutDeps(
   detector: Detector,
   script: readonly { role: string; name: string }[] = CHECKOUT_SCRIPT,
   session = new VisionSession({ load: async () => new VisionPerceiver(detector) }),
+  element: string | null = "pay button",
 ) {
   const text = scriptedDeps(script, "never present");
-  const vision = visualMarkModel();
+  const vision = visualMarkModel(element);
   const rungs = withVisionRung(
     text.rungs,
     session,
@@ -100,5 +102,9 @@ export function checkoutDeps(
   };
   return { deps, text: text.llm, vision, session };
 }
+
+/** Confirm callback for the mixed-checkout fixture: allows only a click the model read as the pay button. */
+export const allowPayOnly: ConfirmFn = async (action) =>
+  action.kind === "click" && /\bpay\b/i.test(action.target.label ?? "");
 
 export const paid = (p: Page) => p.evaluate("window.__result?.paid === true").then(Boolean);

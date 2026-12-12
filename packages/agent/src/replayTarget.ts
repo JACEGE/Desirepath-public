@@ -1,5 +1,6 @@
 import type { Action, ActionTarget, Candidate, Transition } from "@desirepath/core";
 import { normalizeName } from "@desirepath/memory";
+import { irreversibleLabel } from "./irreversible.js";
 import type { ExecStep } from "./Executor.js";
 
 /**
@@ -15,6 +16,9 @@ export function findCandidate(
     candidates.find((c) => c.locator === target.locator && c.role === target.role) ??
     candidates.find((c) => c.role === target.role && c.name === target.name);
   if (exact) return exact;
+  // A visual control the model read as a purchase/payment/deletion is only ever matched exactly:
+  // a looser match could land on another control, and only the model can look at the live page.
+  if (isVisualTarget(target) && irreversibleLabel(target)) return undefined;
   const wanted = normalizeName(target.name);
   const similar = candidates.filter(
     (c) => c.role === target.role && normalizeName(c.name) === wanted,
@@ -24,7 +28,7 @@ export function findCandidate(
 }
 
 /** A stored detector-box target (`xy=` locator): neither its position nor its region signature is stable. */
-function isVisualTarget(target: ActionTarget): boolean {
+export function isVisualTarget(target: { locator: string }): boolean {
   return target.locator.startsWith("xy=");
 }
 

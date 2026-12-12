@@ -7,6 +7,7 @@ import { type Harness, startHarness } from "./testing/harness.js";
 import type { FixtureServer } from "./testing/testServer.js";
 import { Agent } from "./Agent.js";
 import {
+  allowPayOnly,
   checkoutDeps,
   checkoutDetector,
   openCheckout,
@@ -91,7 +92,7 @@ describe.skipIf(!existsSync(modelPath))("hybrid perception with the real UI-DETR
     const result = await new Agent(
       page,
       { dbPath: ":memory:", variables: { name: "Ada", email: "ada@example.com" } },
-      { ...deps, isDone: paid },
+      { ...deps, isDone: paid, confirm: allowPayOnly },
     ).run("fill in name and email and pay");
     expect(result).toMatchObject({ success: true, steps: 3 });
     expect(vision.doGenerateCalls).toHaveLength(1);
