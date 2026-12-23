@@ -60,7 +60,7 @@ export class EdgeRunner {
     }
     let value: string | undefined;
     if (action.kind === "fill" || action.kind === "select") {
-      value = placeholderValue(action.value, this.options.variables);
+      value = action.literal ?? placeholderValue(action.value, this.options.variables);
       if (value === undefined) {
         return { kind: "unresolvable", why: `no variable for ${action.value ?? "fill value"}` };
       }

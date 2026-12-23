@@ -1,0 +1,42 @@
+import { randomUUID } from "node:crypto";
+import type { Page } from "playwright";
+import { silentLogger } from "@desirepath/decision";
+import type { SqliteGraphStore } from "@desirepath/memory";
+import type { AgentDeps } from "./AgentDeps.js";
+import type { AgentConfig } from "./config.js";
+import { buildPerceiver } from "./buildPerceiver.js";
+import { buildStepActor } from "./buildStepActor.js";
+import { DatasetRecorder } from "./DatasetRecorder.js";
+import type { RunCollectors } from "./RunCollectors.js";
+import { StateObserver } from "./StateObserver.js";
+import { TraceRecorder } from "./TraceRecorder.js";
+
+/** What both model-driven loops (plan phase and cascade) are wired from. */
+export type LoopWiring = {
+  page: Page;
+  config: AgentConfig;
+  deps: AgentDeps;
+  store: SqliteGraphStore;
+  goal: string;
+  /** The goal text as the user wrote it. */
+  task: string;
+  collect: RunCollectors;
+};
+
+/** The observe / act / record collaborators of one loop. */
+export function buildStepParts(args: LoopWiring, options: { hybrid: boolean }) {
+  const { page, config, deps, store, goal, collect } = args;
+  const logger = deps.logger ?? silentLogger;
+  const perceiver = buildPerceiver(config, deps);
+  return {
+    observer: new StateObserver(page, perceiver, { urls: collect.urls, hybrid: options.hybrid }),
+    actor: buildStepActor(page, config, { logger, clock: collect.clock }),
+    trace: new TraceRecorder({ store, goal, logger }),
+    dataset: new DatasetRecorder(page, {
+      enabled: config.collectVisionData,
+      dir: config.datasetDir,
+      runId: config.runId ?? randomUUID(),
+      logger,
+    }),
+  };
+}

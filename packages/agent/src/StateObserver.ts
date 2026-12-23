@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
-import type { Candidate, Perceiver, StateFingerprint } from "@desirepath/core";
+import type { Candidate, PageEvidence, Perceiver, StateFingerprint } from "@desirepath/core";
 import { fingerprintState } from "@desirepath/memory";
+import { collectEvidence } from "@desirepath/perception";
 import type { StateUrlLog } from "./StateUrlLog.js";
 
 export type Observation = {
@@ -8,6 +9,8 @@ export type Observation = {
   /** Fingerprint of the page as the DOM (or, on DOM-less pages, the detector) sees it; visual extras are not in it. */
   state: StateFingerprint;
   url: string;
+  /** URL, title and visible text; not part of the fingerprint. */
+  page?: PageEvidence;
   /**
    * Whole-screenshot signature, set when the page was perceived visually. NOT part of the state
    * fingerprint (pixels flicker); the loop guard only compares it to see that a click did something.
@@ -42,13 +45,17 @@ export class StateObserver {
   ) {}
 
   async observe(signal: AbortSignal): Promise<Observation> {
-    const candidates = await this.perceiver.perceive(this.page, signal);
+    const [candidates, page] = await Promise.all([
+      this.perceiver.perceive(this.page, signal),
+      collectEvidence(this.page),
+    ]);
     const url = this.page.url();
     const frame = this.perceiver.frameSignature?.();
     const observation: Observation = {
       candidates,
       state: fingerprintState(url, candidates),
       url,
+      ...(page === undefined ? {} : { page }),
       ...(frame === undefined ? {} : { frame }),
     };
     this.options.urls?.note(observation);

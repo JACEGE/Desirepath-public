@@ -46,6 +46,14 @@ describe("RoutePlanner.plan attaches side-effect self-loops", () => {
     expect(names(route)).toBe("Email > form->home");
   });
 
+  it("appends the loops of the target state, also when the route starts there", async () => {
+    const g = graphOf(edge("home", "table", { goal: "sort" }), fill("table", "Due", "sort"));
+    g.markGoalReached("sort", fp("table"));
+    const planner = new RoutePlanner(g);
+    expect(names(await planner.plan(fp("home"), toGoal("sort")))).toBe("home->table > Due");
+    expect(names(await planner.plan(fp("table"), toGoal("sort")))).toBe("Due");
+  });
+
   it("skips fills in front of a goto (the page is left anyway)", async () => {
     const goto = edge("form", "home", {
       action: { kind: "goto", url: "http://shop.test/home" },

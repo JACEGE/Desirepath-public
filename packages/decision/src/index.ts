@@ -5,11 +5,10 @@ export type { DecisionRecorder } from "./DecisionRecorder.js";
 export { JsonlDecisionRecorder } from "./JsonlDecisionRecorder.js";
 export { MemoryDecisionRecorder } from "./MemoryDecisionRecorder.js";
 export type { PlaceholderTextFiller, TextFill } from "./TextFill.js";
-export {
-  DEFAULT_MAX_CANDIDATES,
-  LlmDecisionModel,
-  type LlmDecisionOptions,
-} from "./llm/LlmDecisionModel.js";
+export { LlmDecisionModel, type LlmDecisionOptions } from "./llm/LlmDecisionModel.js";
+export { LlmPlanner, type LlmPlannerOptions } from "./llm/LlmPlanner.js";
+export { PLAN_MARKER } from "./llm/planPrompt.js";
+export { CascadeGrounder, type CascadeGrounderOptions } from "./grounding/CascadeGrounder.js";
 export { LlmGoalJudge, type GoalJudge, type GoalVerdict } from "./llm/LlmGoalJudge.js";
 export { LlmTextFiller } from "./llm/LlmTextFiller.js";
 export { matchVariable, placeholderFor } from "./llm/variableMatch.js";
@@ -23,6 +22,7 @@ export {
 } from "./llm/prompts.js";
 export * from "./ranker/index.js";
 export {
+  DEFAULT_MAX_CANDIDATES,
   selectCandidates,
   type Selection,
   type SelectionRequest,

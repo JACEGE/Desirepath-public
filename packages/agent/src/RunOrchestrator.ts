@@ -4,10 +4,15 @@ import type { LoopOutcome, RunOutcome } from "./RunResult.js";
 import type { ReplayOutcome, Replayer } from "./Replayer.js";
 import type { RecoveryPolicy } from "./RecoveryPolicy.js";
 import type { LoopStart } from "./StepLoop.js";
+import type { PlanOutcome } from "./PlanLoop.js";
 
 export type OrchestratorParts = {
   replayer: Pick<Replayer, "run">;
   logger: Logger;
+  /** Plan phase between replay and the cascade; absent = straight to the cascade. */
+  plan?: (goal: Goal, signal: AbortSignal, start: LoopStart) => Promise<PlanOutcome>;
+  /** The run's step budget, shared by the plan phase and the cascade. */
+  maxSteps: number;
   /** Runs the M3 cascade loop from the given start; `attempt` > 0 is a recovery retry. */
   loop: (
     goal: Goal,
@@ -19,7 +24,10 @@ export type OrchestratorParts = {
   recovery?: RecoveryPolicy;
 };
 
-/** Rung 1 first; whatever replay cannot finish is handed to the cascade from the current state. */
+/**
+ * Rung 1 first; whatever replay cannot finish goes to the plan phase, and only when that is stuck
+ * to the cascade from the current state.
+ */
 export class RunOrchestrator {
   constructor(private readonly parts: OrchestratorParts) {}
 
@@ -31,8 +39,31 @@ export class RunOrchestrator {
       acted: replay.steps > 0,
       ...this.parts.recovery?.carry,
     };
-    const loop = await this.parts.loop(goal, signal, first, 0);
-    return this.retryWhileStuck({ goal, signal }, combine(replayResult(replay), loop), loop);
+    const replayed = replayResult(replay);
+    const plan = this.parts.plan;
+    if (!plan) return this.cascade({ goal, signal }, replayed, { start: first, planSteps: 0 });
+    const planned = await plan(goal, signal, first);
+    const soFar = combine(replayed, planned);
+    if (!planned.stuck) return soFar;
+    this.parts.logger.warn("plan phase stuck, using the cascade", { why: planned.reason });
+    const start: LoopStart = {
+      ...first,
+      ...planned.carry,
+      observation: planned.final,
+      acted: first.acted === true || planned.steps > 0,
+      maxSteps: this.parts.maxSteps - planned.steps,
+    };
+    return this.cascade({ goal, signal }, soFar, { start, planSteps: planned.steps });
+  }
+
+  private async cascade(
+    run: { goal: Goal; signal: AbortSignal },
+    soFar: RunOutcome,
+    from: { start: LoopStart; planSteps: number },
+  ): Promise<RunOutcome> {
+    const loop = await this.parts.loop(run.goal, run.signal, from.start, 0);
+    const steps = from.planSteps + loop.steps;
+    return this.retryWhileStuck(run, combine(soFar, loop), { ...loop, steps });
   }
 
   /** Recovery: while the loop ends stuck, go back to a known good state and run it again. */

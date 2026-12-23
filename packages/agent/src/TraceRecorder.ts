@@ -1,4 +1,5 @@
 import type { StateFingerprint, Transition } from "@desirepath/core";
+import { keyedByFill } from "./keyedByFill.js";
 import type { Logger } from "@desirepath/decision";
 import { eraseLoops, type SqliteGraphStore } from "@desirepath/memory";
 
@@ -18,7 +19,8 @@ export class TraceRecorder {
     return this.trace;
   }
 
-  async record(transition: Transition): Promise<void> {
+  async record(step: Transition): Promise<void> {
+    const transition = keyedByFill(step, this.trace.at(-1));
     this.trace.push(transition);
     try {
       await this.options.store.upsertTransition(transition);

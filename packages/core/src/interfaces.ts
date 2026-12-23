@@ -5,6 +5,17 @@ import type { Route } from "./route.js";
 import type { StateFingerprint } from "./state.js";
 import type { Transition, TransitionKey } from "./transition.js";
 
+/** Minimal structural slice of a Playwright Frame, enough to perceive a child document. */
+export interface FrameHandle {
+  evaluate(script: string): Promise<unknown>;
+  childFrames(): FrameHandle[];
+  /** The <iframe> element that shows this frame, in the parent document. */
+  frameElement(): Promise<{
+    evaluate(probe: (element: unknown) => unknown): Promise<unknown>;
+    dispose(): Promise<void>;
+  }>;
+}
+
 /**
  * Minimal structural slice of a Playwright Page. Core never imports Playwright;
  * a real Page is assignable to this.
@@ -15,6 +26,8 @@ export interface PageHandle {
   /** Evaluate a JS expression/function source in the page and return its JSON-serializable result. */
   evaluate(script: string): Promise<unknown>;
   screenshot(options?: { fullPage?: boolean }): Promise<Uint8Array>;
+  /** Absent = only the top document is perceived. */
+  mainFrame?(): FrameHandle;
 }
 
 export type MarkedScreenshot = {

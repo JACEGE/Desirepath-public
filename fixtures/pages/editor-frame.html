@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Editor Frame Fixture</title>
+  </head>
+  <body>
+    <h1>An editor in a frame</h1>
+    <!-- A rich text editor: the document body itself is editable. ?mode=design uses designMode. -->
+    <iframe id="editor" title="Rich text area" width="400" height="150"></iframe>
+    <!-- Never perceived: too small, and hidden. -->
+    <iframe width="20" height="20" srcdoc="<button>pixel</button>"></iframe>
+    <iframe style="visibility: hidden" srcdoc="<button>ghost</button>"></iframe>
+    <script>
+      const design = new URLSearchParams(location.search).get("mode") === "design";
+      const frame = document.getElementById("editor");
+      frame.srcdoc = design
+        ? "<body><p>Start here</p><script>document.designMode='on'<\/script></body>"
+        : '<body contenteditable="true"><p>Start here</p></body>';
+    </script>
+  </body>
+</html>

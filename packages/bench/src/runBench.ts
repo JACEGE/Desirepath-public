@@ -11,10 +11,11 @@ import { SYSTEMS, type RunRecord, type SystemId } from "./store/record.js";
 import { RunStore } from "./store/RunStore.js";
 import { HOLDOUT } from "./tasks/holdout.js";
 import { TASKS } from "./tasks/index.js";
-import { startLocalServers } from "./tasks/localServer.js";
+import { FRAME_PORT, LOCAL_PORT, startLocalServers } from "./tasks/localServer.js";
 
 const ROOT = new URL("../", import.meta.url).pathname;
 const PAUSE_MS = 3000;
+const CDP_PORT = 9333;
 /** Reserve asked from the ledger before each run; raised to 1.5x the most expensive run seen so far. */
 const MIN_RUN_RESERVE_USD = 0.05;
 
@@ -49,6 +50,8 @@ function setup(env: NodeJS.ProcessEnv, apiKey: string) {
  * Runs the planned blocks (resumes: stored runs are skipped). Every run first asks the persistent ledger
  * for room (5.00 USD hard cap by default), every request checks it again in the metered fetch.
  * Settings from the environment: BENCH_REPS, BENCH_TASKS, BENCH_SYSTEMS, BENCH_FILE, BENCH_CAP_USD;
+ * BENCH_LANE=n shifts all ports so several processes can run side by side (give each its own BENCH_FILE and
+ * BENCH_TASKS; use it for development, not for published timings);
  * BENCH_HOLDOUT=1 selects the hold-out tasks instead of the default ones (never both).
  */
 export async function runBench(env: NodeJS.ProcessEnv): Promise<void> {
@@ -57,11 +60,15 @@ export async function runBench(env: NodeJS.ProcessEnv): Promise<void> {
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
   const store = new RunStore(join(ROOT, "results", env["BENCH_FILE"] ?? "runs.jsonl"));
   const base = setup(env, apiKey);
-  const servers = await startLocalServers();
+  const lane = Number(env["BENCH_LANE"] ?? 0);
+  const servers = await startLocalServers({
+    local: LOCAL_PORT + 2 * lane,
+    frame: FRAME_PORT + 2 * lane,
+  });
   const shared: Shared = {
     ...base,
     taskContext: { localBase: servers.localBase, frameBase: servers.frameBase },
-    cdpPort: 9333,
+    cdpPort: CDP_PORT + lane,
   };
   const ids = list(env["BENCH_TASKS"]);
   const blocks = planBlocks({

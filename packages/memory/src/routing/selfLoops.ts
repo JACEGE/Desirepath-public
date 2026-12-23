@@ -25,7 +25,8 @@ function leavesPage(step: Transition): boolean {
   return step.action.kind === "goto" || step.action.kind === "back";
 }
 
-function selfLoopsAt(
+/** The goal's self-loops that have to run while the page is in `state`, in the order they were learned. */
+export function goalSelfLoops(
   state: StateFingerprint,
   goal: string,
   graph: NavigationGraph,
@@ -34,10 +35,11 @@ function selfLoopsAt(
 }
 
 /**
- * Dijkstra shortest paths skip self-loops, but a fill, select or add-to-cart is a self-loop with a
- * side effect that the goal needs (docs/decisions/003-self-loops.md). This puts the goal's recorded
- * side-effect self-loops of every visited state in front of the step that leaves it, in the order they
- * were learned (graph.outgoing keeps insertion order), and adds their cost to the route.
+ * Dijkstra shortest paths skip self-loops, but a fill, select, add-to-cart or a sort that only
+ * reorders table cells is a self-loop the goal needs (docs/decisions/003-self-loops.md). This puts
+ * the goal's recorded side-effect self-loops of every visited state in front of the step that leaves
+ * it, and those of the final state at the end, in the order they were learned (graph.outgoing keeps
+ * insertion order), and adds their cost to the route.
  */
 export function attachSelfLoops(
   route: Route,
@@ -48,16 +50,19 @@ export function attachSelfLoops(
   const used = new Set(route.steps.map(transitionKey));
   const steps: Transition[] = [];
   let extraCost = 0;
-  for (const step of route.steps) {
-    const loops = leavesPage(step) ? [] : selfLoopsAt(step.from, goal, graph);
-    for (const loop of loops) {
+  const attach = (state: StateFingerprint): void => {
+    for (const loop of goalSelfLoops(state, goal, graph)) {
       const key = transitionKey(loop);
       if (used.has(key)) continue;
       used.add(key);
       steps.push(loop);
       extraCost += edgeCost(loop.cost, costOptions);
     }
+  };
+  for (const step of route.steps) {
+    if (!leavesPage(step)) attach(step.from);
     steps.push(step);
   }
+  attach(route.to);
   return { ...route, steps, expectedCostMs: route.expectedCostMs + extraCost };
 }

@@ -21,6 +21,11 @@
         display: inline-block;
         margin: 16px 0;
       }
+      /* Generated content: it moves the frame down without changing the page's text, so the graph
+         sees the "Continue" detour as the dead click it is. */
+      #notice.shipping::before {
+        content: "Shipping options are not available yet.";
+      }
       #pay-frame {
         display: block;
         width: 320px;
@@ -54,7 +59,7 @@
         e.preventDefault();
         window.__clicks.push("continue");
         notice.hidden = false;
-        notice.textContent = "Shipping options are not available yet.";
+        notice.className = "shipping";
       });
       window.addEventListener("message", (e) => {
         if (e.data?.type !== "pay") return;

@@ -1,4 +1,5 @@
 import type { Page } from "playwright";
+import { ENTER_FRAME } from "@desirepath/perception";
 import { type Limits, withLimits } from "./abort.js";
 import { clickFast, revealForInput } from "./fastClick.js";
 
@@ -53,7 +54,12 @@ export class Executor {
       return;
     }
     const target = this.page.locator(step.locator);
-    if (step.kind === "click") return clickFast(target, timeout);
+    if (step.kind === "click") {
+      // The fast path cannot see what the parent document puts over a frame; Playwright can.
+      return step.locator.includes(ENTER_FRAME)
+        ? target.click({ timeout })
+        : clickFast(target, timeout);
+    }
     await revealForInput(target, timeout);
     if (step.kind === "fill") await target.fill(step.value ?? "", { timeout });
     else if (step.kind === "press") await target.press("Enter", { timeout });

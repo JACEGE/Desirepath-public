@@ -2,7 +2,7 @@ import type { LanguageModel } from "ai";
 import type { Candidate } from "@desirepath/core";
 import { DONE_SYSTEM, doneUserText } from "./prompts.js";
 import { LlmDoneSchema } from "./schemas.js";
-import { askStructured } from "./structured.js";
+import { askStructured, NO_THINKING } from "./structured.js";
 
 export type GoalVerdict = { done: boolean; reason: string };
 
@@ -27,6 +27,7 @@ export class LlmGoalJudge implements GoalJudge {
       system: DONE_SYSTEM,
       content: doneUserText(req),
       signal,
+      providerOptions: NO_THINKING,
     });
   }
 }

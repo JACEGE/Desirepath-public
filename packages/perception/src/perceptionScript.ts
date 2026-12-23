@@ -70,6 +70,7 @@ recs.forEach(function (r) {
   out.push({ id: id, role: r.role, name: r.name, actions: r.actions,
     box: { x: b.x, y: b.y, w: b.width, h: b.height },
     nth: r.nth || 0, count: r.key ? counts[r.key] : 0, xpath: xpathOf(r.el), status: statusOf(r.el, r.role, reached === REACH_LATER),
+    editor: isEditorBody(r.el) || undefined,
     landmark: landmarkOf(r.el), form: formOf(r.el, r.role),
     context: r.key && counts[r.key] > 1 ? contextOf(r.el, r.name) : undefined });
 });

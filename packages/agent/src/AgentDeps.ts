@@ -1,4 +1,4 @@
-import type { Perceiver } from "@desirepath/core";
+import type { Perceiver, Planner, StepGrounder } from "@desirepath/core";
 import type {
   DecisionRecorder,
   GoalJudge,
@@ -12,6 +12,12 @@ import type { ConfirmFn } from "./irreversible.js";
 import type { VisionSession } from "./vision/index.js";
 
 export type AgentDeps = {
+  /**
+   * Plan phase between replay and the cascade: one planner call for the foreseeable steps, located
+   * by the grounder. Used when both are set; the cascade then only runs when the plan phase is stuck.
+   */
+  planner?: Planner;
+  grounder?: StepGrounder;
   /** Decision rungs in order (e.g. [{name:"llm", model: new LlmDecisionModel(...)}]). */
   rungs: readonly Rung[];
   /** Fills form fields; required as soon as a goal needs typing. */

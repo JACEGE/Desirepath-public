@@ -17,6 +17,14 @@ step that leaves the state, in the order they were learned (`NavigationGraph.out
 orders by rowid, upserts keep the rowid). Their cost is added to `expectedCostMs`. `planTo` stays the bare shortest path.
 The agent-side workaround is deleted; `Replayer` just follows `plan()`.
 
+Content changes (2026-12-23): a step that keeps the fingerprint but changes the visible text
+(`PageEvidence.digest`, e.g. a table sort) is stored with `sideEffect`. The self-loops of the goal state itself are
+appended to the route, and replay reports success only after they ran. The digest is never compared during replay.
+
+Literals (2026-12-23): text quoted from the goal is stored as `action.literal` and is part of `actionKey`, so each
+item is its own fill edge. The Enter (or in-state "Add" click) that follows gets the same literal
+(`agent/src/keyedByFill.ts`), otherwise all items would share one edge and lose their order. No schema change.
+
 Rules: only `sideEffect` self-loops (a pure no-op click loop is never replayed); not before a `goto`/`back` step (the
 page is left anyway); goal match is `normalizeGoalText(edge.goal) === normalizeGoalText(goal)`.
 `NavigationGraph`/`SqliteGraphStore` also key goal targets by the normalized goal, so any casing/spacing resolves

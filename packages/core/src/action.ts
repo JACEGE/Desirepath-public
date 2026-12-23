@@ -7,6 +7,8 @@ const ElementActionSchema = z.object({
   target: ActionTargetSchema,
   /** Placeholder such as "%email%", never a real value. */
   value: z.string().optional(),
+  /** Text quoted from the goal itself ("Thor Hammer"), so it may be stored. Never a variable's value. */
+  literal: z.string().optional(),
 });
 
 export const ActionSchema = z.union([
@@ -16,7 +18,10 @@ export const ActionSchema = z.union([
 ]);
 export type Action = z.infer<typeof ActionSchema>;
 
-/** Stable, value-independent identity of an action (JSON of a fixed tuple). */
+/**
+ * Stable, value-independent identity of an action (JSON of a fixed tuple). A literal is part of it:
+ * typing "buy milk" and typing "walk the dog" into one field are two steps.
+ */
 export function actionKey(action: Action): string {
   switch (action.kind) {
     case "goto":
@@ -29,6 +34,7 @@ export function actionKey(action: Action): string {
         action.target.role,
         action.target.name,
         action.target.locator,
+        ...(action.literal === undefined ? [] : [action.literal]),
       ]);
   }
 }

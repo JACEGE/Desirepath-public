@@ -1,5 +1,6 @@
 import type { Page } from "playwright";
 import { SideEffectMonitor } from "@desirepath/perception";
+import { frameOf } from "./frameOf.js";
 import type { Logger } from "@desirepath/decision";
 import type { Candidate } from "@desirepath/core";
 import type { Executor, ExecStep } from "./Executor.js";
@@ -53,9 +54,12 @@ export class StepActor {
     );
     const network = new NetworkWatch();
     network.start(page);
+    const frame = await frameOf(page, args.exec);
     const result = await executor.execute(args.exec, { signal, timeoutMs: timeouts.actionMs });
     const options = this.options.settle ?? DEFAULT_SETTLE;
-    await waitForSettle({ page, options, network }, { signal, timeoutMs: timeouts.settleMs })
+    const limits = { signal, timeoutMs: timeouts.settleMs };
+    await waitForSettle({ page, options, network }, limits)
+      .then(() => (frame ? waitForSettle({ page: frame, options }, limits) : undefined))
       .catch((error: unknown) => logger.warn("settle failed", { error: String(error) }))
       .finally(() => network.stop());
     const report = monitoring ? await monitor.stop().catch(() => undefined) : undefined;

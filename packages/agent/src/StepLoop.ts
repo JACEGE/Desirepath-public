@@ -5,13 +5,14 @@ import type { ActionResolver, ResolvedAction } from "./ActionResolver.js";
 import type { DatasetRecorder } from "./DatasetRecorder.js";
 import type { GoalChecker } from "./GoalChecker.js";
 import { LoopGuard } from "./LoopGuard.js";
-import { MAX_STALLED_STEPS } from "./RunHistory.js";
+import { MAX_STALLED_STEPS, type RunHistory } from "./RunHistory.js";
 import type { LoopOutcome } from "./RunResult.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { StepActor } from "./StepActor.js";
 import type { TraceRecorder } from "./TraceRecorder.js";
 import { storeDecision } from "./storeDecision.js";
-import { toTransition } from "./toTransition.js";
+import { actAndRecord } from "./actAndRecord.js";
+import { verbatimGoal } from "./verbatimGoal.js";
 import type { ClickGate, Verdict } from "./ClickGate.js";
 
 export type StepLoopParts = {
@@ -24,6 +25,8 @@ export type StepLoopParts = {
   dataset: DatasetRecorder;
   logger: Logger;
   maxSteps: number;
+  /** The goal as the user wrote it: what models see. `goal` in run() is only the graph key. */
+  task: string;
   /** The run's irreversible-click gate and its denials, shared with replay and recovery. */
   gate: ClickGate;
   decisionRecorder?: DecisionRecorder;
@@ -50,6 +53,10 @@ export type LoopStart = {
   avoid?: ReadonlySet<string>;
   /** Iteration budget of this run; defaults to the configured maxSteps. */
   maxSteps?: number;
+  /** What the run already did, when the plan phase ran before this loop. */
+  history?: RunHistory;
+  /** The run's recorder, so the graph sees one trace; only this loop's steps are reported. */
+  trace?: TraceRecorder;
 };
 
 /** perceive -> decide -> gate -> act -> perceive -> record, until done or out of steps. */
@@ -60,10 +67,13 @@ export class StepLoop {
     const tally: Tally = {
       llmCalls: 0,
       steps: 0,
-      guard: new LoopGuard(start.blocked, start.avoid, this.parts.gate.denials),
+      guard: new LoopGuard(start.blocked, start.avoid, this.parts.gate.denials, start.history),
       denied: false,
     };
     const maxSteps = start.maxSteps ?? this.parts.maxSteps;
+    const trace = start.trace ?? this.parts.trace;
+    const earlier = trace.transitions.length;
+    start.history?.resume();
     let reason = "max steps reached";
     let success = false;
     let observation = start.observation
@@ -72,7 +82,7 @@ export class StepLoop {
     await this.parts.dataset.capture(0);
     for (let i = 0; i <= maxSteps; i++) {
       const check = await this.parts.checker.check(
-        { goal, observation, acted: start.acted === true || tally.steps > 0 },
+        { goal: this.parts.task, observation, acted: start.acted === true || tally.steps > 0 },
         signal,
       );
       tally.llmCalls += check.llmCalls;
@@ -82,19 +92,19 @@ export class StepLoop {
         break;
       }
       if (i === maxSteps) break;
-      const outcome = await this.step({ goal, observation, tally }, signal);
+      const outcome = await this.step({ goal, observation, tally, trace }, signal);
       if (outcome.kind === "stop") {
         reason = outcome.reason;
         break;
       }
       observation = outcome.observation;
     }
-    await this.parts.trace.finish(success);
+    await trace.finish(success);
     return {
       success,
       steps: tally.steps,
       llmCalls: tally.llmCalls,
-      transitions: [...this.parts.trace.transitions],
+      transitions: trace.transitions.slice(earlier),
       reason,
       stuck: !success && !tally.denied,
       final: observation,
@@ -102,14 +112,19 @@ export class StepLoop {
   }
 
   private async step(
-    args: { goal: Goal; observation: Observation; tally: Tally },
+    args: { goal: Goal; observation: Observation; tally: Tally; trace: TraceRecorder },
     signal: AbortSignal,
   ): Promise<StepOutcome> {
-    const { goal, observation, tally } = args;
+    const { goal, observation, tally, trace } = args;
     const open = tally.guard.open(observation);
     if (open.length === 0) return { kind: "stop", reason: "no actionable candidates left" };
     const decision = await this.parts.decision.decide(
-      { goal, state: observation.state, candidates: open, history: tally.guard.history.recent() },
+      {
+        goal: verbatimGoal(this.parts.task),
+        state: observation.state,
+        candidates: open,
+        history: tally.guard.history.recent(),
+      },
       signal,
     );
     if (decision.kind === "none")
@@ -130,7 +145,7 @@ export class StepLoop {
       return { kind: "next", observation };
     };
     const resolved = await this.parts.resolver
-      .resolve({ candidate, goal, label: decision.label }, signal)
+      .resolve({ candidate, goal: verbatimGoal(this.parts.task), label: decision.label }, signal)
       .catch((error: unknown) => {
         if (signal.aborted) throw new OperationAbortedError("Run aborted", { cause: error });
         return String(error);
@@ -144,7 +159,8 @@ export class StepLoop {
       if (verdict === "repeat") return { kind: "stop", reason: REPEAT_DENIED };
       return block("irreversible action denied");
     }
-    return this.execute({ goal, observation, candidate, resolved, tally, block, decision }, signal);
+    const gated = { goal, observation, candidate, resolved, tally, block, decision, trace };
+    return this.execute(gated, signal);
   }
 
   private async execute(
@@ -155,39 +171,32 @@ export class StepLoop {
       resolved: ResolvedAction;
       tally: Tally;
       decision: ChoiceDecision;
+      trace: TraceRecorder;
       block: (why: string) => StepOutcome;
     },
     signal: AbortSignal,
   ): Promise<StepOutcome> {
     const { goal, observation, candidate, resolved, tally } = args;
-    const outcome = await this.parts.actor.act(
-      { exec: resolved.exec, role: candidate.role },
-      signal,
-    );
-    if (!outcome.ok) return args.block(`action failed: ${outcome.error}`);
-    tally.steps += 1;
-    const next = await this.parts.observer.observe(signal);
-    const progress = tally.guard.history.record({
-      from: observation,
-      to: next,
-      candidate,
-      resolved,
-      label: args.decision.label,
-    });
-    await this.parts.dataset.capture(tally.steps);
-    await this.parts.trace.record(
-      toTransition({
+    const acted = await actAndRecord(
+      this.parts,
+      {
         goal,
         from: observation,
-        to: next,
+        candidate,
         resolved,
-        outcome,
         decidedBy: args.decision.decidedBy,
-      }),
+        label: args.decision.label,
+        history: tally.guard.history,
+        trace: args.trace,
+        stepNo: tally.steps + 1,
+      },
+      signal,
     );
+    if (!acted.ok) return args.block(`action failed: ${acted.error}`);
+    tally.steps += 1;
     if (tally.guard.history.isStalled) return { kind: "stop", reason: STALLED_REASON };
-    if (!progress) tally.guard.block(observation, candidate);
-    return { kind: "next", observation: next };
+    if (!acted.progress) tally.guard.block(observation, candidate);
+    return { kind: "next", observation: acted.to };
   }
 
   private gate(resolved: ResolvedAction, candidate: Candidate): Promise<Verdict> {

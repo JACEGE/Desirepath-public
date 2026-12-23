@@ -1,6 +1,9 @@
 import type { Candidate, HistoryEntry } from "@desirepath/core";
 import { wordsOf } from "./words.js";
 
+/** Candidates shown to a model unless configured otherwise. */
+export const DEFAULT_MAX_CANDIDATES = 100;
+
 export type Selection = {
   /** At most `limit` candidates, in the order they were offered (DOM order). */
   shown: Candidate[];

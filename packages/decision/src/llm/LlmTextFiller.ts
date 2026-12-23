@@ -3,7 +3,7 @@ import type { Candidate, Goal, TextFiller } from "@desirepath/core";
 import type { PlaceholderTextFiller, TextFill } from "../TextFill.js";
 import { FILL_SYSTEM, fillUserText } from "./prompts.js";
 import { LlmFillSchema } from "./schemas.js";
-import { askStructured } from "./structured.js";
+import { askStructured, NO_THINKING } from "./structured.js";
 import { matchVariable, placeholderFor } from "./variableMatch.js";
 
 type ResolveArgs = { field: Candidate; goal: Goal; variables: Readonly<Record<string, string>> };
@@ -31,6 +31,7 @@ export class LlmTextFiller implements PlaceholderTextFiller, TextFiller {
       system: FILL_SYSTEM,
       content: fillUserText({ field: args.field, goal: args.goal, variableNames: names }),
       signal,
+      providerOptions: NO_THINKING,
     });
     if (answer.variable !== null && names.includes(answer.variable)) {
       return this.fromVariable(args, answer.variable, true);

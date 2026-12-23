@@ -35,6 +35,14 @@ describe("createDefaultDeps", () => {
     expect(deps.rungs.map((r) => r.name)).toEqual(["llm", "vision"]);
   });
 
+  it("wires the plan phase, with and without a TypeSafe key", () => {
+    for (const env of [{}, { TYPESAFE_API_KEY: SECRET }]) {
+      const { deps } = createDefaultDeps({ env: { ANTHROPIC_API_KEY: SECRET, ...env } });
+      expect(deps.planner).toBeDefined();
+      expect(deps.grounder).toBeDefined();
+    }
+  });
+
   it("puts the Jev ranker before the LLM and counts its calls", async () => {
     const body = {
       model: "jev-latest",

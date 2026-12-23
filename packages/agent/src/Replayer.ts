@@ -1,13 +1,18 @@
 import {
   type Goal,
   type Route,
-  type StateFingerprint,
   type Transition,
   sameState,
+  type TransitionKey,
   transitionKey,
 } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
-import type { NavigationGraph, RoutePlanner, SqliteGraphStore } from "@desirepath/memory";
+import {
+  goalSelfLoops,
+  type NavigationGraph,
+  type RoutePlanner,
+  type SqliteGraphStore,
+} from "@desirepath/memory";
 import { type EdgeRun, EdgeRunner } from "./EdgeRunner.js";
 import { isVisualEdge } from "./replayTarget.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
@@ -52,6 +57,12 @@ function outcomeOf(run: RunState, status: ReplayOutcome["status"], reason: strin
   };
 }
 
+/** Steps already replayed on the page as it is now (a goto/back reloads it, so they run again). */
+function ranOnPage(done: readonly Transition[]): Set<TransitionKey> {
+  const left = done.findLastIndex((t) => t.action.kind === "goto" || t.action.kind === "back");
+  return new Set(done.slice(left + 1).map(transitionKey));
+}
+
 type Followed = {
   kind: "arrived" | "deviated" | "handoff" | "denied";
   observation: Observation;
@@ -84,7 +95,7 @@ export class Replayer {
     run: RunState,
     signal: AbortSignal,
   ): Promise<ReplayOutcome | undefined> {
-    if (run.progress.steps > 0 && this.atGoal(goal, run.observation.state)) {
+    if (run.progress.steps > 0 && this.atGoal(goal, run)) {
       return outcomeOf(run, "success", "goal reached (replay)");
     }
     const route = await this.o.planner.plan(run.observation.state, goal);
@@ -109,13 +120,17 @@ export class Replayer {
       return outcomeOf(run, "handoff", followed.why ?? "cannot replay");
     }
     if (followed.kind === "denied") return outcomeOf(run, "denied", "irreversible action denied");
-    const stuck = followed.kind === "arrived" && !this.atGoal(goal, run.observation.state);
+    const stuck = followed.kind === "arrived" && !this.atGoal(goal, run);
     run.replans += followed.kind === "deviated" || stuck ? 1 : 0;
     return undefined;
   }
 
-  private atGoal(goal: Goal, state: StateFingerprint): boolean {
-    return this.o.graph.goalTargets(goal).some((t) => sameState(t.state, state));
+  /** In a target state AND everything the goal does inside that state has run. */
+  private atGoal(goal: Goal, run: RunState): boolean {
+    const { state } = run.observation;
+    if (!this.o.graph.goalTargets(goal).some((t) => sameState(t.state, state))) return false;
+    const ran = ranOnPage(run.progress.done);
+    return goalSelfLoops(state, goal, this.o.graph).every((t) => ran.has(transitionKey(t)));
   }
 
   private async follow(
@@ -124,6 +139,9 @@ export class Replayer {
   ): Promise<Followed> {
     let { observation } = args;
     for (const edge of args.route.steps) {
+      // A re-planned route attaches the state's self-loops again: an add-to-cart must not repeat.
+      const loop = sameState(edge.from, edge.to);
+      if (loop && ranOnPage(args.progress.done).has(transitionKey(edge))) continue;
       // A visual edge needs the detector's boxes; pure DOM edges never do.
       if (isVisualEdge(edge)) observation = await this.o.observer.enrich(observation, signal);
       const run = await this.o.runner.run({ edge, observation }, signal);

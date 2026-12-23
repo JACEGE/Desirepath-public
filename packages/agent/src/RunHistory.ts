@@ -27,6 +27,11 @@ export class RunHistory {
   private lastFill: string | undefined;
   private stalled = 0;
 
+  /** A new loop continues this run: it gets its own allowance of steps without effect. */
+  resume(): void {
+    this.stalled = 0;
+  }
+
   /** The last steps, oldest first. */
   recent(): HistoryEntry[] {
     return this.entries.slice(-SHOWN_STEPS);
@@ -59,6 +64,8 @@ export class RunHistory {
     resolved: ResolvedAction;
     /** The decision model's description of a vision target. */
     label?: string;
+    /** The page's text changed, although no control may show it. */
+    contentChanged?: boolean;
   }): boolean {
     const { from, to, candidate, resolved } = args;
     const kind = resolved.action.kind;
@@ -68,7 +75,8 @@ export class RunHistory {
       firstSelect ||
       from.state.hash !== to.state.hash ||
       statusSignature(from) !== statusSignature(to) ||
-      pixelsChanged(from, to);
+      pixelsChanged(from, to) ||
+      args.contentChanged === true;
     this.lastFill = kind === "fill" ? stepKey(from, candidate) : undefined;
     if (kind !== "goto" && kind !== "back") {
       this.entries.push(toEntry({ kind, candidate, resolved, progress, label: args.label }));
@@ -113,6 +121,7 @@ function toEntry(args: {
     ...(at ? { at: `x=${at[1]},y=${at[2]}` } : {}),
     ...(at && label ? { label } : {}),
     ...(placeholder === undefined ? {} : { placeholder }),
+    ...(resolved.typed === undefined ? {} : { text: resolved.typed }),
     outcome: progress ? "state changed" : "no visible change",
   };
 }

@@ -1,0 +1,41 @@
+import type { Planner, StepGrounder } from "@desirepath/core";
+import { silentLogger } from "@desirepath/decision";
+import { type LoopWiring, buildStepParts } from "./buildStepParts.js";
+import { GoalChecker } from "./GoalChecker.js";
+import { PlanLoop } from "./PlanLoop.js";
+import { PlanStepRunner } from "./PlanStepRunner.js";
+
+/** Wires the plan phase from config + injected dependencies. */
+export function buildPlanLoop(
+  args: LoopWiring & { planner: Planner; grounder: StepGrounder },
+): PlanLoop {
+  const { page, config, deps, task, collect } = args;
+  const logger = deps.logger ?? silentLogger;
+  // DOM candidates only: what needs the detector is the cascade's (vision) business.
+  const { observer, actor, trace, dataset } = buildStepParts(args, { hybrid: false });
+  const runner = new PlanStepRunner({
+    observer,
+    actor,
+    dataset,
+    trace,
+    logger,
+    task,
+    grounder: args.grounder,
+    gate: collect.gate,
+    variables: config.variables,
+  });
+  return new PlanLoop({
+    planner: args.planner,
+    runner,
+    observer,
+    checker: new GoalChecker({ isDone: deps.isDone, page, logger }),
+    hasIsDone: deps.isDone !== undefined,
+    trace,
+    dataset,
+    logger,
+    task,
+    denials: collect.gate.denials,
+    variables: config.variables,
+    maxSteps: config.maxSteps,
+  });
+}

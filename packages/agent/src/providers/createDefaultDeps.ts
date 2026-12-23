@@ -1,10 +1,12 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import type { Ranker } from "@desirepath/core";
 import {
+  CascadeGrounder,
   JevClient,
   JevRanker,
   LlmDecisionModel,
   LlmGoalJudge,
+  LlmPlanner,
   LlmTextFiller,
   type Logger,
   RankerDecisionModel,
@@ -38,8 +40,11 @@ export type DefaultDepsOptions = {
 export type ProviderUsage = { jevCalls: number };
 
 export type DefaultDeps = {
-  /** Spread into AgentDeps: rungs, textFiller, goalJudge. */
-  deps: Pick<AgentDeps, "rungs" | "recoveryRungs" | "textFiller" | "goalJudge" | "vision">;
+  /** Spread into AgentDeps. */
+  deps: Pick<
+    AgentDeps,
+    "planner" | "grounder" | "rungs" | "recoveryRungs" | "textFiller" | "goalJudge" | "vision"
+  >;
   usage: ProviderUsage;
   /** Names of the rungs that were configured, in order, e.g. ["ranker", "llm"]. */
   rungNames: string[];
@@ -62,7 +67,9 @@ function countingRanker(inner: Ranker, usage: ProviderUsage): Ranker {
 }
 
 /**
- * Real providers, in cascade order after the graph-replay pre-phase (which the Agent always runs):
+ * Real providers. After graph replay (which the Agent always runs) comes the plan phase: an
+ * LlmPlanner with the decision model, and a CascadeGrounder that asks Jev when TYPESAFE_API_KEY is
+ * set. When that is stuck, the cascade rungs in this order:
  * 1. ranker: JevRanker via RankerDecisionModel, only when TYPESAFE_API_KEY is set;
  * 2. llm: Anthropic (default claude-haiku-5-5) via @ai-sdk/anthropic;
  * 3. vision (rung 4): set-of-marks with a multimodal Anthropic model (DESIREPATH_MODEL_VISION),
@@ -80,6 +87,7 @@ export function createDefaultDeps(options: DefaultDepsOptions): DefaultDeps {
   const logger = options.logger ?? silentLogger;
   const usage: ProviderUsage = { jevCalls: 0 };
   const rungs: AgentDeps["rungs"][number][] = [];
+  let ranker: Ranker | undefined;
   const typesafeKey = env["TYPESAFE_API_KEY"];
   if (typesafeKey) {
     const client = new JevClient({
@@ -87,7 +95,7 @@ export function createDefaultDeps(options: DefaultDepsOptions): DefaultDeps {
       timeoutMs: options.jevTimeoutMs,
       fetch: options.fetch,
     });
-    const ranker = countingRanker(new JevRanker({ client, logger }), usage);
+    ranker = countingRanker(new JevRanker({ client, logger }), usage);
     rungs.push({ name: "ranker", model: new RankerDecisionModel(ranker) });
   }
   const vision = new VisionSession({
@@ -108,6 +116,8 @@ export function createDefaultDeps(options: DefaultDepsOptions): DefaultDeps {
   const recoveryRungs = models.recovery ? llmRungs(models.recovery, models.recovery) : undefined;
   return {
     deps: {
+      planner: new LlmPlanner({ model: anthropic(models.decision) }),
+      grounder: new CascadeGrounder({ ranker, logger }),
       rungs: allRungs,
       ...(recoveryRungs ? { recoveryRungs } : {}),
       vision,

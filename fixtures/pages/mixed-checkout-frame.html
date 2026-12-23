@@ -9,30 +9,38 @@
         background: #f3f6fb;
         font-family: sans-serif;
       }
-      #pay {
-        position: absolute;
-        left: 20px;
-        top: 22px;
-        width: 280px;
-        height: 56px;
-        border: 0;
-        border-radius: 10px;
-        background: #1b9e4b;
-        color: #fff;
-        font-size: 20px;
-        font-weight: bold;
-        cursor: pointer;
-      }
     </style>
   </head>
   <body>
     <!-- Served from a second origin by the tests: the parent page cannot read this document. -->
-    <button id="pay" type="button">Pay now</button>
+    <!-- The button sits in a shadow root, which DOM perception does not read: only pixels find it. -->
+    <div id="host"></div>
+    <template id="content">
+      <style>
+        #pay {
+          position: absolute;
+          left: 20px;
+          top: 22px;
+          width: 280px;
+          height: 56px;
+          border: 0;
+          border-radius: 10px;
+          background: #1b9e4b;
+          color: #fff;
+          font-size: 20px;
+          font-weight: bold;
+          cursor: pointer;
+        }
+      </style>
+      <button id="pay" type="button">Pay now</button>
+    </template>
     <script>
       // Test hooks for OCR (docs/decisions/009): ?label=<caption> renames the button, ?icon=1 shows
       // a glyph without any text. The click behaves the same, whatever the caption says.
       const query = new URLSearchParams(location.search);
-      const button = document.getElementById("pay");
+      const root = document.getElementById("host").attachShadow({ mode: "open" });
+      root.append(document.getElementById("content").content.cloneNode(true));
+      const button = root.getElementById("pay");
       if (query.has("icon")) {
         button.setAttribute("aria-label", "action");
         button.innerHTML =
@@ -40,7 +48,7 @@
       } else if (query.has("label")) {
         button.textContent = query.get("label");
       }
-      document.getElementById("pay").addEventListener("click", () => {
+      button.addEventListener("click", () => {
         // A cross-origin write, so the side-effect monitor has something to see.
         fetch("/api/pay", { method: "POST", mode: "no-cors", body: "{}" }).catch(() => {});
         parent.postMessage({ type: "pay" }, "*");

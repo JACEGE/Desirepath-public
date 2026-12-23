@@ -1,0 +1,22 @@
+import { type Candidate, CandidateSchema } from "@desirepath/core";
+import type { Placement } from "./frames.js";
+import { locatorFor } from "./locatorFor.js";
+import type { RawCandidate } from "./rawCandidate.js";
+
+/** One candidate from a raw record of the document at `place`, in main-page coordinates. */
+export function toCandidate(raw: RawCandidate, place: Placement, id: string): Candidate {
+  return CandidateSchema.parse({
+    id,
+    role: raw.role,
+    // The locator keeps the real (empty) name; the model still needs something to call an editor.
+    name: raw.name || (raw.editor ? "Rich text editor" : ""),
+    actions: raw.actions,
+    box: { ...raw.box, x: raw.box.x + place.x, y: raw.box.y + place.y },
+    source: "dom",
+    locator: place.prefix + locatorFor(raw),
+    status: place.offscreen ? { ...raw.status, offscreen: true } : raw.status,
+    context: raw.context,
+    landmark: raw.landmark,
+    form: raw.form,
+  });
+}

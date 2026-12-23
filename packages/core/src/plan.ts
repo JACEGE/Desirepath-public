@@ -1,0 +1,71 @@
+import { z } from "zod";
+import type { Candidate } from "./candidate.js";
+import { DecidedBySchema, type Goal } from "./decision.js";
+import type { HistoryEntry } from "./history.js";
+
+/** What the page says besides its controls. Untrusted page content; never holds input values. */
+export const PageEvidenceSchema = z.object({
+  url: z.string(),
+  title: z.string(),
+  /** Visible text, whitespace collapsed and capped (messages, headings, table cells). */
+  text: z.string(),
+  /** Hash of the uncapped visible text: tells that a step changed content no control shows. */
+  digest: z.string(),
+});
+export type PageEvidence = z.infer<typeof PageEvidenceSchema>;
+
+/** One intended action. At most one of `variable` and `text` is set, and only for fill/select. */
+export const PlanStepSchema = z.object({
+  /** Candidate on the current page; null = expected on a later page, found by `target` there. */
+  candidateId: z.string().nullable(),
+  kind: z.enum(["click", "fill", "select", "press"]),
+  /** Visible name or short description of the element ("Checkout button"). */
+  target: z.string().min(1),
+  /** NAME of a configured variable; its value is never shown to a model. */
+  variable: z.string().optional(),
+  /** Literal text to type or option to choose. */
+  text: z.string().optional(),
+});
+export type PlanStep = z.infer<typeof PlanStepSchema>;
+
+export type PlanRequest = {
+  /** The user's goal exactly as written (the normalized Goal is only a graph key). */
+  task: string;
+  page: PageEvidence;
+  candidates: readonly Candidate[];
+  variableNames: readonly string[];
+  /** Steps of the current run, oldest first. */
+  history: readonly HistoryEntry[];
+};
+
+export type PlanResult = {
+  /** The goal is already achieved; `steps` is empty then. */
+  done: boolean;
+  /** In order. Empty and not done = the planner sees no way forward. */
+  steps: PlanStep[];
+  reason: string;
+};
+
+/** Plans as many steps as can be foreseen with one model call. */
+export interface Planner {
+  plan(req: PlanRequest, signal: AbortSignal): Promise<PlanResult>;
+}
+
+export type GroundRequest = {
+  step: PlanStep;
+  goal: Goal;
+  candidates: readonly Candidate[];
+  history: readonly HistoryEntry[];
+};
+
+export const GroundingSchema = z.object({
+  candidateId: z.string(),
+  confidence: z.number().min(0).max(1),
+  decidedBy: DecidedBySchema,
+});
+export type Grounding = z.infer<typeof GroundingSchema>;
+
+/** Finds the element a planned step means on the page that is open now; null = plan again. */
+export interface StepGrounder {
+  ground(req: GroundRequest, signal: AbortSignal): Promise<Grounding | null>;
+}

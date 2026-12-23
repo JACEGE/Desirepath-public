@@ -37,6 +37,8 @@ function roleOf(el) {
   if (el.hasAttribute('onclick') || (el.hasAttribute('tabindex') && el.tabIndex >= 0 && getComputedStyle(el).cursor === 'pointer')) return 'generic';
   return null;
 }
+/** The body of a rich text editor's document (designMode or contenteditable). */
+function isEditorBody(el) { return el === document.body && el.isContentEditable; }
 function actionsOf(el, role) {
   if (el.tagName === 'SELECT') return ['select'];
   if (role === 'textbox' || role === 'searchbox' || role === 'spinbutton') return ['fill'];
@@ -110,6 +112,7 @@ function collectElements() {
   document.querySelectorAll('*').forEach(function (el) {
     if (el.tagName === 'INPUT' && el.type === 'hidden') return;
     var role = el.matches(SELECTOR) ? roleOf(el) : null;
+    if (!role && isEditorBody(el)) role = 'textbox';
     if (!role) role = scriptRole(el);
     if (!role) return;
     out.push({ el: el, role: role, name: nameOf(el, role), actions: actionsOf(el, role) });

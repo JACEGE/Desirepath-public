@@ -23,4 +23,4 @@ export {
   dropAmbiguousUrls,
   isStableUrl,
 } from "./routing/shortcuts.js";
-export { attachSelfLoops, sameGoal } from "./routing/selfLoops.js";
+export { attachSelfLoops, goalSelfLoops, sameGoal } from "./routing/selfLoops.js";

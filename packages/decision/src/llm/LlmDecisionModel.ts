@@ -10,11 +10,8 @@ import type {
 import { candidateForMark } from "./markAnswer.js";
 import { DECIDE_SYSTEM, VISION_SYSTEM, decideUserText, visionUserText } from "./prompts.js";
 import { LlmChoiceSchema, LlmMarkSchema } from "./schemas.js";
-import { askStructured } from "./structured.js";
-import { selectCandidates } from "../selection/selectCandidates.js";
-
-/** Candidates shown to the model unless configured otherwise. */
-export const DEFAULT_MAX_CANDIDATES = 100;
+import { askStructured, NO_THINKING } from "./structured.js";
+import { DEFAULT_MAX_CANDIDATES, selectCandidates } from "../selection/selectCandidates.js";
 
 export type LlmDecisionOptions = {
   model: LanguageModel;
@@ -67,6 +64,7 @@ export class LlmDecisionModel implements DecisionModel {
       system: DECIDE_SYSTEM,
       content: decideUserText({ goal: req.goal, candidates: shown, history: req.history, omitted }),
       signal,
+      providerOptions: NO_THINKING,
     });
     if (choice.candidateId === null) return noneOf(choice.reason);
     if (!shown.some((c) => c.id === choice.candidateId)) {

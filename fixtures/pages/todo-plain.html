@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Plain Todo Fixture</title>
+  </head>
+  <body>
+    <h1>todos</h1>
+    <!-- Items are plain text: adding one changes no control, so the page stays in one state. -->
+    <input id="new" aria-label="Todo" />
+    <ul id="list"></ul>
+    <script>
+      const input = document.getElementById("new");
+      input.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || !input.value.trim()) return;
+        const li = document.createElement("li");
+        li.textContent = input.value.trim();
+        document.getElementById("list").appendChild(li);
+        input.value = "";
+      });
+    </script>
+  </body>
+</html>

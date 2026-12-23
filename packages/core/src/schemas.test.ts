@@ -115,3 +115,15 @@ describe("errors", () => {
     expect(e).toBeInstanceOf(Error);
   });
 });
+
+describe("actionKey", () => {
+  const target = { role: "textbox", name: "Todo", locator: "#new" };
+
+  it("tells literals apart and keeps the key of actions without one", () => {
+    const plain = actionKey({ kind: "fill", target });
+    expect(plain).toBe(JSON.stringify(["fill", "textbox", "Todo", "#new"]));
+    const milk = actionKey({ kind: "fill", target, literal: "buy milk" });
+    expect(milk).not.toBe(plain);
+    expect(actionKey({ kind: "fill", target, literal: "walk the dog" })).not.toBe(milk);
+  });
+});

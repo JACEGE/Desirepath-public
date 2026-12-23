@@ -11,12 +11,11 @@ import { pressOffer } from "./pressCandidates.js";
  * controls whose irreversible click was denied in this run (by meaning, not by position).
  */
 export class LoopGuard {
-  readonly history = new RunHistory();
-
   constructor(
     private readonly blocked: Set<string> = new Set(),
     private readonly avoid: ReadonlySet<string> = new Set(),
     private readonly denials?: DenialLog,
+    readonly history: RunHistory = new RunHistory(),
   ) {}
 
   /**
@@ -31,11 +30,16 @@ export class LoopGuard {
 
   private isOpen(observation: Observation, c: Candidate): boolean {
     return (
-      !this.blocked.has(blockKey(observation, c)) &&
+      !this.isBlocked(observation, c) &&
       !this.avoid.has(avoidKey(observation.state, c.locator, c.actions.includes("press"))) &&
       !this.history.alreadyDone(observation, c) &&
       !this.denials?.isDenied(c)
     );
+  }
+
+  /** True when this step already failed or had no effect on exactly this page. */
+  isBlocked(observation: Observation, candidate: Candidate): boolean {
+    return this.blocked.has(blockKey(observation, candidate));
   }
 
   block(observation: Observation, candidate: Candidate): void {

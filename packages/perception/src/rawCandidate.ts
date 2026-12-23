@@ -24,6 +24,8 @@ export const RawCandidateSchema = z.object({
   context: z.string().optional(),
   landmark: LandmarkSchema.optional(),
   form: FormInfoSchema.optional(),
+  /** The document body of a rich text editor. */
+  editor: z.boolean().optional(),
 });
 export type RawCandidate = z.infer<typeof RawCandidateSchema>;
 export const RawCandidatesSchema = z.array(RawCandidateSchema);

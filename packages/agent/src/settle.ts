@@ -1,4 +1,4 @@
-import type { Page } from "playwright";
+import type { Frame, Page } from "playwright";
 import { type Limits, withLimits } from "./abort.js";
 import type { NetworkWatch } from "./NetworkWatch.js";
 
@@ -26,7 +26,7 @@ const quietScript = (quietMs: number, maxMs: number): string => `new Promise((re
  * ones as long as they need. Best effort: never throws on page errors, only on abort/timeout.
  */
 export async function waitForSettle(
-  args: { page: Page; options?: SettleOptions; network?: NetworkWatch },
+  args: { page: Page | Frame; options?: SettleOptions; network?: NetworkWatch },
   limits: Limits,
 ): Promise<void> {
   const { page, network, options = DEFAULT_SETTLE } = args;

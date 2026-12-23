@@ -24,8 +24,14 @@ const VERBS = {
   press: "pressed Enter in",
 } as const;
 
+/** What a fill or select put in: the variable's placeholder, else the literal text. */
+function typedText(e: HistoryEntry): string {
+  if (e.placeholder) return ` with ${e.placeholder}`;
+  return e.text === undefined ? "" : ` with ${JSON.stringify(e.text)}`;
+}
+
 function describeEntry(e: HistoryEntry, index: number): string {
-  const typed = e.placeholder ? ` with ${e.placeholder}` : "";
+  const typed = typedText(e);
   const target = e.at
     ? `${e.label ? `${JSON.stringify(e.label)} ` : "element "}at ${e.at}`
     : `${e.role} ${JSON.stringify(e.name)}`;
