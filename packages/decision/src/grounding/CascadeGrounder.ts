@@ -35,7 +35,9 @@ export class CascadeGrounder implements StepGrounder {
 
   async ground(req: GroundRequest, signal: AbortSignal): Promise<Grounding | null> {
     signal.throwIfAborted();
-    const offered = req.candidates.filter((c) => c.actions.includes(req.step.kind));
+    const { kind } = req.step;
+    if (kind === "back") return null;
+    const offered = req.candidates.filter((c) => c.actions.includes(kind));
     if (offered.length === 0) return null;
     const match = planned(req, offered) ?? matchByName(offered, req.step.target);
     if (match) return { candidateId: match.id, confidence: 1, decidedBy: "llm" };

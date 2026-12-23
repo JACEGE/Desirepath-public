@@ -17,6 +17,8 @@ const externalRules = {
   // bench: "@browserbasehq/stagehand" is the competitor under test (benchmark only, never imported by
   // product packages); playwright drives/checks the shared browser; vitest only hosts `pnpm bench`.
   bench: ["playwright", "zod", "@browserbasehq/stagehand", "vitest"],
+  // research: the shopping research CLI on top of the agent; "ai" for its one extraction call
+  research: ["playwright", "zod", "ai", "@ai-sdk/anthropic"],
 };
 /** Allowed workspace packages per package; undefined = unrestricted. */
 const workspaceRules = {
@@ -24,7 +26,7 @@ const workspaceRules = {
   memory: ["core"],
   decision: ["core"],
 };
-const playwrightAllowed = new Set(["perception", "vision", "agent", "bench"]);
+const playwrightAllowed = new Set(["perception", "vision", "agent", "bench", "research"]);
 const isPlaywright = (name) =>
   name === "playwright" || name === "playwright-core" || name.startsWith("@playwright/");
 

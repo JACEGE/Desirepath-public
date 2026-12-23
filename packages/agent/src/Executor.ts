@@ -5,7 +5,13 @@ import { clickFast, revealForInput } from "./fastClick.js";
 
 /** An action with its real (resolved) value, ready to run. Never persisted. */
 export type ExecStep =
-  | { kind: "click" | "fill" | "select" | "press"; locator: string; value?: string }
+  | {
+      kind: "click" | "fill" | "select" | "press";
+      locator: string;
+      value?: string;
+      /** Candidate id of the element in the latest perception, which tagged it in the page. */
+      elementId?: string;
+    }
   | { kind: "goto"; url: string }
   | { kind: "back" };
 

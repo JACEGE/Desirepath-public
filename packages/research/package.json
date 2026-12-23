@@ -1,0 +1,33 @@
+{
+  "name": "@desirepath/research",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsdown src/index.ts --format esm --dts --clean",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.119",
+    "@desirepath/agent": "workspace:*",
+    "@desirepath/decision": "workspace:*",
+    "ai": "^7.1.4",
+    "playwright": "^1.65.2",
+    "zod": "^4.6.7"
+  }
+}

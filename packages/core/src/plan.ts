@@ -18,7 +18,8 @@ export type PageEvidence = z.infer<typeof PageEvidenceSchema>;
 export const PlanStepSchema = z.object({
   /** Candidate on the current page; null = expected on a later page, found by `target` there. */
   candidateId: z.string().nullable(),
-  kind: z.enum(["click", "fill", "select", "press"]),
+  /** `back` = the browser's back button, away from a wrong page; its target is only a description. */
+  kind: z.enum(["click", "fill", "select", "press", "back"]),
   /** Visible name or short description of the element ("Checkout button"). */
   target: z.string().min(1),
   /** NAME of a configured variable; its value is never shown to a model. */

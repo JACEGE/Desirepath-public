@@ -13,6 +13,7 @@ export const HistoryEntrySchema = z.object({
   placeholder: z.string().optional(),
   /** Literal text that was typed or chosen, when it is not a variable's value. */
   text: z.string().optional(),
-  outcome: z.enum(["state changed", "no visible change"]),
+  /** `failed` = the action could not be carried out (covered, gone, timed out). */
+  outcome: z.enum(["state changed", "no visible change", "failed"]),
 });
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
