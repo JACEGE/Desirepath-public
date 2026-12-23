@@ -94,8 +94,16 @@ describe("on the fixture shops", () => {
   });
 
   it("recognizes a wall but not a shop that mentions captchas", () => {
-    expect(looksBlocked(200, { title: "Just a moment...", text: "" })).toBe(true);
-    expect(looksBlocked(429, { title: "", text: "" })).toBe(true);
-    expect(looksBlocked(200, { title: "Shop", text: `captcha ${"x".repeat(2000)}` })).toBe(false);
+    expect(looksBlocked(200, { url: "http://shop/", title: "Just a moment...", text: "" })).toBe(
+      true,
+    );
+    expect(looksBlocked(429, { url: "http://shop/", title: "", text: "" })).toBe(true);
+    expect(
+      looksBlocked(200, {
+        url: "http://shop/",
+        title: "Shop",
+        text: `captcha ${"x".repeat(2000)}`,
+      }),
+    ).toBe(false);
   });
 });

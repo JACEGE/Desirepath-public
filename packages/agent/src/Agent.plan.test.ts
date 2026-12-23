@@ -81,29 +81,29 @@ describe("plan phase", () => {
     ]);
   });
 
-  it("never repeats an ineffective step and then falls through to the cascade", async () => {
-    const script = [{ role: "tab", name: "Products" }];
-    const cascade = scriptedDeps(script, "Add product");
-    const planner = scriptedPlanner([[{ kind: "click", target: "Get started" }]]);
+  it("never repeats an ineffective step; the cascade moves on and the planner judges", async () => {
+    const cascade = scriptedDeps([{ role: "tab", name: "Products" }], "never");
+    const getStarted: Wanted = { kind: "click", target: "Get started" };
+    const planner = scriptedPlanner([[getStarted], [getStarted], "done"]);
     const deps = { ...cascade, planner, grounder: nameGrounder() };
     const page = await open("spa-tabs.html");
     const result = await new Agent(page, { dbPath: ":memory:" }, deps).run("show products");
 
-    expect(planner.requests).toHaveLength(2);
+    expect(planner.requests).toHaveLength(3);
     expect(result).toMatchObject({ success: true, steps: 2 });
-    expect(result.transitions.map((t) => t.action.kind)).toEqual(["click", "click"]);
-    // 2 plans, then 1 judge (replayed steps count as acted), 1 decision, 1 judge.
-    expect(result.llmCalls).toBe(5);
+    // 3 plans and 1 cascade decision: no separate done-check.
+    expect(result.llmCalls).toBe(4);
+    expect(cascade.llm.doGenerateCalls).toHaveLength(1);
   });
 
-  it("does not accept done before any step: the cascade takes over", async () => {
+  it("accepts done only after a step, which the cascade may have taken", async () => {
     const cascade = scriptedDeps([{ role: "textbox", name: "Email" }], "never");
     const deps = { ...cascade, planner: scriptedPlanner(["done"]), grounder: nameGrounder() };
     const page = await open("login.html");
     const result = await new Agent(page, { ...config, dbPath: ":memory:" }, deps).run("log in");
 
-    expect(result).toMatchObject({ success: false, steps: 1 });
-    expect(cascade.llm.doGenerateCalls.length).toBeGreaterThan(0);
+    expect(result).toMatchObject({ success: true, steps: 1 });
+    expect(deps.planner.requests).toHaveLength(2);
   });
 
   it("lets isDone decide instead of the planner, even before the first step", async () => {

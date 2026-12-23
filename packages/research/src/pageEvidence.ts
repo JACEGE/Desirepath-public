@@ -1,3 +1,4 @@
+import { isHumanCheckPage } from "@desirepath/agent";
 import type { Page } from "playwright";
 import { z } from "zod";
 import type { Link } from "./navigator.js";
@@ -51,12 +52,15 @@ export async function readPage(
   };
 }
 
-const CHALLENGE =
-  /captcha|verify (that )?you are (a )?human|are you a robot|bist du ein mensch|sicherheitsabfrage|unusual traffic|access (has been )?denied|zugriff verweigert|just a moment\.\.\./i;
-/** A real shop page is long; a short page that talks about captchas is the wall itself. */
+const DENIED = /captcha|access (has been )?denied|zugriff verweigert/i;
+/** A real shop page is long; a short page that talks about this is the wall itself. */
 const WALL_MAX_CHARS = 1_500;
 
-export function looksBlocked(status: number, page: { title: string; text: string }): boolean {
+export function looksBlocked(
+  status: number,
+  page: { url: string; title: string; text: string },
+): boolean {
   if (status === 403 || status === 429) return true;
-  return page.text.length < WALL_MAX_CHARS && CHALLENGE.test(`${page.title}\n${page.text}`);
+  if (isHumanCheckPage(page)) return true;
+  return page.text.length < WALL_MAX_CHARS && DENIED.test(`${page.title}\n${page.text}`);
 }

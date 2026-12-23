@@ -7,10 +7,11 @@ const BLOCKS: readonly { system: SystemId; runs: readonly (1 | 2)[] }[] = [
   { system: "desirepath", runs: [1, 2] },
   { system: "stagehand", runs: [1] },
   { system: "stagehand-cache", runs: [1, 2] },
+  { system: "stagehand-v4", runs: [1] },
 ];
 
 /**
- * Execution order: repetition by repetition, task by task; the three systems run back to back, with
+ * Execution order: repetition by repetition, task by task; the systems run back to back, with
  * the starting system rotating (so slow network periods hit all systems alike). A cold/warm pair
  * stays together, warm right after cold.
  */

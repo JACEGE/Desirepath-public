@@ -62,6 +62,8 @@ export const AgentConfigSchema = z.object({
   /** Re-plans allowed per replay before control goes back to the decision cascade. */
   maxReplans: z.number().int().nonnegative().default(3),
   maxSteps: z.number().int().positive().default(15),
+  /** Cascade steps per turn when the planner is stuck, before it is asked again. */
+  planFallbackSteps: z.number().int().positive().default(4),
   /** M8 hook: save screenshot + labelled boxes after every step. Off by default. */
   collectVisionData: z.boolean().default(false),
   /** SQLite file for the navigation graph; ":memory:" for throwaway runs. */

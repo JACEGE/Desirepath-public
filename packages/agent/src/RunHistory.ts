@@ -32,6 +32,19 @@ export class RunHistory {
     this.stalled = 0;
   }
 
+  /** A step that failed or was refused, so that models try another way. */
+  fail(step: Parameters<typeof stepEntry>[0]): void {
+    this.entries.push({ ...stepEntry(step), outcome: "failed" });
+  }
+
+  /** The browser's back button. HistoryEntry has no such kind: it reads as a click on the browser. */
+  back(leftPage: string, outcome: HistoryEntry["outcome"]): void {
+    const name = `Back, leaving the wrong page: ${leftPage}`;
+    this.entries.push({ kind: "click", role: "browser", name, outcome });
+    if (outcome === "state changed") this.moves += 1;
+    this.lastFill = undefined;
+  }
+
   /** The last steps, oldest first. */
   recent(): HistoryEntry[] {
     return this.entries.slice(-SHOWN_STEPS);
@@ -79,7 +92,11 @@ export class RunHistory {
       args.contentChanged === true;
     this.lastFill = kind === "fill" ? stepKey(from, candidate) : undefined;
     if (kind !== "goto" && kind !== "back") {
-      this.entries.push(toEntry({ kind, candidate, resolved, progress, label: args.label }));
+      const outcome = progress ? "state changed" : "no visible change";
+      this.entries.push({
+        ...stepEntry({ kind, candidate, resolved, label: args.label }),
+        outcome,
+      });
       this.noteMove({ kind, progress, key: stepKey(from, candidate), hash: to.state.hash });
     }
     this.stalled = progress ? 0 : this.stalled + 1;
@@ -103,15 +120,16 @@ function pixelsChanged(from: Observation, to: Observation): boolean {
   return from.frame !== undefined && to.frame !== undefined && from.frame !== to.frame;
 }
 
-function toEntry(args: {
+/** A step as history shows it, without its outcome. */
+function stepEntry(args: {
   kind: HistoryEntry["kind"];
-  candidate: Candidate;
-  resolved: ResolvedAction;
-  progress: boolean;
+  candidate: Pick<Candidate, "role" | "name" | "locator"> & { source?: Candidate["source"] };
+  resolved?: ResolvedAction;
   label?: string;
-}): HistoryEntry {
-  const { kind, candidate, resolved, progress, label } = args;
-  const placeholder = "value" in resolved.action ? resolved.action.value : undefined;
+}): Omit<HistoryEntry, "outcome"> {
+  const { kind, candidate, resolved, label } = args;
+  const action = resolved?.action;
+  const placeholder = action && "value" in action ? action.value : undefined;
   // Vision targets are only known by position; their region signature would just confuse a model.
   const at = candidate.source === "vision" ? /^xy=(\d+),(\d+)$/.exec(candidate.locator) : null;
   return {
@@ -121,8 +139,7 @@ function toEntry(args: {
     ...(at ? { at: `x=${at[1]},y=${at[2]}` } : {}),
     ...(at && label ? { label } : {}),
     ...(placeholder === undefined ? {} : { placeholder }),
-    ...(resolved.typed === undefined ? {} : { text: resolved.typed }),
-    outcome: progress ? "state changed" : "no visible change",
+    ...(resolved?.typed === undefined ? {} : { text: resolved.typed }),
   };
 }
 

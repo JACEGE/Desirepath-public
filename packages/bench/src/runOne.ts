@@ -5,6 +5,7 @@ import type { UsageMeter } from "./meter/UsageMeter.js";
 import { openBrowser } from "./browser.js";
 import { runDesirepath, type DesirepathSetup } from "./runners/runDesirepath.js";
 import { runStagehand } from "./runners/runStagehand.js";
+import { runStagehandV4 } from "./runners/runStagehandV4.js";
 import type { AgentOutcome, RunContext } from "./runners/types.js";
 import type { RunRecord, SystemId } from "./store/record.js";
 import type { CheckResult, Task, TaskContext } from "./tasks/index.js";
@@ -26,6 +27,7 @@ const errorText = (e: unknown): string =>
 
 function dispatch(spec: RunSpec, ctx: RunContext, shared: Shared): Promise<AgentOutcome> {
   if (spec.system === "desirepath") return runDesirepath(ctx, shared.desirepath);
+  if (spec.system === "stagehand-v4") return runStagehandV4(ctx, shared.anthropicKey);
   return runStagehand(
     ctx,
     spec.system === "stagehand-cache" ? "cached" : "plain",
@@ -62,7 +64,9 @@ async function safeCheck(task: Task, page: RunContext["page"]): Promise<CheckRes
 /** One run of one system on one task: own browser, first page load outside the timer, independent checker. */
 export async function runOne(spec: RunSpec, shared: Shared): Promise<RunRecord> {
   const { task } = spec;
-  const browser = await openBrowser(shared.cdpPort);
+  const browser = await openBrowser(shared.cdpPort, {
+    extensions: spec.system === "stagehand-v4",
+  });
   try {
     await browser.page.goto(task.startUrl(shared.taskContext), { waitUntil: "load" });
     // SPA start pages (todomvc, toolshop) render after "load"; both systems get a settled page.

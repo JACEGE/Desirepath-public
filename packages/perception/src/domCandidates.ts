@@ -4,9 +4,9 @@ import { locatorFor } from "./locatorFor.js";
 import type { RawCandidate } from "./rawCandidate.js";
 
 /** One candidate from a raw record of the document at `place`, in main-page coordinates. */
-export function toCandidate(raw: RawCandidate, place: Placement, id: string): Candidate {
+export function toCandidate(raw: RawCandidate, place: Placement): Candidate {
   return CandidateSchema.parse({
-    id,
+    id: raw.id,
     role: raw.role,
     // The locator keeps the real (empty) name; the model still needs something to call an editor.
     name: raw.name || (raw.editor ? "Rich text editor" : ""),

@@ -88,18 +88,17 @@ describe("resolveModelConfig", () => {
     expect(resolveModelConfig({})).toEqual({
       decision: DEFAULT_MODEL_ID,
       textFill: DEFAULT_MODEL_ID,
-      goalJudge: DEFAULT_MODEL_ID,
       vision: DEFAULT_MODEL_ID,
     });
     expect(
       resolveModelConfig(
         {
           DESIREPATH_MODEL: "m-all",
-          DESIREPATH_MODEL_GOAL_JUDGE: "m-judge",
+          DESIREPATH_MODEL_TEXT_FILL: "m-fill",
           DESIREPATH_MODEL_VISION: "m-vision",
         },
         { decision: "m-in" },
       ),
-    ).toEqual({ decision: "m-in", textFill: "m-all", goalJudge: "m-judge", vision: "m-vision" });
+    ).toEqual({ decision: "m-in", textFill: "m-fill", vision: "m-vision" });
   });
 });

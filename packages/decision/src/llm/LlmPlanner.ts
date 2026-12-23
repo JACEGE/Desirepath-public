@@ -12,7 +12,7 @@ export type LlmPlannerOptions = {
   maxCandidates?: number;
 };
 
-/** Plans every foreseeable step with one model call; the answer is checked in code. */
+/** Plans every foreseeable step with one model call, without thinking unless asked to be careful. */
 export class LlmPlanner implements Planner {
   constructor(private readonly options: LlmPlannerOptions) {}
 
@@ -29,7 +29,7 @@ export class LlmPlanner implements Planner {
       system: PLAN_SYSTEM,
       content: planUserText({ req, shown, omitted }),
       signal,
-      providerOptions: NO_THINKING,
+      ...(req.careful ? {} : { providerOptions: NO_THINKING }),
     });
     return validatePlan(answer, shown, req.variableNames);
   }

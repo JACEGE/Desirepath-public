@@ -26,7 +26,12 @@ export function elementTarget(candidate: Candidate, modelLabel?: string): Action
   };
 }
 
-function kindOf(candidate: Candidate): "click" | "fill" | "select" | "press" {
+/** The perceived element's id; a "press Enter" offer stands for its field. */
+export function elementIdOf(candidate: Candidate): string {
+  return candidate.id.replace(/:enter$/, "");
+}
+
+export function kindOf(candidate: Candidate): "click" | "fill" | "select" | "press" {
   if (candidate.actions.includes("press")) return "press";
   if (candidate.actions.includes("fill")) return "fill";
   if (candidate.actions.includes("select")) return "select";
@@ -59,7 +64,7 @@ export class ActionResolver {
     if (kind === "click" || kind === "press") {
       return {
         action: { kind, target },
-        exec: { kind, locator: candidate.locator },
+        exec: { kind, locator: candidate.locator, elementId: elementIdOf(candidate) },
         usedLlm: false,
       };
     }
@@ -71,7 +76,12 @@ export class ActionResolver {
       fill.placeholder === undefined ? { kind, target } : { kind, target, value: fill.placeholder };
     return {
       action,
-      exec: { kind, locator: candidate.locator, value: fill.value },
+      exec: {
+        kind,
+        locator: candidate.locator,
+        value: fill.value,
+        elementId: elementIdOf(candidate),
+      },
       usedLlm: fill.usedLlm,
     };
   }

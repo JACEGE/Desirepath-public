@@ -1,7 +1,7 @@
 import type { Candidate, DecisionModel, DecisionResult, Goal } from "@desirepath/core";
 import { OperationAbortedError } from "@desirepath/core";
 import type { DecisionRecorder, Logger } from "@desirepath/decision";
-import type { ActionResolver, ResolvedAction } from "./ActionResolver.js";
+import { type ActionResolver, type ResolvedAction, kindOf } from "./ActionResolver.js";
 import type { DatasetRecorder } from "./DatasetRecorder.js";
 import type { GoalChecker } from "./GoalChecker.js";
 import { LoopGuard } from "./LoopGuard.js";
@@ -57,6 +57,8 @@ export type LoopStart = {
   history?: RunHistory;
   /** The run's recorder, so the graph sees one trace; only this loop's steps are reported. */
   trace?: TraceRecorder;
+  /** True after a step = stop there (the planner takes over again once the page changed). */
+  handBack?: (from: Observation, to: Observation) => boolean;
 };
 
 /** perceive -> decide -> gate -> act -> perceive -> record, until done or out of steps. */
@@ -73,12 +75,10 @@ export class StepLoop {
     const maxSteps = start.maxSteps ?? this.parts.maxSteps;
     const trace = start.trace ?? this.parts.trace;
     const earlier = trace.transitions.length;
-    start.history?.resume();
     let reason = "max steps reached";
     let success = false;
-    let observation = start.observation
-      ? await this.parts.observer.enrich(start.observation, signal)
-      : await this.parts.observer.observe(signal);
+    let handedBack = false;
+    let observation = await this.first(start, signal);
     await this.parts.dataset.capture(0);
     for (let i = 0; i <= maxSteps; i++) {
       const check = await this.parts.checker.check(
@@ -92,11 +92,16 @@ export class StepLoop {
         break;
       }
       if (i === maxSteps) break;
+      if (handedBack) {
+        reason = "handed back to the planner";
+        break;
+      }
       const outcome = await this.step({ goal, observation, tally, trace }, signal);
       if (outcome.kind === "stop") {
         reason = outcome.reason;
         break;
       }
+      handedBack = start.handBack?.(observation, outcome.observation) === true;
       observation = outcome.observation;
     }
     await trace.finish(success);
@@ -109,6 +114,15 @@ export class StepLoop {
       stuck: !success && !tally.denied,
       final: observation,
     };
+  }
+
+  /** The observation to start from; a taken-over history starts counting stalls afresh. */
+  private first(start: LoopStart, signal: AbortSignal): Promise<Observation> {
+    start.history?.resume();
+    const { observer } = this.parts;
+    return start.observation
+      ? observer.enrich(start.observation, signal)
+      : observer.observe(signal);
   }
 
   private async step(
@@ -150,7 +164,10 @@ export class StepLoop {
         if (signal.aborted) throw new OperationAbortedError("Run aborted", { cause: error });
         return String(error);
       });
-    if (typeof resolved === "string") return block(`could not resolve action: ${resolved}`);
+    if (typeof resolved === "string") {
+      tally.guard.history.fail({ kind: kindOf(candidate), candidate });
+      return block(`could not resolve action: ${resolved}`);
+    }
     tally.llmCalls += resolved.usedLlm ? 1 : 0;
     const verdict = await this.gate(resolved, candidate);
     if (verdict !== "ok") {
@@ -192,7 +209,10 @@ export class StepLoop {
       },
       signal,
     );
-    if (!acted.ok) return args.block(`action failed: ${acted.error}`);
+    if (!acted.ok) {
+      tally.guard.history.fail({ kind: kindOf(candidate), candidate, resolved });
+      return args.block(`action failed: ${acted.error}`);
+    }
     tally.steps += 1;
     if (tally.guard.history.isStalled) return { kind: "stop", reason: STALLED_REASON };
     if (!acted.progress) tally.guard.block(observation, candidate);

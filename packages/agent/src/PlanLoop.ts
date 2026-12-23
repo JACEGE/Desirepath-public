@@ -7,7 +7,6 @@ import { LoopGuard } from "./LoopGuard.js";
 import { planRequest } from "./planRequest.js";
 import type { PlanStepRunner } from "./PlanStepRunner.js";
 import { planCandidates } from "./planTarget.js";
-import type { RunHistory } from "./RunHistory.js";
 import type { LoopOutcome } from "./RunResult.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { LoopStart } from "./StepLoop.js";
@@ -33,10 +32,8 @@ export type PlanLoopParts = {
   logger: Logger;
 };
 
-/** A plan phase's result and what the cascade needs to continue the same run. */
-export type PlanOutcome = LoopOutcome & {
-  carry: { history: RunHistory; trace: TraceRecorder; blocked: Set<string> };
-};
+/** A plan phase's result; `trace` lets the cascade continue the same run. */
+export type PlanOutcome = LoopOutcome & { trace: TraceRecorder };
 
 type PlanRun = {
   goal: Goal;
@@ -47,6 +44,8 @@ type PlanRun = {
   maxSteps: number;
   steps: number;
   llmCalls: number;
+  /** The last plan led nowhere: the planner should think longer about the next one. */
+  careful: boolean;
 };
 
 type End = { success: boolean; stuck: boolean; reason: string };
@@ -56,20 +55,24 @@ const OUT_OF_STEPS: End = { success: false, stuck: false, reason: "max steps rea
 const DENIED: End = { success: false, stuck: false, reason: "irreversible action denied" };
 const stuck = (reason: string): End => ({ success: false, stuck: true, reason });
 
-/** plan -> (ground -> act)* -> plan again, until done, stuck or out of steps. */
+/**
+ * plan -> (ground -> act)* -> plan again, until done, stuck or out of steps. May run several times
+ * in one attempt: history and blocked steps come with the start.
+ */
 export class PlanLoop {
   constructor(private readonly parts: PlanLoopParts) {}
 
   async run(goal: Goal, signal: AbortSignal, start: LoopStart = {}): Promise<PlanOutcome> {
-    const blocked = start.blocked ?? new Set<string>();
+    const earlier = this.parts.trace.transitions.length;
     const run: PlanRun = {
       goal,
       observation: start.observation ?? (await this.parts.observer.observe(signal)),
-      guard: new LoopGuard(blocked, start.avoid, this.parts.denials),
+      guard: new LoopGuard(start.blocked, start.avoid, this.parts.denials, start.history),
       actedBefore: start.acted === true,
       maxSteps: start.maxSteps ?? this.parts.maxSteps,
       steps: 0,
       llmCalls: 0,
+      careful: false,
     };
     await this.parts.dataset.capture(0);
     const end = await this.drive(run, signal);
@@ -78,9 +81,9 @@ export class PlanLoop {
       ...end,
       steps: run.steps,
       llmCalls: run.llmCalls,
-      transitions: [...this.parts.trace.transitions],
+      transitions: this.parts.trace.transitions.slice(earlier),
       final: run.observation,
-      carry: { history: run.guard.history, trace: this.parts.trace, blocked },
+      trace: this.parts.trace,
     };
   }
 
@@ -92,24 +95,30 @@ export class PlanLoop {
       if (typeof plan === "string") return stuck(plan);
       const verdict = this.verdict(run, plan);
       if (verdict) return verdict;
+      if (plan.steps.length === 0) {
+        run.careful = true;
+        run.observation = await this.parts.observer.observe(signal);
+        continue;
+      }
       const followed = await this.follow(run, plan, signal);
       if (followed.end) return followed.end;
       if (this.parts.hasIsDone && run.steps >= run.maxSteps) return OUT_OF_STEPS;
       fruitless = followed.progress ? 0 : fruitless + 1;
+      run.careful = fruitless > 0;
       if (fruitless >= MAX_FRUITLESS_PLANS) {
         return stuck(`no progress with ${MAX_FRUITLESS_PLANS} plans in a row`);
       }
     }
   }
 
-  /** Whether this plan already ends the phase, before any of its steps runs. */
+  /** Whether this plan already ends the phase. An empty one does only after a careful attempt. */
   private verdict(run: PlanRun, plan: PlanResult): End | undefined {
     if (plan.done && !this.parts.hasIsDone) {
       const acted = run.actedBefore || run.steps > 0;
       return acted ? REACHED : stuck("the planner calls the goal done before any step");
     }
     if (run.steps >= run.maxSteps) return OUT_OF_STEPS;
-    if (!plan.done && plan.steps.length === 0) {
+    if (!plan.done && plan.steps.length === 0 && run.careful) {
       return stuck(`the planner sees no way forward: ${plan.reason}`);
     }
     return undefined;
@@ -117,13 +126,16 @@ export class PlanLoop {
 
   /** The plan, or why there is none. */
   private async plan(run: PlanRun, signal: AbortSignal): Promise<PlanResult | string> {
-    const request = planRequest({
-      task: this.parts.task,
-      observation: run.observation,
-      candidates: planCandidates(run.observation, this.parts.denials),
-      variables: this.parts.variables,
-      history: run.guard.history.recent(),
-    });
+    const request = {
+      careful: run.careful,
+      ...planRequest({
+        task: this.parts.task,
+        observation: run.observation,
+        candidates: planCandidates(run.observation, this.parts.denials),
+        variables: this.parts.variables,
+        history: run.guard.history.recent(),
+      }),
+    };
     run.llmCalls += 1;
     try {
       return await this.parts.planner.plan(request, signal);
@@ -145,11 +157,13 @@ export class PlanLoop {
     for (const step of plan.steps) {
       if (run.steps >= run.maxSteps) break;
       const { goal, observation: current, guard } = run;
-      const args = { goal, step, planned, current, guard, stepNo: run.steps + 1 };
+      const acted = run.actedBefore || run.steps > 0;
+      const args = { goal, step, planned, current, guard, acted, stepNo: run.steps + 1 };
       const result = await this.parts.runner.run(args, signal);
       if (result.kind === "denied") return { progress, end: DENIED };
       if (result.kind === "replan") {
         this.parts.logger.warn("leaving the plan", { why: result.why });
+        run.observation = result.observation ?? run.observation;
         break;
       }
       run.steps += 1;

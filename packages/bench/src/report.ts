@@ -1,5 +1,5 @@
 import { aggregate, type Cell } from "./aggregate.js";
-import type { RunRecord, SystemId } from "./store/record.js";
+import { COLD_ONLY, type RunRecord, type SystemId } from "./store/record.js";
 import { median } from "./stats.js";
 import type { Summary } from "./stats.js";
 
@@ -7,8 +7,13 @@ const NAMES: Record<SystemId, string> = {
   desirepath: "A desirepath",
   stagehand: "B Stagehand, no cache",
   "stagehand-cache": "C Stagehand + cacheDir",
+  "stagehand-v4": "D Stagehand 4.5.0 tools, cold only",
 };
-const ORDER: SystemId[] = ["desirepath", "stagehand", "stagehand-cache"];
+const ORDER: SystemId[] = ["desirepath", "stagehand", "stagehand-cache", "stagehand-v4"];
+
+/** "cold"/"warm" suffix, only for systems that have both. */
+const named = (system: SystemId, run: 1 | 2): string =>
+  `${NAMES[system]}${COLD_ONLY.has(system) ? "" : run === 1 ? ", cold" : ", warm"}`;
 
 const num = (x: number, digits = 0): string => (Number.isNaN(x) ? "-" : x.toFixed(digits));
 /** "median [min-max]" */
@@ -17,8 +22,7 @@ const span = (s: Summary, digits = 0, scale = 1): string =>
     ? "-"
     : `${num(s.median / scale, digits)} [${num(s.min / scale, digits)}-${num(s.max / scale, digits)}]`;
 
-const label = (c: Cell): string =>
-  `${NAMES[c.system]}${c.system === "stagehand" ? "" : c.run === 1 ? ", cold" : ", warm"}`;
+const label = (c: Cell): string => named(c.system, c.run);
 
 /** Markdown table for one task: one row per system and run. */
 export function taskTable(cells: readonly Cell[]): string {
@@ -50,7 +54,7 @@ export function overviewTable(records: readonly RunRecord[]): string {
       if (rs.length === 0) continue;
       const ok = rs.filter((r) => r.success).length;
       rows.push(
-        `| ${NAMES[system]}${system === "stagehand" ? "" : run === 1 ? ", cold" : ", warm"} | ${ok}/${rs.length} | ` +
+        `| ${named(system, run)} | ${ok}/${rs.length} | ` +
           `${num(median(rs.map((r) => r.wallMs)) / 1000, 1)} | ${num(median(rs.map((r) => r.llmCalls)))} | ` +
           `${num(
             rs.reduce((a, r) => a + r.costUsd, 0),

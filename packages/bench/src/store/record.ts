@@ -1,13 +1,16 @@
 import { z } from "zod";
 
-export const SYSTEMS = ["desirepath", "stagehand", "stagehand-cache"] as const;
+export const SYSTEMS = ["desirepath", "stagehand", "stagehand-cache", "stagehand-v4"] as const;
 export type SystemId = (typeof SYSTEMS)[number];
 
-export const RunRecordSchema = z.object({
+/** Systems without a local cache: a second run would only repeat the first, so they have no warm run. */
+export const COLD_ONLY: ReadonlySet<SystemId> = new Set(["stagehand", "stagehand-v4"]);
+
+const RunFields = z.object({
   task: z.string(),
   system: z.enum(SYSTEMS),
   rep: z.number().int().positive(),
-  /** 1 = cold (fresh DB / cache), 2 = warm (same state as run 1). Plain Stagehand only has run 1. */
+  /** 1 = cold (fresh DB / cache), 2 = warm (same state as run 1). COLD_ONLY systems only have run 1. */
   run: z.union([z.literal(1), z.literal(2)]),
   /** Verdict of the independent checker on the final page state. */
   success: z.boolean(),
@@ -33,6 +36,11 @@ export const RunRecordSchema = z.object({
   llmCallsAtFound: z.number().optional(),
   finalUrl: z.string(),
   finishedAt: z.string(),
+});
+
+export const RunRecordSchema = RunFields.refine((r) => r.run === 1 || !COLD_ONLY.has(r.system), {
+  message: "this system has no warm run",
+  path: ["run"],
 });
 export type RunRecord = z.infer<typeof RunRecordSchema>;
 

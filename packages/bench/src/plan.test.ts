@@ -25,6 +25,11 @@ describe("planBlocks", () => {
       .map((b) => b.system);
     expect(new Set(firsts).size).toBe(3);
   });
+  it("runs Stagehand v4 cold only", () => {
+    const blocks = planBlocks({ tasks, reps: 1, systems: ["stagehand-v4"] });
+    expect(blocks.map((b) => b.runs)).toEqual([[1], [1]]);
+  });
+
   it("honours the system filter", () => {
     const blocks = planBlocks({ tasks, reps: 1, systems: ["stagehand"] });
     expect(blocks.map((b) => b.system)).toEqual(["stagehand", "stagehand"]);

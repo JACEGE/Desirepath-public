@@ -26,10 +26,14 @@
     "bench:verify": "DESIREPATH_BENCH_VERIFY=1 vitest run --config vitest.bench.config.ts src/verify.run.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.119",
+    "@browserbasehq/eve": "0.3.0",
     "@browserbasehq/stagehand": "3.7.5",
     "@desirepath/agent": "workspace:*",
     "@desirepath/core": "workspace:*",
+    "ai": "^7.1.4",
     "playwright": "^1.65.2",
+    "stagehand-v4": "npm:@browserbasehq/stagehand@4.5.0",
     "zod": "^4.6.7"
   }
 }

@@ -1,38 +1,13 @@
 import { join } from "node:path";
 import { Stagehand } from "@browserbasehq/stagehand";
 import { requestPatch } from "../meter/installFetch.js";
+import { stagehandBodyPatch } from "./anthropicPatch.js";
 import { LIMITS, type AgentOutcome, type RunContext } from "./types.js";
 
 /** Stagehand 3.7.5 on the local Chromium, agent mode, Haiku 5.5. See docs/benchmark.md for the choices. */
 export const STAGEHAND_MODEL = "anthropic/claude-haiku-5-5";
 
 export type StagehandMode = "plain" | "cached";
-
-/**
- * Workaround, not a tuning: with the API's default thinking on, Stagehand 3.7.5 replays the conversation
- * in a way the API rejects for claude-haiku-5-5 ("Invalid `signature` in `thinking` block", every run
- * failed after 3-5 calls). Its AI SDK provider cannot send `thinking: disabled` (it omits the field), so the
- * metered fetch adds it to Stagehand's requests only. This lowers Stagehand's tokens; the report says so.
- */
-const NO_THINKING = { thinking: { type: "disabled" } };
-
-type Body = Record<string, unknown>;
-
-/**
- * Integration choices checked on 2026-12-12 (docs/benchmark.md, "Stagehand integration check"):
- * `disable_parallel_tool_use` is ON by default (BENCH_SH_SERIAL=0 turns it off): Stagehand sends
- * several tool calls per turn on its own, and with parallel calls on the same input the typed text came out
- * garbled; with serial calls 24/24 checked runs passed against 20/24 without. BENCH_SH_AGENT_MODE=dom
- * selects Stagehand's DOM mode instead of the default "hybrid" (hybrid can click coordinates, DOM mode cannot).
- */
-function bodyPatch(body: Body): Body {
-  const patched: Body = { ...body, ...NO_THINKING };
-  const choice = body["tool_choice"] as { type?: string } | undefined;
-  if (process.env["BENCH_SH_SERIAL"] !== "0" && choice?.type === "auto") {
-    patched["tool_choice"] = { ...choice, disable_parallel_tool_use: true };
-  }
-  return patched;
-}
 
 const humanize = (name: string): string =>
   name
@@ -48,7 +23,8 @@ function variablesFor(vars: Readonly<Record<string, string>>) {
 }
 
 /**
- * Systems B (plain) and C (cached): one agent.execute() for the goal.
+ * Systems B (plain) and C (cached): one agent.execute() for the goal. BENCH_SH_AGENT_MODE=dom selects
+ * Stagehand's DOM mode instead of the default "hybrid" (hybrid can click coordinates, DOM mode cannot).
  * C sets `cacheDir`, Stagehand's own local cache (docs.stagehand.dev/v3/best-practices/caching): the
  * cold run records the agent's actions there, the warm run replays them with the same goal, start URL
  * and agent config. B sets no cacheDir. Run 2 of C uses the same stateDir as run 1.
@@ -70,7 +46,7 @@ export async function runStagehand(
     ...(mode === "cached" ? { cacheDir: join(ctx.stateDir, "stagehand-cache") } : {}),
   });
   await stagehand.init();
-  requestPatch.anthropic = bodyPatch;
+  requestPatch.anthropic = stagehandBodyPatch;
   try {
     const agent = stagehand.agent({
       mode: process.env["BENCH_SH_AGENT_MODE"] === "dom" ? "dom" : "hybrid",

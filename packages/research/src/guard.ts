@@ -1,4 +1,4 @@
-import type { BrowserContext, Route } from "playwright";
+import type { BrowserContext, Request, Route } from "playwright";
 
 /**
  * Research only reads. The agent's irreversible gate covers buying and ordering; this guard also
@@ -34,6 +34,16 @@ export function isForbiddenRequest(method: string, url: string): boolean {
   return WRITE_PATH.test(new URL(url).pathname);
 }
 
+/** Playwright has no frame yet for the first request of a new window, which is always a page load. */
+export function isPageLoad(request: Pick<Request, "isNavigationRequest" | "frame">): boolean {
+  if (!request.isNavigationRequest()) return false;
+  try {
+    return request.frame().parentFrame() === null;
+  } catch {
+    return true;
+  }
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Installs the guard and keeps at least `pauseMs` between two page loads. */
@@ -43,7 +53,7 @@ export async function guardContext(context: BrowserContext, pauseMs: number): Pr
   await context.route("**/*", async (route: Route) => {
     const request = route.request();
     if (isForbiddenRequest(request.method(), request.url())) return route.abort();
-    if (request.isNavigationRequest() && request.frame().parentFrame() === null) {
+    if (isPageLoad(request)) {
       const wait = lastLoad + pauseMs - Date.now();
       lastLoad = Date.now() + Math.max(0, wait);
       if (wait > 0) await sleep(wait);

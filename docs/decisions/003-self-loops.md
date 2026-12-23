@@ -61,6 +61,10 @@ in-flight non-GET requests (`NetworkWatch`; GET traffic is ignored on purpose, p
 `settle.maxQuietMs`. Measured on the fixtures (median of 5 replays, per step): login 202 -> 100 ms, spa-tabs
 197 -> 98 ms (`Agent.settle.test.ts`).
 
+Client-side routes (2026-12-23): when an action changed the URL or started script/fetch/xhr/document requests
+and the text has not changed, settle also waits for the first text change or for those loads, capped at 1.5 s
+(`agent/src/routeSettle.ts`). Requests started later only count when they are scripts, so polling is not waited for.
+
 ## 4. decidedBy and run metrics
 
 `edge.decidedBy` stays "how the edge was first learned" (llm/ranker/vision); it is what training/benchmark data about
@@ -74,9 +78,9 @@ Benchmark "steps without an LLM" = `byRung.graph / steps`.
 ## 5. Real providers
 
 `createDefaultDeps({ env })` (`agent/src/providers`) reads `ANTHROPIC_API_KEY` (required) and `TYPESAFE_API_KEY`
-(optional). Cascade after the graph pre-phase: Jev ranker (only with a TypeSafe key) -> Anthropic LLM; text filler and
-goal judge use Anthropic too. Default model `claude-haiku-5-5`, overridable per role via `models` or
-`DESIREPATH_MODEL[_DECISION|_TEXT_FILL|_GOAL_JUDGE]`. `loadEnvFile()` uses node's `process.loadEnvFile` (no dotenv).
+(optional). Cascade after the graph pre-phase: Jev ranker (only with a TypeSafe key) -> Anthropic LLM; the text filler
+uses Anthropic too. Default model `claude-haiku-5-5`, overridable per role via `models` or
+`DESIREPATH_MODEL[_DECISION|_TEXT_FILL]`. `loadEnvFile()` uses node's `process.loadEnvFile` (no dotenv).
 `@ai-sdk/anthropic` is the only new dependency (agent only; `check-deps` allows it there): it is the AI SDK's
 official Anthropic provider and `decision` already depends on `ai`. Keys are never logged or put in error messages.
 Live runs: `pnpm live` (see the demo test), skipped unless `DESIREPATH_LIVE=1` and the keys exist.

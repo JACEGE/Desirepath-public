@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Icon Buttons Fixture</title>
+    <style>
+      /* Icon fonts put a private-use glyph in front of the name Playwright computes. */
+      .icon::before {
+        content: "\f090";
+        margin-right: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <button class="icon" data-name="Login">Login</button>
+      <button data-name="Buy 1">Buy</button>
+      <button data-name="Buy 2">Buy</button>
+    </div>
+    <script>
+      window.__clicked = [];
+      const app = document.getElementById("app");
+      app.addEventListener("click", (e) => window.__clicked.push(e.target.dataset.name));
+      // New nodes with the same content: every tag of the old ones is gone.
+      window.rerender = () => {
+        app.innerHTML = app.innerHTML.replace(/ data-desirepath-id="[^"]*"/g, "");
+      };
+      // A list that recycles nodes: the first "Buy" node now means something else.
+      window.reuse = () => {
+        const first = app.children[1];
+        first.textContent = "Sell";
+        first.dataset.name = "Sell";
+      };
+    </script>
+  </body>
+</html>

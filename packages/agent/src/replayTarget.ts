@@ -17,8 +17,9 @@ export function findCandidate(
   if (isVisualTarget(target)) return findVisual(candidates, target);
   const exact =
     candidates.find((c) => c.locator === target.locator && c.role === target.role) ??
-    candidates.find((c) => c.role === target.role && c.name === target.name);
-  if (exact) return exact;
+    candidates.find((c) => c.role === target.role && c.name === target.name && c.name !== "");
+  // Unnamed elements are only the same where the locator says so.
+  if (exact || target.name === "") return exact;
   const wanted = normalizeName(target.name);
   const similar = candidates.filter(
     (c) => c.role === target.role && normalizeName(c.name) === wanted,
@@ -76,9 +77,10 @@ export function elementExec(
   candidate: Candidate,
   value: string | undefined,
 ): ExecStep {
+  const at = { locator: candidate.locator, elementId: candidate.id };
   return action.kind === "click" || action.kind === "press"
-    ? { kind: action.kind, locator: candidate.locator }
-    : { kind: action.kind, locator: candidate.locator, value: value ?? "" };
+    ? { kind: action.kind, ...at }
+    : { kind: action.kind, ...at, value: value ?? "" };
 }
 
 /** A stored click/fill on a detector box (`xy=` locator): replaying it needs the live boxes. */

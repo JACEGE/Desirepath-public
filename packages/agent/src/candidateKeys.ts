@@ -33,8 +33,8 @@ export function statusSignature(observation: Observation): string {
  * changes the signature and so re-opens every candidate that was blocked before (e.g. Sign in
  * clicked on an empty form). On vision pages the whole-screenshot signature is part of the key too, so
  * a click whose only effect lies outside every detected box (a drawn shape) also re-opens the blocks.
- * The alert text of a rejected submit is deliberately not an effect.
+ * The page's text is part of it too: a sort header that reordered the rows may be clicked again.
  */
 export function blockKey(observation: Observation, candidate: Candidate): string {
-  return `${observation.state.hash}|${candidate.locator}|${candidate.actions.join(",")}|${statusSignature(observation)}|${observation.frame ?? ""}`;
+  return `${observation.state.hash}|${candidate.locator}|${candidate.actions.join(",")}|${statusSignature(observation)}|${observation.frame ?? ""}|${observation.page?.digest ?? ""}`;
 }

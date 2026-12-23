@@ -108,20 +108,20 @@ describe("loop guard and step history", () => {
     store.close();
   });
 
-  it("does not offer a step again that had no visible effect", async () => {
+  it("does not offer a step again once it had no visible effect", async () => {
     const page = await h.newPage();
     await page.goto(`${h.server.baseUrl}/login.html`);
     const store = new SqliteGraphStore(":memory:");
-    // Empty submit only raises an inline alert: same candidates, so it counts as no effect.
+    // Empty submit only raises an inline alert: new text once, so one more try, then no effect.
     const { deps, prompts } = fakeDeps(
       (lines) => lines.find((l) => l.includes('"Sign in"')),
       () => false,
     );
     const result = await new Agent(page, { variables, maxSteps: 6 }, { ...deps, store }).run("x");
-    expect(result).toMatchObject({ success: false, steps: 1 });
-    expect(prompts).toHaveLength(2);
-    expect(prompts[1]).toContain('clicked button "Sign in" -> no visible change');
-    expect(prompts[1]).not.toMatch(/- c\d+ \| button \| "Sign in"/);
+    expect(result).toMatchObject({ success: false, steps: 2 });
+    expect(prompts).toHaveLength(3);
+    expect(prompts[2]).toContain('clicked button "Sign in" -> no visible change');
+    expect(prompts[2]).not.toMatch(/- c[\d-]+ \| button \| "Sign in"/);
     store.close();
   });
 

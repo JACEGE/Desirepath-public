@@ -51,6 +51,11 @@ describe("LlmPlanner prompt", () => {
     expect(call?.providerOptions).toEqual({ anthropic: { thinking: { type: "disabled" } } });
   });
 
+  it("lets the model think when asked to be careful", async () => {
+    const { model } = await plan([], true, request({ careful: true }));
+    expect(model.doGenerateCalls[0]?.providerOptions).toBeUndefined();
+  });
+
   it("prefers the placeholder over the literal text in history", () => {
     const text = historyText([
       {
@@ -120,6 +125,11 @@ describe("LlmPlanner validation", () => {
   it("drops all steps when the model says done", async () => {
     const { result } = await plan([{ i: "c1", k: "click", t: "Login" }], true);
     expect(result).toEqual({ done: true, steps: [], reason: "why" });
+  });
+
+  it("takes back without an element or a value", async () => {
+    const { result } = await plan([{ i: "c1", k: "back", t: "Wrong page", x: "a" }]);
+    expect(result.steps).toEqual([{ candidateId: null, kind: "back", target: "Wrong page" }]);
   });
 
   it("caps the plan at 12 steps", async () => {

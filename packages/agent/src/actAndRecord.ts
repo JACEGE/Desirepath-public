@@ -1,6 +1,7 @@
 import type { Candidate, DecidedBy, Goal } from "@desirepath/core";
 import type { ResolvedAction } from "./ActionResolver.js";
 import type { DatasetRecorder } from "./DatasetRecorder.js";
+import { textChanged } from "./pageChange.js";
 import type { RunHistory } from "./RunHistory.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { StepActor } from "./StepActor.js";
@@ -25,18 +26,9 @@ export type GatedStep = {
   stepNo: number;
   /** The model's description of a vision target. */
   label?: string;
-  /** Count changed page text as an effect (something no control shows). */
-  countContent?: boolean;
 };
 
 export type Acted = { ok: true; to: Observation; progress: boolean } | { ok: false; error: string };
-
-/** An empty or missing digest means "unknown", never "unchanged" or "changed". */
-function textChanged(from: Observation, to: Observation): boolean {
-  const before = from.page?.digest;
-  const after = to.page?.digest;
-  return Boolean(before && after) && before !== after;
-}
 
 /** Runs an already gated step, observes the result and records it in history and graph. */
 export async function actAndRecord(
@@ -54,7 +46,7 @@ export async function actAndRecord(
     candidate,
     resolved,
     label: step.label,
-    contentChanged: step.countContent === true && textChanged(from, to),
+    contentChanged: textChanged(from, to),
   });
   await parts.dataset.capture(step.stepNo);
   await step.trace.record(toTransition({ goal, from, to, resolved, outcome, decidedBy }));

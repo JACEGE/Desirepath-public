@@ -14,9 +14,19 @@ const externalRules = {
   decision: ["zod", "ai"], // "ai": Vercel AI SDK, the only LLM abstraction (providers are injected by callers)
   // "@ai-sdk/anthropic": the one concrete LLM provider, wired in agent/src/providers (createDefaultDeps)
   agent: ["playwright", "zod", "@ai-sdk/anthropic"],
-  // bench: "@browserbasehq/stagehand" is the competitor under test (benchmark only, never imported by
-  // product packages); playwright drives/checks the shared browser; vitest only hosts `pnpm bench`.
-  bench: ["playwright", "zod", "@browserbasehq/stagehand", "vitest"],
+  // bench: "@browserbasehq/stagehand" (3.7.5) and "stagehand-v4" (alias of 4.5.0) are the competitors under
+  // test (benchmark only, never imported by product packages); "ai" + "@ai-sdk/anthropic" + "@browserbasehq/eve"
+  // (Stagehand's v4 agent tools) run the v4 one; playwright drives/checks the shared browser.
+  bench: [
+    "playwright",
+    "zod",
+    "@browserbasehq/stagehand",
+    "stagehand-v4",
+    "@browserbasehq/eve",
+    "ai",
+    "@ai-sdk/anthropic",
+    "vitest",
+  ],
   // research: the shopping research CLI on top of the agent; "ai" for its one extraction call
   research: ["playwright", "zod", "ai", "@ai-sdk/anthropic"],
 };

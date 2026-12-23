@@ -1,5 +1,7 @@
 import { COLLECT_FRAGMENT } from "./collectFragment.js";
 import { ID_ATTRIBUTE } from "./rawCandidate.js";
+import { SIGNATURE_FRAGMENT } from "./tagged.js";
+import { TOGGLE_FRAGMENT } from "./toggleFragment.js";
 import { REACHABILITY_FRAGMENT } from "./reachabilityFragment.js";
 import { SCRIPT_CLICK_FRAGMENT } from "./scriptClickFragment.js";
 
@@ -62,25 +64,33 @@ recs.forEach(function (r) {
 var out = [], tagged = [];
 recs.forEach(function (r) {
   if (!r.exposed) return;
-  var reached = reach(r.el);
+  var found = reach(r.el), reached = found.how;
   if (reached === REACH_NO) return;
-  var id = 'c' + out.length;
+  var id = 'c' + out.length + '-' + SERIAL;
   tagged.push(r.el);
-  var b = r.el.getBoundingClientRect();
+  var b = found.surface.getBoundingClientRect();
   out.push({ id: id, role: r.role, name: r.name, actions: r.actions,
     box: { x: b.x, y: b.y, w: b.width, h: b.height },
     nth: r.nth || 0, count: r.key ? counts[r.key] : 0, xpath: xpathOf(r.el), status: statusOf(r.el, r.role, reached === REACH_LATER),
     editor: isEditorBody(r.el) || undefined,
     landmark: landmarkOf(r.el), form: formOf(r.el, r.role),
-    context: r.key && counts[r.key] > 1 ? contextOf(r.el, r.name) : undefined });
+    // An unnamed checkbox is only told apart by the text of its row.
+    context: (r.key && counts[r.key] > 1) || (!r.name && isToggle(r.el)) ? contextOf(r.el, r.name) : undefined });
 });
 // Tag after all reads: a write between two layout reads would force a layout per element.
-tagged.forEach(function (el, i) { el.setAttribute('__ATTR__', 'c' + i); });
+tagged.forEach(function (el, i) {
+  var id = out[i].id;
+  el.setAttribute('__ATTR__', id);
+  el.__desirepath = id + '|' + signatureOf(el);
+});
 return out;
 `;
 
-/** Builds the full in-page script (an expression evaluating to the raw candidate array). */
-export function buildPerceptionScript(): string {
+/**
+ * Builds the full in-page script (an expression evaluating to the raw candidate array). `serial`
+ * is part of every candidate id, so that no two evaluations (snapshots, frames) share one.
+ */
+export function buildPerceptionScript(serial = 0): string {
   const main = MAIN.replaceAll("__ATTR__", ID_ATTRIBUTE);
-  return `(function () {${COLLECT_FRAGMENT}${SCRIPT_CLICK_FRAGMENT}${REACHABILITY_FRAGMENT}${main}})()`;
+  return `(function () {var SERIAL = ${serial};${SIGNATURE_FRAGMENT}${COLLECT_FRAGMENT}${SCRIPT_CLICK_FRAGMENT}${TOGGLE_FRAGMENT}${REACHABILITY_FRAGMENT}${main}})()`;
 }

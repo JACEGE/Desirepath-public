@@ -2,6 +2,7 @@ import type { Page } from "playwright";
 import { ENTER_FRAME } from "@desirepath/perception";
 import { type Limits, withLimits } from "./abort.js";
 import { clickFast, revealForInput } from "./fastClick.js";
+import { resolveTarget } from "./resolveTarget.js";
 
 /** An action with its real (resolved) value, ready to run. Never persisted. */
 export type ExecStep =
@@ -29,7 +30,7 @@ export class Executor {
   async execute(step: ExecStep, limits: Limits): Promise<ExecResult> {
     const started = performance.now();
     try {
-      await withLimits(this.run(step, limits.timeoutMs), limits, step.kind);
+      await withLimits(this.run(step, limits), limits, step.kind);
       return { ok: true, durationMs: performance.now() - started };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -37,7 +38,8 @@ export class Executor {
     }
   }
 
-  private async run(step: ExecStep, timeout: number): Promise<void> {
+  private async run(step: ExecStep, limits: Limits): Promise<void> {
+    const timeout = limits.timeoutMs;
     switch (step.kind) {
       case "goto":
         await this.page.goto(step.url, { timeout, waitUntil: "domcontentloaded" });
@@ -46,25 +48,22 @@ export class Executor {
         await this.page.goBack({ timeout, waitUntil: "domcontentloaded" });
         return;
       default:
-        await this.runElement(step, timeout);
+        await this.runElement(step, limits);
     }
   }
 
   private async runElement(
-    step: { kind: "click" | "fill" | "select" | "press"; locator: string; value?: string },
-    timeout: number,
+    step: Extract<ExecStep, { locator: string }>,
+    limits: Limits,
   ): Promise<void> {
     const point = XY.exec(step.locator);
     if (point) {
       await this.runAtPoint(step, { x: Number(point[1]), y: Number(point[2]) });
       return;
     }
-    const target = this.page.locator(step.locator);
+    const { target, timeout } = await resolveTarget(this.page, step, limits);
     if (step.kind === "click") {
-      // The fast path cannot see what the parent document puts over a frame; Playwright can.
-      return step.locator.includes(ENTER_FRAME)
-        ? target.click({ timeout })
-        : clickFast(target, timeout);
+      return clickFast(target, timeout, { framed: step.locator.includes(ENTER_FRAME) });
     }
     await revealForInput(target, timeout);
     if (step.kind === "fill") await target.fill(step.value ?? "", { timeout });

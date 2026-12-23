@@ -5,6 +5,8 @@ export const MAX_PLAN_STEPS = 12;
 
 const ENTER_SUFFIX = ":enter";
 
+type ElementKind = Exclude<AnswerStep["k"], "back">;
+
 type Placed = Pick<PlanStep, "candidateId" | "kind" | "target">;
 
 /** Name plus card text, so that one of several equal names can still be told apart later. */
@@ -27,9 +29,9 @@ function lookUp(id: string | null, byId: ReadonlyMap<string, Candidate>): Candid
 }
 
 /** A kind the element does not offer is corrected only when it offers just one. */
-function onElement(found: Candidate, step: AnswerStep, t: string): Placed | null {
+function onElement(found: Candidate, asked: ElementKind, t: string): Placed | null {
   const only = found.actions.length === 1 ? found.actions[0] : undefined;
-  const kind = found.actions.includes(step.k) ? step.k : only;
+  const kind = found.actions.includes(asked) ? asked : only;
   const target = targetName(found, t);
   return kind === undefined || target === "" ? null : { candidateId: found.id, kind, target };
 }
@@ -38,9 +40,11 @@ function onElement(found: Candidate, step: AnswerStep, t: string): Placed | null
 function place(step: AnswerStep, byId: ReadonlyMap<string, Candidate>): Placed | null {
   const found = lookUp(step.i, byId);
   const t = step.t.trim();
-  if (!found) return t === "" ? null : { candidateId: null, kind: step.k, target: t };
+  const { k } = step;
+  if (k === "back") return { candidateId: null, kind: k, target: t || "previous page" };
+  if (!found) return t === "" ? null : { candidateId: null, kind: k, target: t };
   const takesEnter = found.actions.includes("press") || found.actions.includes("fill");
-  return step.k === "press" && takesEnter ? placePress(found, byId, t) : onElement(found, step, t);
+  return k === "press" && takesEnter ? placePress(found, byId, t) : onElement(found, k, t);
 }
 
 /** Adds what to type or choose; null = the step names a variable that does not exist. */

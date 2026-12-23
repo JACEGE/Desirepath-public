@@ -1,11 +1,13 @@
 import type { Page } from "playwright";
 import { SideEffectMonitor } from "@desirepath/perception";
 import { frameOf } from "./frameOf.js";
+import { refuseHumanCheck } from "./humanCheck.js";
 import type { Logger } from "@desirepath/decision";
 import type { Candidate } from "@desirepath/core";
 import type { Executor, ExecStep } from "./Executor.js";
 import type { StepClock } from "./StepClock.js";
 import { NetworkWatch } from "./NetworkWatch.js";
+import { markContent, waitForContent } from "./routeSettle.js";
 import { DEFAULT_SETTLE, type SettleOptions, waitForSettle } from "./settle.js";
 
 export type ActOutcome =
@@ -44,6 +46,8 @@ export class StepActor {
   async act(args: { exec: ExecStep; role: string }, signal: AbortSignal): Promise<ActOutcome> {
     const { page, executor, timeouts, logger } = this.options;
     const started = performance.now();
+    const actedIn = await frameOf(page, args.exec);
+    await refuseHumanCheck(page, args.exec, actedIn);
     const monitor = new SideEffectMonitor();
     const monitoring = await monitor.start(page).then(
       () => true,
@@ -52,14 +56,16 @@ export class StepActor {
         return false;
       },
     );
+    await markContent(page);
+    const urlBefore = page.url();
     const network = new NetworkWatch();
     network.start(page);
-    const frame = await frameOf(page, args.exec);
     const result = await executor.execute(args.exec, { signal, timeoutMs: timeouts.actionMs });
     const options = this.options.settle ?? DEFAULT_SETTLE;
     const limits = { signal, timeoutMs: timeouts.settleMs };
     await waitForSettle({ page, options, network }, limits)
-      .then(() => (frame ? waitForSettle({ page: frame, options }, limits) : undefined))
+      .then(() => waitForContent({ page, options, network, urlBefore }, limits))
+      .then(() => (actedIn ? waitForSettle({ page: actedIn, options }, limits) : undefined))
       .catch((error: unknown) => logger.warn("settle failed", { error: String(error) }))
       .finally(() => network.stop());
     const report = monitoring ? await monitor.stop().catch(() => undefined) : undefined;

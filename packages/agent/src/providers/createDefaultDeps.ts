@@ -5,7 +5,6 @@ import {
   JevClient,
   JevRanker,
   LlmDecisionModel,
-  LlmGoalJudge,
   LlmPlanner,
   LlmTextFiller,
   type Logger,
@@ -43,7 +42,7 @@ export type DefaultDeps = {
   /** Spread into AgentDeps. */
   deps: Pick<
     AgentDeps,
-    "planner" | "grounder" | "rungs" | "recoveryRungs" | "textFiller" | "goalJudge" | "vision"
+    "planner" | "grounder" | "rungs" | "recoveryRungs" | "textFiller" | "vision"
   >;
   usage: ProviderUsage;
   /** Names of the rungs that were configured, in order, e.g. ["ranker", "llm"]. */
@@ -75,7 +74,7 @@ function countingRanker(inner: Ranker, usage: ProviderUsage): Ranker {
  * 3. vision (rung 4): set-of-marks with a multimodal Anthropic model (DESIREPATH_MODEL_VISION),
  *    always listed; it disables itself with a warning when the UI-DETR ONNX file is missing;
  * DESIREPATH_MODEL_RECOVERY adds `recoveryRungs` (same rungs, that model for llm + vision) for recovery retries;
- * text filling and the goal judge use Anthropic as well. ANTHROPIC_API_KEY is required.
+ * text filling uses Anthropic as well. ANTHROPIC_API_KEY is required.
  * Key values are never logged or put in error messages.
  */
 export function createDefaultDeps(options: DefaultDepsOptions): DefaultDeps {
@@ -122,7 +121,6 @@ export function createDefaultDeps(options: DefaultDepsOptions): DefaultDeps {
       ...(recoveryRungs ? { recoveryRungs } : {}),
       vision,
       textFiller: new LlmTextFiller({ model: anthropic(models.textFill) }),
-      goalJudge: new LlmGoalJudge({ model: anthropic(models.goalJudge) }),
     },
     usage,
     rungNames: allRungs.map((r) => r.name),

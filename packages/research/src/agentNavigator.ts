@@ -38,7 +38,8 @@ export class AgentNavigator implements Navigator {
     try {
       const result = await agent.run(request.goal, { signal: request.signal });
       await this.settle();
-      return await this.read(200, result.success, result.reason);
+      const visit = await this.read(200, result.success, result.reason);
+      return result.humanCheck ? { ...visit, blocked: true, reason: result.reason } : visit;
     } finally {
       agent.close();
     }

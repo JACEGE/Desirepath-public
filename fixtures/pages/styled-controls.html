@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Styled Controls Fixture</title>
+    <style>
+      li {
+        list-style: none;
+        display: flex;
+        height: 44px;
+        align-items: center;
+      }
+      /* TodoMVC: the input is transparent over its drawing and has no label of its own. */
+      .toggle {
+        opacity: 0;
+        width: 40px;
+        height: 40px;
+        margin: 0;
+      }
+      /* Design systems: the input is shrunk away or removed, the label is the control. */
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+      }
+      .gone {
+        display: none;
+      }
+      .chip {
+        display: inline-block;
+        padding: 8px 16px;
+        border: 1px solid;
+      }
+    </style>
+  </head>
+  <body>
+    <ul>
+      <li><input class="toggle" type="checkbox" /><span>buy milk</span></li>
+      <li><input class="toggle" type="checkbox" /><span>walk the dog</span></li>
+    </ul>
+    <input class="sr-only" type="checkbox" id="news" /><label class="chip" for="news">Newsletter</label>
+    <input class="gone" type="radio" name="size" id="large" /><label class="chip" for="large">Large</label>
+    <!-- Truly hidden: nothing of these can be seen or clicked. -->
+    <input class="gone" type="checkbox" aria-label="no label" />
+    <div style="opacity: 0"><input type="checkbox" aria-label="faded away" /></div>
+    <div style="display: none">
+      <input type="checkbox" id="folded" /><label for="folded">Folded</label>
+    </div>
+  </body>
+</html>

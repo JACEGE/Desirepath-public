@@ -1,4 +1,4 @@
-import { DecisionCascade, silentLogger } from "@desirepath/decision";
+import { DecisionCascade, type GoalJudge, silentLogger } from "@desirepath/decision";
 import { ActionResolver } from "./ActionResolver.js";
 import { type LoopWiring, buildStepParts } from "./buildStepParts.js";
 import { GoalChecker } from "./GoalChecker.js";
@@ -9,6 +9,8 @@ export function buildStepLoop(
   args: LoopWiring & {
     /** Recovery retry: use deps.recoveryRungs when configured and provided. */
     escalated?: boolean;
+    /** Done-check after each step; absent behind a planner, whose next plan is the verdict. */
+    judge?: GoalJudge;
   },
 ): StepLoop {
   const { page, config, deps, task, collect } = args;
@@ -23,7 +25,7 @@ export function buildStepLoop(
     ...buildStepParts(args, { hybrid: true }),
     decision: new DecisionCascade({ rungs, logger }),
     resolver: new ActionResolver(deps.textFiller, config.variables),
-    checker: new GoalChecker({ isDone: deps.isDone, judge: deps.goalJudge, page, logger }),
+    checker: new GoalChecker({ isDone: deps.isDone, judge: args.judge, page, logger }),
     logger,
     task,
     maxSteps: config.maxSteps,

@@ -37,6 +37,8 @@ export type PlanRequest = {
   variableNames: readonly string[];
   /** Steps of the current run, oldest first. */
   history: readonly HistoryEntry[];
+  /** The run is stuck: spend more time on this plan. */
+  careful?: boolean;
 };
 
 export type PlanResult = {

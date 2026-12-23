@@ -52,7 +52,7 @@ describe("login.html", () => {
       "link:Forgot password?",
     ]);
     expect(a.map((c) => c.actions[0])).toEqual(["fill", "fill", "click", "click"]);
-    expect(a.map((c) => c.id)).toEqual(["c0", "c1", "c2", "c3"]);
+    expect(a.map((c) => c.id.split("-")[0])).toEqual(["c0", "c1", "c2", "c3"]);
     await expectLocatorsUnique(a);
 
     await page.getByRole("button", { name: "Sign in" }).click();

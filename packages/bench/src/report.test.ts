@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderTables } from "./report.js";
-import type { RunRecord } from "./store/record.js";
+import { RunRecordSchema, type RunRecord } from "./store/record.js";
 
 const rec = (over: Partial<RunRecord>): RunRecord => ({
   task: "t",
@@ -39,6 +39,12 @@ describe("renderTables", () => {
     expect(md).toContain("2/3");
     expect(md).toContain("3.0 [1.0-5.0]");
     expect(md).toContain("- t / A desirepath, cold: rep 2: stuck on step 3");
+  });
+  it("labels Stagehand v4 as cold only and rejects a warm record for it", () => {
+    const v4 = rec({ system: "stagehand-v4" });
+    expect(renderTables([v4], ["t"])).toContain("| D Stagehand 4.5.0 tools, cold only | 1/1 |");
+    expect(RunRecordSchema.safeParse(v4).success).toBe(true);
+    expect(RunRecordSchema.safeParse({ ...v4, run: 2 }).success).toBe(false);
   });
   it("adds the first-visible table for docs-deep", () => {
     const md = renderTables(

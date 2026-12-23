@@ -9,7 +9,7 @@ export const PlanAnswerSchema = z.object({
   s: z.array(
     z.object({
       i: z.string().nullable(),
-      k: z.enum(["click", "fill", "select", "press"]),
+      k: z.enum(["click", "fill", "select", "press", "back"]),
       t: z.string(),
       v: z.string().optional(),
       x: z.string().optional(),

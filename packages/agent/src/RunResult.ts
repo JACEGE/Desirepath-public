@@ -39,6 +39,8 @@ export type RunOutcome = {
   reason: string;
   /** Recovery attempts made (back to a known good state, then retry); absent = none. */
   recoveries?: number;
+  /** The site asked for proof of a human (CAPTCHA); the run stopped there. */
+  humanCheck?: true;
 };
 
 /** What one StepLoop run reports to the orchestrator. */

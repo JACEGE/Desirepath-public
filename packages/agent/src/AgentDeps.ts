@@ -14,7 +14,8 @@ import type { VisionSession } from "./vision/index.js";
 export type AgentDeps = {
   /**
    * Plan phase between replay and the cascade: one planner call for the foreseeable steps, located
-   * by the grounder. Used when both are set; the cascade then only runs when the plan phase is stuck.
+   * by the grounder. Used when both are set: the planner's verdict is then the done-check (goalJudge
+   * is ignored) and the cascade only gets a few steps when the planner is stuck.
    */
   planner?: Planner;
   grounder?: StepGrounder;
@@ -22,7 +23,7 @@ export type AgentDeps = {
   rungs: readonly Rung[];
   /** Fills form fields; required as soon as a goal needs typing. */
   textFiller: PlaceholderTextFiller;
-  /** LLM "done?" check, used when no isDone predicate is given. */
+  /** LLM "done?" check for setups without a planner, when no isDone predicate is given. */
   goalJudge?: GoalJudge;
   /**
    * Rungs used for recovery retries instead of `rungs` (e.g. a stronger model, with the vision rung

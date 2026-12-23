@@ -8,11 +8,11 @@ import type { RunOutcome, RunResult } from "./RunResult.js";
 import { createCollectors } from "./RunCollectors.js";
 import { finishRun } from "./finishRun.js";
 import { buildReplayer } from "./buildReplayer.js";
-import { buildStepLoop } from "./buildStepLoop.js";
-import { buildPlanLoop } from "./buildPlanLoop.js";
+import { buildLoop } from "./buildLoop.js";
 import { buildRecovery } from "./buildRecovery.js";
 import { RunOrchestrator } from "./RunOrchestrator.js";
 import { withLimits } from "./abort.js";
+import { HumanCheckError } from "./humanCheck.js";
 
 export class Agent {
   private readonly config: AgentConfig;
@@ -55,15 +55,11 @@ export class Agent {
     const collect = createCollectors({ confirm: deps.confirm, logger: this.logger });
     const { urls, clock, gate } = collect;
     const wiring = { page, config, deps, store, goal, task: goalText, collect };
-    const { planner, grounder } = deps;
-    const plan = planner && grounder ? buildPlanLoop({ ...wiring, planner, grounder }) : undefined;
     const orchestrator = new RunOrchestrator({
       logger: this.logger,
       replayer: buildReplayer({ page, config, deps, store, collect }),
-      ...(plan ? { plan: (g, s, start) => plan.run(g, s, start) } : {}),
       loop: (g, s, start, attempt) =>
-        buildStepLoop({ ...wiring, escalated: attempt > 0 }).run(g, s, start),
-      maxSteps: config.maxSteps,
+        buildLoop({ ...wiring, escalated: attempt > 0 }).run(g, s, start),
       recovery: buildRecovery({ page, config, deps, store, urls, gate }),
     });
     const finish = (outcome: RunOutcome) =>
@@ -86,6 +82,7 @@ export class Agent {
           llmCalls: 0,
           transitions: [],
           reason: error.message,
+          ...(error instanceof HumanCheckError ? { humanCheck: true as const } : {}),
         });
       }
       throw error;

@@ -2,6 +2,7 @@ import type { Page } from "playwright";
 import type { Candidate, PageEvidence, Perceiver, StateFingerprint } from "@desirepath/core";
 import { fingerprintState } from "@desirepath/memory";
 import { collectEvidence } from "@desirepath/perception";
+import { stopAtHumanCheck } from "./humanCheck.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
 
 export type Observation = {
@@ -44,6 +45,7 @@ export class StateObserver {
     private readonly options: StateObserverOptions = {},
   ) {}
 
+  /** Throws HumanCheckError when the site asks for proof of a human. */
   async observe(signal: AbortSignal): Promise<Observation> {
     const [candidates, page] = await Promise.all([
       this.perceiver.perceive(this.page, signal),
@@ -58,6 +60,7 @@ export class StateObserver {
       ...(page === undefined ? {} : { page }),
       ...(frame === undefined ? {} : { frame }),
     };
+    await stopAtHumanCheck(this.page, observation);
     this.options.urls?.note(observation);
     return this.options.hybrid ? this.enrich(observation, signal) : observation;
   }

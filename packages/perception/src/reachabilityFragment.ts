@@ -3,7 +3,8 @@
  *
  * - exposed: rendered, `visibility` visible, no `aria-hidden=true` ancestor. This mirrors what
  *   Playwright's role engine matches, and is used to count role+name duplicates.
- * - reach(el) is REACH_NO, REACH_NOW or REACH_LATER. An exposed element is considered when it
+ * - reach(el).how is REACH_NO, REACH_NOW or REACH_LATER (`surface` = what a user sees and clicks:
+ *   the element, or the label of a styled checkbox/radio, see toggleFragment). An exposed element is considered when it
  *   has opacity > 0, a non-zero size and is enabled (no :disabled, aria-disabled=true, inert).
  *     - REACH_NOW: the part of the box inside the viewport and inside every clipping (overflow)
  *       ancestor is hit by elementFromPoint at the center or one of four inset points (the
@@ -26,7 +27,7 @@ function styleOf(n) {
   return s;
 }
 function isExposed(el) {
-  if (!el.checkVisibility({ visibilityProperty: true })) return false;
+  if (!el.checkVisibility({ visibilityProperty: true }) && !labelOf(el)) return false;
   return !el.closest('[aria-hidden="true"]');
 }
 function hitsElement(el, hit) {
@@ -107,9 +108,13 @@ function modalRoot() {
   }
   return modalCache;
 }
+/** reachBox of a rendered, opaque element; styled toggles are handled by reachToggle. */
 function reach(el) {
-  if (!el.checkVisibility({ checkOpacity: true, visibilityProperty: true })) return REACH_NO;
-  if (el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true' || el.closest('[inert]')) return REACH_NO;
+  if (el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true' || el.closest('[inert]')) return { how: REACH_NO, surface: el };
+  if (isToggle(el)) return reachToggle(el);
+  return { how: isPainted(el) ? reachBox(el) : REACH_NO, surface: el };
+}
+function reachBox(el) {
   var r = el.getBoundingClientRect();
   if (r.width <= 0 || r.height <= 0) return REACH_NO;
   var clips = clippingAncestors(el);

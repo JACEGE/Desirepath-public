@@ -24,6 +24,17 @@ export function goalFor(item: Item): string {
   );
 }
 
+/** The last two labels of the host: "de.shop.com" and "www.shop.com" are one shop. */
+const site = (url: string) => new URL(url).hostname.split(".").slice(-2).join(".");
+const sameSite = (a: string, b: string) => site(a) === site(b);
+
+/** The outcome when the first visit already ended at a block or outside the shop. */
+function nothingToRead(visit: Visit, shop: Shop): PairOutcome | undefined {
+  if (visit.blocked) return { status: "blocked", reason: visit.reason, offers: [] };
+  if (sameSite(visit.page.url, shop.startUrl)) return undefined;
+  return { status: "ok", reason: "no product page found (ended on another site)", offers: [] };
+}
+
 /** Looks one item up in one shop. Remembers each shop's shipping page. */
 export class PairResearch {
   private readonly shippingTexts = new Map<string, string>();
@@ -37,7 +48,8 @@ export class PairResearch {
     const { navigator, signal } = this.deps;
     const offers: Offer[] = [];
     const first = await navigator.visit({ url: shop.startUrl, goal: goalFor(item), signal });
-    if (first.blocked) return { status: "blocked", reason: first.reason, offers };
+    const nothing = nothingToRead(first, shop);
+    if (nothing) return nothing;
     const visited = new Set([shop.startUrl, first.page.url]);
     const queue: string[] = [];
     let visit: Visit | undefined = first;

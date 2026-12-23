@@ -87,7 +87,7 @@ describe("long lists and scroll containers", () => {
     expect(await page.locator("#title").textContent()).toBe("Article 250");
     const first = promptText(deps.llm.doGenerateCalls[0]?.prompt ?? []);
     expect(first).toContain("201 more interactive elements on the page are not listed");
-    expect(first.match(/^- c\d+ \|/gm)).toHaveLength(100);
+    expect(first.match(/^- c[\d-]+ \|/gm)).toHaveLength(100);
   });
 
   it("clicks a row that is only visible after scrolling the container", async () => {

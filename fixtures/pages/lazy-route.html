@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lazy Route Fixture</title>
+  </head>
+  <body>
+    <nav>
+      <a href="lazy-route.html" id="docs">Docs</a>
+      <a href="#anchor">Anchor</a>
+      <button type="button">Nothing</button>
+    </nav>
+    <main><h1>Home</h1></main>
+    <script>
+      // Client-side navigation: the URL changes at once, the content when the route's code arrives.
+      document.getElementById("docs").addEventListener("click", (e) => {
+        e.preventDefault();
+        history.pushState({}, "", "?route=docs");
+        const chunk = document.createElement("script");
+        chunk.src = "docs-chunk.js";
+        document.head.appendChild(chunk);
+      });
+      // ?poll=1: a page that never stops asking the server.
+      if (new URLSearchParams(location.search).has("poll")) {
+        setInterval(() => fetch("lazy-route.html?tick"), 100);
+      }
+    </script>
+  </body>
+</html>
