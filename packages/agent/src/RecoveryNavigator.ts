@@ -1,15 +1,16 @@
 import { type StateFingerprint, sameState } from "@desirepath/core";
-import { RoutePlanner, type SqliteGraphStore } from "@desirepath/memory";
+import { RoutePlanner } from "@desirepath/memory";
 import type { EdgeRunner } from "./EdgeRunner.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { StepActor } from "./StepActor.js";
 import { type RecoveryTarget, irreversibleStep } from "./recoveryTargets.js";
+import type { RunStore } from "./privacy/PrivateStore.js";
 
 export type NavigatorParts = {
   actor: Pick<StepActor, "act">;
   observer: Pick<StateObserver, "observe">;
   runner: Pick<EdgeRunner, "run">;
-  store: Pick<SqliteGraphStore, "loadGraph">;
+  store: Pick<RunStore, "loadGraph">;
 };
 
 /**

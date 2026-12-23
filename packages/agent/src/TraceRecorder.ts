@@ -1,7 +1,8 @@
 import type { StateFingerprint, Transition } from "@desirepath/core";
 import { keyedByFill } from "./keyedByFill.js";
 import type { Logger } from "@desirepath/decision";
-import { eraseLoops, type SqliteGraphStore } from "@desirepath/memory";
+import { eraseLoops } from "@desirepath/memory";
+import type { RunStore } from "./privacy/PrivateStore.js";
 
 /**
  * Collects the run's transitions. Every edge is upserted immediately (a failed run still teaches
@@ -13,7 +14,7 @@ export class TraceRecorder {
 
   constructor(
     private readonly options: {
-      store: SqliteGraphStore;
+      store: RunStore;
       goal: string;
       logger: Logger;
       /** Shared by all recorders of a run: it did something the graph has no edge for. */
@@ -26,6 +27,7 @@ export class TraceRecorder {
   }
 
   async record(step: Transition): Promise<void> {
+    if (!this.options.store.canHold(step)) return this.skip(step);
     const transition = keyedByFill(step, this.trace.at(-1));
     this.trace.push(transition);
     try {

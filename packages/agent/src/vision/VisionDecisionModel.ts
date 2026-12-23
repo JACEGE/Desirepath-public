@@ -23,7 +23,8 @@ export class VisionDecisionModel implements DecisionModel {
     if (!frame) return { kind: "none", reason: "vision unavailable" };
     // The text OCR reads in the offered boxes travels with the chosen candidate to the safety gate.
     const candidates = await this.session.readText(this.offered(req, frame), signal);
-    const screenshot = await this.screenshotFor(frame, candidates);
+    const screenshot = await this.session.pictureFor(frame, candidates);
+    if (!screenshot) return { kind: "none", reason: "the picture could show a private value" };
     const result = await this.inner.decide({ ...req, candidates, screenshot }, signal);
     if (result.kind === "none") return result;
     const candidate = candidates.find((c) => c.id === result.candidateId);
@@ -44,13 +45,6 @@ export class VisionDecisionModel implements DecisionModel {
       return frame.candidates.filter((c) => open.has(c.id)).slice(0, DEFAULT_MAX_CANDIDATES);
     }
     return [...dom.slice(0, Math.max(0, DEFAULT_MAX_CANDIDATES - visual.length)), ...visual];
-  }
-
-  private screenshotFor(frame: VisionFrame, shown: readonly Candidate[]) {
-    const same =
-      shown.length === frame.candidates.length &&
-      shown.every((c, i) => c.id === frame.candidates[i]?.id);
-    return same ? frame.screenshot : this.session.remark(frame, shown);
   }
 
   private async frameFor(

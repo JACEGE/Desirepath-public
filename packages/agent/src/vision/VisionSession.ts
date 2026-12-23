@@ -2,7 +2,9 @@ import type { Candidate, MarkedScreenshot, PageHandle } from "@desirepath/core";
 import { OperationAbortedError } from "@desirepath/core";
 import { type Logger, silentLogger } from "@desirepath/decision";
 import type { TextReader, VisionCapture, VisionPerceiver } from "@desirepath/vision";
+import type { ValueMask } from "../script/ValueMask.js";
 import { loadVisionPerceiver } from "./loadVision.js";
+import { type Seen, opaqueBoxes, privateBoxes, readsValue, watched } from "./PrivateCover.js";
 import { TextScan } from "./TextScan.js";
 
 /** One vision capture: numbered candidates, the set-of-marks screenshot, and the raw pixels behind it. */
@@ -35,6 +37,10 @@ export class VisionSession {
   private readonly scan: TextScan;
   /** Ids of the latest frame's candidates OCR already looked at. */
   private scanned = new Set<string>();
+  /** The values no picture may show; absent when there are none. */
+  private mask: ValueMask | undefined;
+  /** What the page said about the latest frame's picture. */
+  private seen: Seen;
 
   constructor(options: VisionSessionOptions = {}) {
     this.logger = options.logger ?? silentLogger;
@@ -42,6 +48,12 @@ export class VisionSession {
       options.load ??
       (() => loadVisionPerceiver({ modelPath: options.modelPath, logger: this.logger }));
     this.scan = new TextScan(options.reader, this.logger);
+  }
+
+  /** Called at the start of a run: whose values must not leave the machine in a picture. */
+  protect(mask: ValueMask): void {
+    this.mask = mask.empty ? undefined : mask;
+    this.discard();
   }
 
   /**
@@ -79,12 +91,46 @@ export class VisionSession {
   }
 
   /**
-   * The frame's screenshot re-marked for exactly `candidates` (numbered 1..n in that order), so the
-   * image shows only what the model may pick. Same pixels as the frame; the cached frame is untouched.
+   * The picture of the frame as a model may see it, marked for exactly `candidates` (numbered 1..n in
+   * that order), with every place black that shows or may show a value. Undefined when it is not known
+   * what the picture shows. The cached frame is untouched.
    */
-  async remark(frame: VisionFrame, candidates: readonly Candidate[]): Promise<MarkedScreenshot> {
+  async pictureFor(
+    frame: VisionFrame,
+    candidates: readonly Candidate[],
+  ): Promise<MarkedScreenshot | undefined> {
     const perceiver = await this.perceiver;
-    return perceiver ? perceiver.remark(frame.source, candidates) : frame.screenshot;
+    if (!this.mask) {
+      const marked =
+        candidates.map((c) => c.id).join() === frame.candidates.map((c) => c.id).join();
+      return marked || !perceiver ? frame.screenshot : perceiver.remark(frame.source, candidates);
+    }
+    const cover = await this.coverFor(this.mask, candidates);
+    if (!perceiver || !cover) {
+      this.logger.warn("no picture sent: it could show the value of a variable");
+      return undefined;
+    }
+    return perceiver.remark(frame.source, candidates, cover);
+  }
+
+  /**
+   * Drawings and closed components are sent only when the local OCR has read the boxes in them: without
+   * them the vision rung would have nothing to do, and unread they may show anything.
+   */
+  private async coverFor(mask: ValueMask, candidates: readonly Candidate[]) {
+    if (!this.seen) return undefined;
+    const opaque = opaqueBoxes(this.seen);
+    const checked = await this.scan.works();
+    if (opaque.length > 0) {
+      const what = checked ? "sent, checked by OCR only" : "covered, there is no OCR to check them";
+      this.logger.warn(`drawn areas in the picture: ${what}`, { areas: opaque.length });
+    }
+    const read = [...candidates, ...(this.latest?.candidates ?? [])];
+    return [
+      ...privateBoxes(this.seen, mask),
+      ...(checked ? [] : opaque),
+      ...read.filter((c) => readsValue(c, mask)).map((c) => c.box),
+    ];
   }
 
   /** Forget the cached frame (the page changed and DOM perception works again). */
@@ -110,7 +156,9 @@ export class VisionSession {
     const perceiver = await this.perceiver;
     if (!perceiver || !this.page) return undefined;
     try {
-      this.latest = await perceiver.perceiveMarked(this.page, signal);
+      this.seen = undefined;
+      const page = this.mask ? watched(this.page, (seen) => void (this.seen = seen)) : this.page;
+      this.latest = await perceiver.perceiveMarked(page, signal);
       this.scanned = new Set();
       return this.latest;
     } catch (error) {

@@ -1,7 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Page } from "playwright";
 import type { Logger } from "@desirepath/decision";
+import type { ValueMask } from "./script/ValueMask.js";
+import { type Seen, opaqueBoxes, privateBoxes, watched } from "./vision/PrivateCover.js";
 import { COLLECT_LABELLED_BOXES, LabelledBoxesSchema } from "./datasetScript.js";
 
 export type DatasetOptions = {
@@ -10,6 +13,8 @@ export type DatasetOptions = {
   dir: string;
   runId: string;
   logger: Logger;
+  /** Values the stored pictures must not show. */
+  mask?: ValueMask;
 };
 
 /**
@@ -30,7 +35,7 @@ export class DatasetRecorder {
       await mkdir(dir, { recursive: true });
       const name = `step-${String(step).padStart(3, "0")}`;
       const boxes = LabelledBoxesSchema.parse(await this.page.evaluate(COLLECT_LABELLED_BOXES));
-      const png = await this.page.screenshot({ type: "png" });
+      const png = await this.picture();
       await writeFile(join(dir, `${name}.png`), png);
       await writeFile(join(dir, `${name}.json`), JSON.stringify(boxes, null, 2));
       return true;
@@ -38,5 +43,19 @@ export class DatasetRecorder {
       this.options.logger.warn("dataset capture failed", { error: String(error) });
       return false;
     }
+  }
+
+  /** Painted over wherever a value is or may be: nobody can look at what a drawing shows. */
+  private async picture(): Promise<Uint8Array> {
+    const { mask } = this.options;
+    if (!mask || mask.empty) return this.page.screenshot({ type: "png" });
+    const looks: Seen[] = [];
+    const png = await watched(this.page, (look) => looks.push(look)).screenshot();
+    const [seen] = looks;
+    if (!seen) throw new Error("the picture could show the value of a variable");
+    const cover = [...privateBoxes(seen, mask), ...opaqueBoxes(seen)];
+    const scale = z.number().parse(await this.page.evaluate("window.devicePixelRatio"));
+    const { markScreenshot } = await import("@desirepath/vision");
+    return (await markScreenshot(png, [], { cover, scale, maxEdge: Infinity })).png;
   }
 }

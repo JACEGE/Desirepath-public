@@ -56,6 +56,10 @@ export class NavigationGraph {
     return this.edges.get(key);
   }
 
+  durationsOf(key: TransitionKey): readonly number[] {
+    return this.durations.get(key) ?? [];
+  }
+
   outgoing(from: StateFingerprint): Transition[] {
     const keys = this.out.get(stateKey(from)) ?? [];
     return keys.flatMap((k) => {

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Profile</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 12px;
+        font: 14px sans-serif;
+      }
+      /* Room above every control, so that its number in a marked picture covers nothing else. */
+      label,
+      #home > * {
+        display: block;
+        margin: 26px 0 0;
+      }
+      x-sesame {
+        display: block;
+        width: 200px;
+        height: 40px;
+        margin: 0;
+        cursor: pointer;
+      }
+      #badge {
+        position: absolute;
+        left: 700px;
+        top: 200px;
+      }
+      #frame {
+        position: absolute;
+        left: 700px;
+        top: 20px;
+        width: 400px;
+        height: 150px;
+        border: 3px solid #999;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Everything with data-private shows a value once the form was saved. -->
+    <form id="form">
+      <label>First name <input id="first" data-private /></label>
+      <label>Email <input id="email" data-private /></label>
+      <label>Password <input id="password" type="password" data-private /></label>
+      <label>Card <input id="card" data-private /></label>
+      <button type="button" id="save">Keep profile</button>
+    </form>
+    <section id="home" hidden>
+      <p><span id="hello" data-private></span></p>
+      <p>Card <span id="c1" data-private></span><b id="c2" data-private></b></p>
+      <p><a href="#list" id="list" data-private></a></p>
+      <p id="listed"></p>
+      <button type="button" id="wishes">Things I want</button>
+      <p id="wished"></p>
+      <label>Nickname <input id="nick" /></label>
+      <x-badge></x-badge>
+      <x-sesame></x-sesame>
+      <canvas id="canvas" width="300" height="60"></canvas>
+    </section>
+    <iframe id="frame" src="private-frame.html" title="Card holder"></iframe>
+    <script>
+      const by = (id) => document.getElementById(id);
+      customElements.define(
+        "x-badge",
+        class extends HTMLElement {
+          connectedCallback() {
+            this.attachShadow({ mode: "open" }).innerHTML =
+              '<p><span id="badge" data-private>nobody</span></p>';
+          }
+        },
+      );
+      customElements.define(
+        "x-sesame",
+        class extends HTMLElement {
+          connectedCallback() {
+            const root = this.attachShadow({ mode: "closed" });
+            root.innerHTML = '<div style="background:#cde;height:40px">Open sesame</div>';
+            this.addEventListener("click", () => {
+              by("listed").textContent = "The cave is open.";
+            });
+          }
+        },
+      );
+      by("save").addEventListener("click", () => {
+        const [first, email, card] = ["first", "email", "card"].map((id) => by(id).value);
+        by("form")
+          .querySelectorAll("label")
+          .forEach((l) => (l.hidden = false));
+        by("save").hidden = true;
+        by("home").hidden = false;
+        by("hello").textContent = "Signed in as " + first.toUpperCase();
+        by("c1").textContent = card.slice(0, 6);
+        by("c2").textContent = card.slice(6);
+        by("list").textContent = first + "'s list";
+        document.querySelector("x-badge").shadowRoot.getElementById("badge").textContent = email;
+        by("frame").contentWindow.postMessage({ first, card }, "*");
+        by("canvas").getContext("2d").fillText(email, 10, 30);
+        document.title = "Profile of " + first;
+        history.pushState(null, "", "?user=" + encodeURIComponent(email));
+      });
+      by("list").addEventListener("click", (e) => {
+        e.preventDefault();
+        by("listed").textContent = "Three entries.";
+      });
+      by("wishes").addEventListener("click", () => {
+        by("wished").textContent = "Nothing yet.";
+      });
+    </script>
+  </body>
+</html>

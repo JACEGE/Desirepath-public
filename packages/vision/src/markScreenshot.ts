@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import type { Candidate, MarkedScreenshot } from "@desirepath/core";
+import type { Box, Candidate, MarkedScreenshot } from "@desirepath/core";
 
 export type MarkOptions = {
   /** Screenshot pixels per candidate-box unit (device pixel ratio), default 1. */
@@ -10,20 +10,31 @@ export type MarkOptions = {
    * pixel size in what the model actually sees instead of being shrunk with the page.
    */
   maxEdge?: number;
+  /** Areas (in candidate-box units) painted over before the marks are drawn. */
+  cover?: readonly Box[];
 };
+
+/** Painted beyond the edge of a covered area, in output pixels: letters stick out, and shrinking blurs. */
+const COVER_MARGIN = 4;
 
 const DEFAULT_MAX_EDGE = 1568;
 const FONT_SIZE = 16;
 
 const COLORS = ["#e6194b", "#3cb44b", "#0082c8", "#f58231", "#911eb4", "#008080", "#aa6e28"];
 
+function coverRect({ x, y, w, h }: Box, scale: number): string {
+  const [left, top] = [x * scale - COVER_MARGIN, y * scale - COVER_MARGIN];
+  const [width, height] = [w * scale + 2 * COVER_MARGIN, h * scale + 2 * COVER_MARGIN];
+  return `<rect x="${left}" y="${top}" width="${width}" height="${height}" fill="#000"/>`;
+}
+
 function svgOverlay(
-  candidates: readonly Candidate[],
-  width: number,
-  height: number,
+  drawn: { candidates: readonly Candidate[]; cover: readonly Box[] },
+  { width, height }: { width: number; height: number },
   scale: number,
 ) {
-  const parts: string[] = [];
+  const { candidates } = drawn;
+  const parts = drawn.cover.map((box) => coverRect(box, scale));
   candidates.forEach((c, i) => {
     const color = COLORS[i % COLORS.length] ?? "#e6194b";
     const x = c.box.x * scale;
@@ -62,7 +73,11 @@ export async function markScreenshot(
   const shrink = Math.min(1, (options.maxEdge ?? DEFAULT_MAX_EDGE) / Math.max(width, height));
   const outW = Math.round(width * shrink);
   const outH = Math.round(height * shrink);
-  const overlay = svgOverlay(candidates, outW, outH, (options.scale ?? 1) * shrink);
+  const overlay = svgOverlay(
+    { candidates, cover: options.cover ?? [] },
+    { width: outW, height: outH },
+    (options.scale ?? 1) * shrink,
+  );
   const base = shrink < 1 ? sharp(png).resize(outW, outH) : sharp(png);
   const out = await base
     .composite([{ input: overlay }])

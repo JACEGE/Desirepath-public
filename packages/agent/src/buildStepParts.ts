@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "playwright";
 import { silentLogger } from "@desirepath/decision";
-import type { SqliteGraphStore } from "@desirepath/memory";
 import type { AgentDeps } from "./AgentDeps.js";
 import type { AgentConfig } from "./config.js";
 import { buildPerceiver } from "./buildPerceiver.js";
@@ -10,13 +9,15 @@ import { DatasetRecorder } from "./DatasetRecorder.js";
 import type { RunCollectors } from "./RunCollectors.js";
 import { StateObserver } from "./StateObserver.js";
 import { TraceRecorder } from "./TraceRecorder.js";
+import { placeholderMask } from "./privacy/privateDeps.js";
+import type { RunStore } from "./privacy/PrivateStore.js";
 
 /** What both model-driven loops (plan phase and cascade) are wired from. */
 export type LoopWiring = {
   page: Page;
   config: AgentConfig;
   deps: AgentDeps;
-  store: SqliteGraphStore;
+  store: RunStore;
   goal: string;
   /** The goal text as the user wrote it. */
   task: string;
@@ -37,6 +38,7 @@ export function buildStepParts(args: LoopWiring, options: { hybrid: boolean }) {
       dir: config.datasetDir,
       runId: config.runId ?? randomUUID(),
       logger,
+      mask: placeholderMask(config.variables),
     }),
   };
 }

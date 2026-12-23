@@ -1,6 +1,5 @@
 import type { Page } from "playwright";
 import { silentLogger } from "@desirepath/decision";
-import type { SqliteGraphStore } from "@desirepath/memory";
 import type { AgentDeps } from "./AgentDeps.js";
 import type { AgentConfig } from "./config.js";
 import { EdgeRunner } from "./EdgeRunner.js";
@@ -11,13 +10,14 @@ import type { ClickGate } from "./ClickGate.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
 import { buildPerceiver } from "./buildPerceiver.js";
 import { buildStepActor } from "./buildStepActor.js";
+import type { RunStore } from "./privacy/PrivateStore.js";
 
 /** The per-run recovery policy, or undefined when recovery is off. Call at run start (captures the entry URL). */
 export function buildRecovery(args: {
   page: Page;
   config: AgentConfig;
   deps: AgentDeps;
-  store: SqliteGraphStore;
+  store: RunStore;
   urls: StateUrlLog;
   gate: ClickGate;
 }): RecoveryPolicy | undefined {

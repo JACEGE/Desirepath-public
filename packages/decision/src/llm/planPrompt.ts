@@ -52,6 +52,9 @@ const UNLISTED = `Note: some controls of this page cannot be listed (drawn on a 
 When the next control should be on this page but is not listed, plan it by the name the task or page gives it.
 `;
 
+const HIDDEN = `Note: %NAME% in the task or on the page stands for the hidden value of that variable.
+`;
+
 /** Page content must not be able to close its own data section. */
 function untag(text: string): string {
   return text.replace(/<\/?page>/gi, "");
@@ -78,5 +81,6 @@ export function planUserText(args: {
     ...args.shown.map(describeElement),
   ].join("\n");
   const variables = variableNames.join(", ") || "(none)";
-  return `Task: ${task}\nVariables: ${variables}\n${historyText(history)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
+  const hidden = variableNames.some((name) => `${task}\n${content}`.includes(`%${name}%`));
+  return `Task: ${task}\nVariables: ${variables}\n${hidden ? HIDDEN : ""}${historyText(history)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
 }

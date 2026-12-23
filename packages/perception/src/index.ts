@@ -12,4 +12,5 @@ export {
   type InspectedElement,
   InspectedElementSchema,
 } from "./inspectElement.js";
+export { collectShown, type ShownDocument } from "./shownText.js";
 export { findTagged } from "./tagged.js";

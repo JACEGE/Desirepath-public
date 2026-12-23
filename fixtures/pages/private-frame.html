@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Card holder</title>
+  </head>
+  <body>
+    <p>Card holder: <span id="holder" data-private>nobody</span></p>
+    <label>Number <input id="number" data-private /></label>
+    <script>
+      addEventListener("message", (e) => {
+        document.getElementById("holder").textContent = e.data.first;
+        document.getElementById("number").value = e.data.card;
+      });
+    </script>
+  </body>
+</html>

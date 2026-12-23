@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import {
   OperationAbortedError,
+  type Box,
   type Candidate,
   type MarkedScreenshot,
   type PageHandle,
@@ -70,8 +71,15 @@ export class VisionPerceiver implements Perceiver {
     return { candidates, screenshot, source: { png, scale }, frame: await frameSignature(png) };
   }
 
-  /** Redraws the marks for exactly `candidates` (numbered 1..n in this order) on the same capture. */
-  remark(source: VisionSource, candidates: readonly Candidate[]): Promise<MarkedScreenshot> {
-    return markScreenshot(source.png, candidates, { scale: source.scale });
+  /**
+   * Redraws the marks for exactly `candidates` (numbered 1..n in this order) on the same capture, over
+   * the areas in `cover` painted black.
+   */
+  remark(
+    source: VisionSource,
+    candidates: readonly Candidate[],
+    cover: readonly Box[] = [],
+  ): Promise<MarkedScreenshot> {
+    return markScreenshot(source.png, candidates, { scale: source.scale, cover });
   }
 }

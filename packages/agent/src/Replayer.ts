@@ -7,15 +7,11 @@ import {
   transitionKey,
 } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
-import {
-  goalSelfLoops,
-  type NavigationGraph,
-  type RoutePlanner,
-  type SqliteGraphStore,
-} from "@desirepath/memory";
+import { goalSelfLoops, type NavigationGraph, type RoutePlanner } from "@desirepath/memory";
 import { type EdgeRun, EdgeRunner } from "./EdgeRunner.js";
 import { isVisualEdge } from "./replayTarget.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
+import type { RunStore } from "./privacy/PrivateStore.js";
 
 export type ReplayOutcome = {
   /** success: a goal target state was reached; handoff: continue with the cascade; denied: stop. */
@@ -31,7 +27,7 @@ export type ReplayOutcome = {
 export type ReplayerOptions = {
   graph: NavigationGraph;
   planner: Pick<RoutePlanner, "plan">;
-  store: Pick<SqliteGraphStore, "recordOutcome" | "upsertTransition">;
+  store: Pick<RunStore, "recordOutcome" | "upsertTransition">;
   observer: Pick<StateObserver, "observe" | "enrich">;
   runner: EdgeRunner;
   maxReplans: number;

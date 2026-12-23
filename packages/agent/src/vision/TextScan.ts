@@ -23,6 +23,11 @@ export class TextScan {
     return this.load !== undefined;
   }
 
+  /** Whether the reader has really been reading: loaded, and not failed since. */
+  async works(): Promise<boolean> {
+    return (await this.reader) !== undefined;
+  }
+
   /** Visible text per candidate id for the given visual candidates (empty when OCR is off or failed). */
   async read(
     frame: VisionFrame,

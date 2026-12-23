@@ -12,6 +12,7 @@ import { type Harness, startHarness } from "./testing/harness.js";
 import { throwingDeps } from "./testing/throwingDeps.js";
 import { toTransition } from "./toTransition.js";
 import { TraceRecorder } from "./TraceRecorder.js";
+import { Privacy } from "./privacy/Privacy.js";
 
 let h: Harness;
 beforeAll(async () => {
@@ -38,7 +39,11 @@ async function learn(page: Page, store: SqliteGraphStore): Promise<Transition[]>
     timeouts: { actionMs: 5000, settleMs: 5000 },
     logger: silentLogger,
   });
-  const trace = new TraceRecorder({ store, goal, logger: silentLogger });
+  const trace = new TraceRecorder({
+    store: new Privacy({}, undefined).store(store),
+    goal,
+    logger: silentLogger,
+  });
   const signal = new AbortController().signal;
   let from = await observer.observe(signal);
   for (const literal of ITEMS) {

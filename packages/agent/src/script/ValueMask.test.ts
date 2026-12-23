@@ -36,4 +36,42 @@ describe("ValueMask", () => {
       }
     }
   });
+
+  it("hides a value that is only partly encoded, written without accents, or with its outer signs", () => {
+    const more = new ValueMask({
+      email: "me+x@example.com",
+      name: "José Müller",
+      pw: "!!s3cret!!??!!x!",
+    });
+    expect(more.text("?m=me+x%40example.com&n=jos%C3%A9-m%C3%BCller")).toBe("?m=$email&n=$name");
+    expect(more.text("/jose-muller and Jose\u0301 Mu\u0308ller")).toBe("/$name and $name");
+    expect(more.text("is !!s3cret!!??!!x! ok")).toBe("is $pw ok");
+  });
+
+  it("hides the beginning of a value where a long text was cut off", () => {
+    const long = `${"word ".repeat(12)}contact me+x@exam`;
+    expect(mask.text(long)).toMatch(/contact \$email$/);
+    expect(mask.text("contact me+x@exam")).toBe("contact me+x@exam");
+  });
+
+  it("leaves one or two characters alone unless the variable is a secret by its name", () => {
+    const short = new ValueMask({ guests: "2", country: "DE", pin: "7", cvc: "12" });
+    expect(short.text("2 rooms, casa de 7, 12")).toBe("2 rooms, casa de $pin, $cvc");
+    expect(short.field("2")).not.toBe("2");
+  });
+
+  it("keeps names it has put in, and turns them back into values", () => {
+    const own = new ValueMask({ name: "Name", email: "a@b.cd", user: "email" }, (n) => `%${n}%`);
+    const shown = own.text("Name's mail a@b.cd, email");
+    expect(shown).toBe("%name%'s mail %email%, %user%");
+    expect(own.text(shown)).toBe(shown);
+    expect(own.reveal(shown)).toBe("Name's mail a@b.cd, email");
+    expect(own.reveal("%other% costs $20, $name")).toBe("%other% costs $20, Name");
+    expect(own.named("$email")).toBe("email");
+    expect(own.named("$email x")).toBeUndefined();
+  });
+
+  it("says where a value stands, also when it is spread out", () => {
+    expect(mask.spans("a 4242 4242 4242 4242 b $card")).toEqual([{ start: 2, end: 21 }]);
+  });
 });

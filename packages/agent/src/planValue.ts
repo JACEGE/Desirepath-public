@@ -1,5 +1,6 @@
 import type { PlanStep } from "@desirepath/core";
 import { placeholderFor } from "@desirepath/decision";
+import { ValueMask } from "./script/ValueMask.js";
 
 export type PlannedValue = {
   /** What gets typed. */
@@ -12,16 +13,10 @@ export type PlannedValue = {
   typed?: string;
 };
 
-/** Short values would match by accident ("a"), so containment needs a few characters. */
-const MIN_CONTAINED = 4;
-
 function holdsSecret(text: string, variables: Readonly<Record<string, string>>): boolean {
   const lower = text.toLowerCase();
-  return Object.values(variables).some((value) => {
-    const secret = value.toLowerCase();
-    if (secret === "") return false;
-    return lower === secret || (secret.length >= MIN_CONTAINED && lower.includes(secret));
-  });
+  const whole = Object.values(variables).some((v) => v !== "" && v.toLowerCase() === lower);
+  return whole || new ValueMask(variables).holds(text);
 }
 
 /** The value of a fill/select step, or null when the plan gives none that can be used. */

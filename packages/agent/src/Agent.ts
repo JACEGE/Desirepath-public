@@ -1,6 +1,5 @@
 import type { Page } from "playwright";
 import { OperationAbortedError } from "@desirepath/core";
-import { type Logger, silentLogger } from "@desirepath/decision";
 import { RuleBasedGoalNormalizer, SqliteGraphStore } from "@desirepath/memory";
 import type { AgentDeps } from "./AgentDeps.js";
 import { type AgentConfig, type AgentConfigInput, parseAgentConfig } from "./config.js";
@@ -13,12 +12,13 @@ import { buildRecovery } from "./buildRecovery.js";
 import { RunOrchestrator } from "./RunOrchestrator.js";
 import { withLimits } from "./abort.js";
 import { HumanCheckError } from "./humanCheck.js";
+import { Privacy } from "./privacy/Privacy.js";
 
 export class Agent {
   private readonly config: AgentConfig;
   private readonly store: SqliteGraphStore;
   private readonly ownsStore: boolean;
-  private readonly logger: Logger;
+  private readonly privacy: Privacy;
 
   constructor(
     private readonly page: Page,
@@ -26,7 +26,7 @@ export class Agent {
     private readonly deps: AgentDeps,
   ) {
     this.config = parseAgentConfig(config);
-    this.logger = deps.logger ?? silentLogger;
+    this.privacy = new Privacy(this.config.variables, deps.logger);
     this.ownsStore = deps.store === undefined;
     this.store = deps.store ?? new SqliteGraphStore(this.config.dbPath);
   }
@@ -48,22 +48,25 @@ export class Agent {
   ): Promise<RunResult> {
     const startedAt = performance.now();
     const normalizer = this.deps.goalNormalizer ?? new RuleBasedGoalNormalizer();
-    const goal = await normalizer.normalize(goalText);
+    const goal = await normalizer.normalize(this.privacy.goal(goalText));
     const limit = AbortSignal.timeout(this.config.timeouts.runMs);
     const signal = options.signal ? AbortSignal.any([limit, options.signal]) : limit;
-    const { page, config, deps, store } = this;
-    const collect = createCollectors({ confirm: deps.confirm, logger: this.logger });
+    const { page, config, privacy } = this;
+    const { logger } = privacy;
+    const deps = privacy.deps(this.deps);
+    const store = privacy.store(this.store);
+    const collect = createCollectors({ confirm: deps.confirm, logger });
     const { urls, clock, gate } = collect;
     const wiring = { page, config, deps, store, goal, task: goalText, collect };
     const orchestrator = new RunOrchestrator({
-      logger: this.logger,
+      logger,
       replayer: buildReplayer({ page, config, deps, store, collect }),
       loop: (g, s, start, attempt) =>
         buildLoop({ ...wiring, escalated: attempt > 0 }).run(g, s, start),
       recovery: buildRecovery({ page, config, deps, store, urls, gate }),
     });
     const finish = (outcome: RunOutcome) =>
-      finishRun(outcome, { goal, startedAt, store, urls, clock, config, logger: this.logger });
+      finishRun(privacy.outcome(outcome), { goal, startedAt, store, urls, clock, config, logger });
     try {
       const outcome = await withLimits(
         orchestrator.run(goal, signal, mode),
@@ -75,7 +78,7 @@ export class Agent {
       );
     } catch (error) {
       if (error instanceof OperationAbortedError) {
-        this.logger.warn("run aborted", { reason: error.message });
+        logger.warn("run aborted", { reason: error.message });
         return await finish({
           success: false,
           steps: 0,
@@ -85,7 +88,7 @@ export class Agent {
           ...(error instanceof HumanCheckError ? { humanCheck: true as const } : {}),
         });
       }
-      throw error;
+      throw privacy.error(error);
     }
   }
 

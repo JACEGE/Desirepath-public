@@ -1,15 +1,16 @@
 import type { DecidedBy } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
-import { deriveShortcuts, dropAmbiguousUrls, type SqliteGraphStore } from "@desirepath/memory";
+import { deriveShortcuts, dropAmbiguousUrls } from "@desirepath/memory";
 import type { AgentConfig } from "./config.js";
 import type { RunMetrics, RunOutcome, RunResult } from "./RunResult.js";
 import type { StepClock } from "./StepClock.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
+import type { RunStore } from "./privacy/PrivateStore.js";
 
 export type FinishContext = {
   goal: string;
   startedAt: number;
-  store: SqliteGraphStore;
+  store: RunStore;
   urls: StateUrlLog;
   clock: Pick<StepClock, "laps">;
   config: Pick<AgentConfig, "shortcuts">;

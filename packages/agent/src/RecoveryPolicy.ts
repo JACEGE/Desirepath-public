@@ -1,12 +1,13 @@
 import { type Goal, type Transition, transitionKey } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
-import { RoutePlanner, type SqliteGraphStore, stateKey } from "@desirepath/memory";
+import { RoutePlanner, stateKey } from "@desirepath/memory";
 import type { LoopStart } from "./StepLoop.js";
 import type { LoopOutcome } from "./RunResult.js";
 import type { RecoveryNavigator } from "./RecoveryNavigator.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
 import { avoidKey } from "./candidateKeys.js";
 import { type RecoveryTarget, recoveryTargets } from "./recoveryTargets.js";
+import type { RunStore } from "./privacy/PrivateStore.js";
 
 export type RecoveryPolicyOptions = {
   maxAttempts: number;
@@ -16,7 +17,7 @@ export type RecoveryPolicyOptions = {
   entryUrl: string;
   urls: Pick<StateUrlLog, "urlOf">;
   navigator: Pick<RecoveryNavigator, "goTo">;
-  store: Pick<SqliteGraphStore, "loadGraph" | "recordOutcome">;
+  store: Pick<RunStore, "loadGraph" | "recordOutcome">;
   logger: Logger;
 };
 
