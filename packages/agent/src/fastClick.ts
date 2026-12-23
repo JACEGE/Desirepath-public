@@ -1,4 +1,6 @@
 import type { Locator } from "playwright";
+import { ActionError } from "./ActionError.js";
+import { coveredBy } from "./coveredBy.js";
 
 /** What `reveal` found after scrolling the element into view. */
 export type Reveal = "ok" | "covered" | "busy" | "label";
@@ -44,6 +46,8 @@ export async function reveal(target: Locator, timeout: number): Promise<Reveal> 
 
 /** How long a covered element is given to uncover itself (a closing spinner) before the step fails. */
 const COVERED_WAIT_MS = 1500;
+/** Of an action's time: the rest is left to find out why the click did not go through. */
+const PATIENT_SHARE = 0.85;
 
 /**
  * Clicks quickly when the element is revealed and ready (skips Playwright's ~30 ms of actionability
@@ -55,13 +59,26 @@ export async function clickFast(
   timeout: number,
   options: { framed?: boolean } = {},
 ): Promise<void> {
+  try {
+    await clickWhenReady(target, timeout, options);
+  } catch (error) {
+    const covered = await coveredBy(target);
+    throw covered === undefined ? error : new ActionError(covered);
+  }
+}
+
+async function clickWhenReady(
+  target: Locator,
+  timeout: number,
+  options: { framed?: boolean },
+): Promise<void> {
   const state = await reveal(target, timeout);
   if (state === "label") return clickLabel(target, timeout);
   // In a frame the fast path cannot see what the parent document puts over it; Playwright can.
   if (state === "ok" && !options.framed) await target.click({ force: true, timeout });
   else
     await target.click({
-      timeout: state === "covered" ? Math.min(timeout, COVERED_WAIT_MS) : timeout,
+      timeout: state === "covered" ? Math.min(timeout, COVERED_WAIT_MS) : timeout * PATIENT_SHARE,
     });
 }
 
@@ -77,6 +94,6 @@ async function clickLabel(target: Locator, timeout: number): Promise<void> {
 /** Scrolls an input into view for typing; a covered one fails fast (a user could not reach it). */
 export async function revealForInput(target: Locator, timeout: number): Promise<void> {
   if ((await reveal(target, timeout)) === "covered") {
-    throw new Error("element is covered after scrolling it into view");
+    throw new ActionError((await coveredBy(target)) ?? "is covered by something else");
   }
 }

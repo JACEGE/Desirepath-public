@@ -35,6 +35,8 @@ export type PlanStepArgs = {
   onMissing?: Search["onMissing"];
 };
 
+export const MISSING = "is not on the page";
+
 const onElement = (step: PlanStep): step is ElementStep =>
   step.kind !== "back" && step.kind !== "open";
 
@@ -54,11 +56,11 @@ export class PlanStepRunner {
     if (!onElement(step)) return this.browser(args, signal);
     const { planned, guard, onMissing } = args;
     const search = { step, planned, current: args.current, guard, onMissing };
-    const { current, target } = await this.parts.locator.find(search, signal);
+    const { current, target, why } = await this.parts.locator.find(search, signal);
     const here = { ...args, current };
     if (!target) {
       const sought = { role: "element", name: step.target, locator: "" };
-      return this.refuse(here, { kind: step.kind, candidate: sought }, "is not on the page");
+      return this.refuse(here, { kind: step.kind, candidate: sought }, why ?? MISSING);
     }
     return this.act(here, step, target, signal);
   }
@@ -96,14 +98,30 @@ export class PlanStepRunner {
       signal,
     );
     if (!acted.ok) {
-      // The error text may quote the typed value, so it is not passed on.
-      guard.block(current, candidate);
-      return this.refuse(args, entry, "failed");
+      return this.failed(args, entry, acted.why, signal);
     }
     // Typing the same value again changes nothing visible; the next step may still need it.
     const follow = acted.progress || step.kind === "fill" || step.kind === "select";
     if (!follow) guard.block(current, candidate);
     return { kind: "acted", observation: acted.to, progress: acted.progress, follow };
+  }
+
+  private async failed(
+    args: PlanStepArgs,
+    entry: {
+      kind: ElementStep["kind"];
+      candidate: Candidate;
+      resolved: ResolvedAction | undefined;
+    },
+    why: string | undefined,
+    signal: AbortSignal,
+  ): Promise<PlanStepResult> {
+    // A step whose cause is known works once that is dealt with, on a page that looks the same.
+    if (why === undefined) args.guard.block(args.current, entry.candidate);
+    // What came in the way is new on the page, and the next plan has to see it.
+    const current = await this.parts.observer.observe(signal);
+    // The error itself may quote the typed value, so it is not passed on.
+    return this.refuse({ ...args, current }, entry, why ?? "failed");
   }
 
   /** The effect of a click on pixels only shows in pixels. */
@@ -132,7 +150,7 @@ export class PlanStepRunner {
     entry: Parameters<RunHistory["fail"]>[0],
     why: string,
   ): PlanStepResult {
-    args.guard.history.fail(entry);
+    args.guard.history.fail(entry, why === "failed" ? undefined : why);
     return { ...replan(`"${args.step.target}" ${why}`), observation: args.current };
   }
 

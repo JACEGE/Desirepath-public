@@ -23,7 +23,10 @@ function fieldState(c: Candidate): Omit<NonNullable<Candidate["status"]>, "offsc
  */
 export function statusSignature(observation: Observation): string {
   return observation.candidates
-    .map((c) => `${c.role}|${c.name}|${JSON.stringify(fieldState(c))}`)
+    .map(
+      (c) =>
+        `${c.role}|${c.name}|${JSON.stringify(fieldState(c))}|${c.options?.chosen?.text ?? ""}`,
+    )
     .sort()
     .join("\n");
 }

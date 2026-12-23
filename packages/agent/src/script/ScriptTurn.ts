@@ -4,7 +4,7 @@ import type { RunHistory } from "../RunHistory.js";
 import type { LoopOutcome } from "../RunResult.js";
 import type { Observation } from "../StateObserver.js";
 import type { TraceRecorder } from "../TraceRecorder.js";
-import { pageOutline } from "./pageOutline.js";
+import { formatNotes, pageOutline } from "./pageOutline.js";
 import type { ScriptRun, ScriptRunner } from "./ScriptRunner.js";
 import type { ScriptStepParts } from "./ScriptStep.js";
 
@@ -121,9 +121,13 @@ export class ScriptTurn {
       task,
       trouble: mask.text(args.trouble),
       url: mask.text(now.final.url),
-      outline,
+      outline: outline + formatNotes(now.final.candidates, mask),
       variableNames: Object.keys(variables),
-      history: args.history.recent().map((h) => ({ ...h, name: mask.text(h.name) })),
+      history: args.history.recent().map((h) => ({
+        ...h,
+        name: mask.text(h.name),
+        ...(h.context === undefined ? {} : { context: mask.text(h.context) }),
+      })),
       attempts: now.attempts,
     };
     try {

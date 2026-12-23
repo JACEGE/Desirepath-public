@@ -89,6 +89,8 @@ export function selectCandidates(req: SelectionRequest): Selection {
   const at = (i: number): Candidate => candidates[i] as Candidate;
   const group = Math.floor(limit * GROUP_SHARE);
   const inOrder = candidates.map((_, index) => index);
+  // What lies over the page may have to go first, and it is often the last thing in the document.
+  take(inOrder, group, (i) => at(i).landmark === "dialog");
   take(byRelevance, Math.ceil(limit * RELEVANCE_SHARE), (i) => (scores[i] ?? 0) > 0);
   take(inOrder, group, (i) => isControl(at(i)));
   take(inOrder, group, (i) => isLandmark(at(i)));

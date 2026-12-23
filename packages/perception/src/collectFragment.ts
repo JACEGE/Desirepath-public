@@ -7,7 +7,7 @@
 export const COLLECT_FRAGMENT = String.raw`
 var INTERACTIVE = {button:1,link:1,textbox:1,searchbox:1,combobox:1,listbox:1,checkbox:1,radio:1,tab:1,menuitem:1,menuitemcheckbox:1,menuitemradio:1,switch:1,option:1,slider:1,spinbutton:1,treeitem:1};
 var FROM_CONTENT = {button:1,link:1,tab:1,menuitem:1,menuitemcheckbox:1,menuitemradio:1,option:1,checkbox:1,radio:1,switch:1,treeitem:1,generic:1};
-var SELECTOR = 'button,a[href],area[href],input,select,textarea,[role],[contenteditable],[onclick],[tabindex]';
+var SELECTOR = 'button,a[href],area[href],input,select,textarea,summary,[role],[contenteditable],[onclick],[tabindex]';
 /** Every element of a tree in DOM order, then those of the open shadow roots in it: the order in
  * which Playwright counts matches (nth). */
 function deepElements(root) {
@@ -31,15 +31,19 @@ function implicitRole(el) {
   if (tag === 'select') return (el.multiple || el.size > 1) ? 'listbox' : 'combobox';
   if (tag === 'textarea') return 'textbox';
   if (tag === 'input') {
-    var t = (el.getAttribute('type') || 'text').toLowerCase();
+    // The property, not the attribute: a type the browser does not know is a text field.
+    var t = el.type;
     if (t === 'button' || t === 'submit' || t === 'reset' || t === 'image') return 'button';
     if (t === 'checkbox' || t === 'radio') return t;
     if (t === 'range') return 'slider';
     if (t === 'number') return 'spinbutton';
     if (t === 'search') return el.hasAttribute('list') ? 'combobox' : 'searchbox';
-    if (t === 'text' || t === 'email' || t === 'tel' || t === 'url' || t === 'password') return el.hasAttribute('list') ? 'combobox' : 'textbox';
-    return null;
+    if (t === 'text' || t === 'email' || t === 'tel' || t === 'url') return el.hasAttribute('list') ? 'combobox' : 'textbox';
+    // password, date, time, datetime-local, month, week and color: what Playwright calls them, too.
+    return 'textbox';
   }
+  // No role of its own that a locator could use, but it opens and closes its <details>.
+  if (tag === 'summary' && el.parentElement && el.parentElement.tagName === 'DETAILS') return 'generic';
   var ce = el.getAttribute('contenteditable');
   if (ce !== null && ce !== 'false') return 'textbox';
   return null;
@@ -56,6 +60,7 @@ function roleOf(el) {
 function isEditorBody(el) { return el === document.body && el.isContentEditable; }
 function actionsOf(el, role) {
   if (el.tagName === 'SELECT') return ['select'];
+  if (el.tagName === 'INPUT' && el.type === 'range') return ['fill'];
   if (role === 'textbox' || role === 'searchbox' || role === 'spinbutton') return ['fill'];
   if (role === 'combobox') return el.tagName === 'INPUT' ? ['fill'] : ['click'];
   return ['click'];
@@ -113,20 +118,23 @@ function statusOf(el, role, offscreen) {
   if (el.tagName === 'SELECT') st.hasSelection = el.selectedIndex >= 0 && el.value !== '';
   else if (role === 'textbox' || role === 'searchbox' || role === 'spinbutton' || (role === 'combobox' && el.tagName === 'INPUT')) {
     var text = el.isContentEditable && !('value' in el) ? el.textContent : el.value;
-    st.filled = !!text && text.trim() !== '';
+    // A color field always holds one, chosen or not.
+    if (el.type !== 'color') st.filled = !!text && text.trim() !== '';
   }
   if (role === 'checkbox' || role === 'radio' || role === 'switch' || role === 'menuitemcheckbox' || role === 'menuitemradio') {
     st.checked = typeof el.checked === 'boolean' ? el.checked : el.getAttribute('aria-checked') === 'true';
   }
   var ex = el.getAttribute('aria-expanded');
   if (ex === 'true' || ex === 'false') st.expanded = ex === 'true';
+  else if (el.tagName === 'SUMMARY' && el.parentElement) st.expanded = el.parentElement.open === true;
   if (el.disabled === true || el.getAttribute('aria-disabled') === 'true') st.disabled = true;
   return st;
 }
 function collectElements() {
   var out = [];
   deepElements(document).forEach(function (el) {
-    if (el.tagName === 'INPUT' && el.type === 'hidden') return;
+    // A file field opens the system's file dialog, which nobody here can (or should) operate.
+    if (el.tagName === 'INPUT' && (el.type === 'hidden' || el.type === 'file')) return;
     var role = el.matches(SELECTOR) ? roleOf(el) : null;
     if (!role && isEditorBody(el)) role = 'textbox';
     if (!role) role = scriptRole(el);

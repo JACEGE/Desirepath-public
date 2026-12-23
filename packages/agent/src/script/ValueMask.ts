@@ -1,3 +1,5 @@
+import type { SelectOptions } from "@desirepath/core";
+
 /** Values with fewer letters and digits only count as whole words: they occur in ordinary ones. */
 const MIN_INSIDE = 4;
 /** Shorter values ("2", "DE", "M") are no secret by themselves, and hiding them would blank out ordinary text. */
@@ -63,7 +65,7 @@ export type Span = { start: number; end: number };
 
 /**
  * Puts a variable's name in place of its value in every text that leaves the agent, also when the page
- * shows the value in other case, spacing or encoding. Names already put in stay as they are.
+ * shows the value in other case, spacing or encoding. Names already put in stay names.
  */
 export class ValueMask {
   private readonly known: Known[];
@@ -94,13 +96,19 @@ export class ValueMask {
     if (this.empty) return text;
     const out = text.replace(this.all, (found: string, ...groups: unknown[]) => {
       const which = this.known.findIndex((_, i) => groups[i] !== undefined);
-      return this.shownAs(which) ?? found;
+      return this.shownAs(which) ?? this.inOwnWay(found);
     });
     if (text.length < MIN_CUT) return out;
     return this.known.reduce(
       (o, k) => (k.cut ? o.replace(k.cut, () => this.show(k.name)) : o),
       out,
     );
+  }
+
+  /** `%name%` of another mask as this one writes it, so that a model reads one notation only. */
+  private inOwnWay(token: string): string {
+    const name = token.startsWith("%") ? this.named(token) : undefined;
+    return name === undefined ? token : this.show(name);
   }
 
   /** Where in the text a value stands. */
@@ -132,6 +140,17 @@ export class ValueMask {
     if (!whole) return this.text(content);
     const name = this.show(whole.name);
     return plain(whole.value) === part ? name : `(hidden: a part of ${name})`;
+  }
+
+  /** What a select shows: chosen by its code ("DE"), the option's text says the same as the value. */
+  options(options: SelectOptions): SelectOptions {
+    const { chosen, offered, more } = options;
+    const shown = offered.map((text) => this.text(text));
+    if (!chosen) return { offered: shown, more };
+    const code = chosen.value.trim().toLowerCase();
+    const whole = this.known.find((k) => k.value.trim().toLowerCase() === code);
+    const text = whole ? this.show(whole.name) : this.text(chosen.text);
+    return { chosen: { text, value: "" }, offered: shown, more };
   }
 
   holds(text: string): boolean {

@@ -24,6 +24,15 @@ describe("candidate status in prompts", () => {
 });
 
 describe("historyText labels", () => {
+  it("says which one of several equal controls it was, and why a step failed", () => {
+    const more = { kind: "click", role: "button", name: "More", context: "Rent tables" } as const;
+    const failed = { ...more, outcome: "failed", why: "is not on the page" } as const;
+    expect(historyText([{ ...more, outcome: "state changed" }, failed])).toContain(
+      `1. clicked button "More" in "Rent tables" -> state changed
+2. clicked button "More" in "Rent tables" -> failed: is not on the page`,
+    );
+  });
+
   it("shows the model's own description of a vision step next to its position", () => {
     const entry: HistoryEntry = {
       kind: "click",

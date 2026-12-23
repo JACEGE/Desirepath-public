@@ -73,6 +73,44 @@ page.ariaSnapshot()
     });
   }
 
+  it("skips what a model writes before and after its script, and adds a missing page.", () => {
+    const answer = parse(`I'll open the list first, then pick the option:
+
+\`\`\`js
+page.getByLabel("Size").click()
+getByRole("option", { name: "Large" }).click()
+\`\`\`
+This opens the list (it is a custom one) and picks "Large".`);
+    expect(answer).toMatchObject({
+      kind: "script",
+      lines: [
+        { at: [{ by: "label" }], call: { do: "click" } },
+        { at: [{ by: "role", role: "option" }], call: { do: "click" } },
+      ],
+    });
+    expect(parse("The chart is a picture.\nstuck | only a picture")).toEqual({
+      kind: "none",
+      reason: "only a picture",
+    });
+  });
+
+  for (const [name, text] of [
+    [
+      "a sentence between",
+      `page.getByText("a").click()\nNow the next.\npage.getByText("b").click()`,
+    ],
+    ["code before", `const a = page.locator("a");\npage.getByText("b").click()`],
+    ["a loop around", `for (const x of all) {\npage.getByText("b").click()\n}`],
+    ["code after", `page.getByText("b").click()\nawait browser.close()`],
+    ["another call after", `page.getByText("b").click()\nfetch("x")`],
+    ["an unknown start", `Now page.getByText("b").click()`],
+    ["two answers", `page.getByText("b").click()\nstuck | no`],
+  ] as const) {
+    it(`still refuses ${name}`, () => {
+      expect(parse(text)).toMatchObject({ kind: "refused" });
+    });
+  }
+
   it("runs nothing when only a later line is outside the language", () => {
     const answer = parse(`page.getByText("a").click()\npage.reload()`);
     expect(answer).toMatchObject({ kind: "refused", why: expect.stringContaining("line 2") });

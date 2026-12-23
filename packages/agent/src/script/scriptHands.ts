@@ -2,7 +2,11 @@ import type { ElementHandle } from "playwright";
 import type { ScriptAct } from "@desirepath/core";
 import type { InspectedElement } from "@desirepath/perception";
 import { withLimits } from "../abort.js";
+import { ActionError } from "../ActionError.js";
+import { chooseOption } from "../chooseOption.js";
+import { coverOf } from "../coveredBy.js";
 import type { ExecResult } from "../Executor.js";
+import { fillField } from "../fillField.js";
 import { ScriptError } from "./ScriptError.js";
 
 /** Real text to type, filled in at the last moment. */
@@ -28,14 +32,14 @@ async function perform(element: ElementHandle, hands: Hands): Promise<void> {
     case "uncheck":
       return element.uncheck({ timeout });
     case "fill":
-      return element.fill(value, { timeout });
+      return fillField(element, value, timeout);
     case "type":
       if (!(await element.isEditable())) throw new ScriptError("this is not a text field");
       return element.type(value, { timeout });
     case "press":
       return element.press(call.key, { timeout });
     case "select":
-      await element.selectOption(value, { timeout });
+      return chooseOption(element, value, timeout);
   }
 }
 
@@ -47,13 +51,15 @@ const NOT_DONE: Record<ScriptAct["do"], string> = {
   fill: "it could not be filled (is it a text field?)",
   type: "it could not be typed into (is it a text field?)",
   press: "the key could not be pressed",
-  select: "no such option, or not a native select (then click it and click the option)",
+  select: "the option could not be chosen",
 };
 
 /** Why the browser refused, without its own message: that one quotes values. */
-function whyNot(call: ScriptAct, seen: InspectedElement): string {
-  const covered = seen.coveredBy === undefined ? "" : `; it is covered by <${seen.coveredBy}>`;
-  return `${NOT_DONE[call.do]}${covered}`;
+async function reasonOf(error: unknown, element: ElementHandle, call: ScriptAct): Promise<string> {
+  if (error instanceof ActionError) return `the element ${error.message}`;
+  if (error instanceof ScriptError) return error.message;
+  const cover = await coverOf(element);
+  return cover === undefined ? NOT_DONE[call.do] : `${NOT_DONE[call.do]}; it ${cover}`;
 }
 
 /** Makes one call on the element that was judged before. Never throws, like the executor. */
@@ -69,7 +75,6 @@ export async function carryOut(
     await withLimits(perform(element, hands), limits, "script line");
     return { ok: true, durationMs: took() };
   } catch (error) {
-    const why = error instanceof ScriptError ? error.message : whyNot(hands.call, hands.seen);
-    return { ok: false, error: why, durationMs: took() };
+    return { ok: false, error: await reasonOf(error, element, hands.call), durationMs: took() };
   }
 }

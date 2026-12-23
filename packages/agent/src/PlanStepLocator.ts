@@ -19,11 +19,14 @@ export type Search = {
   current: Observation;
   guard: LoopGuard;
   /** Called once when the page as it is lacks the element, before it is looked at again. */
-  onMissing?: ((current: Observation, step: ElementStep) => void) | undefined;
+  onMissing?: ((current: Observation, step: ElementStep, why?: string) => void) | undefined;
 };
 
+/** `why` = what keeps an element that is not found from being used, when that is known. */
+type Found = { current: Observation; target: Target | null; why?: string | undefined };
+
 export type PlanStepLocatorParts = {
-  observer: Pick<StateObserver, "observe" | "enrich" | "hasBlindSpots">;
+  observer: Pick<StateObserver, "observe" | "enrich" | "hasBlindSpots" | "coveredBy">;
   grounder: StepGrounder;
   denials: DenialLog;
   /** The goal as the user wrote it. */
@@ -38,23 +41,29 @@ const MAX_SEARCHES = 3;
 export class PlanStepLocator {
   constructor(private readonly parts: PlanStepLocatorParts) {}
 
-  async find(
-    args: Search,
-    signal: AbortSignal,
-  ): Promise<{ current: Observation; target: Target | null }> {
+  async find(args: Search, signal: AbortSignal): Promise<Found> {
     let { current } = args;
+    let why: string | undefined;
     for (let search = 1; ; search++) {
       const target = await this.locate({ ...args, current }, signal);
-      if (target || search === MAX_SEARCHES) return { current, target };
+      if (target || search === MAX_SEARCHES) return { current, target, why };
       const seen = await this.look({ ...args, current }, signal);
       if (seen?.target) return seen;
       current = seen?.current ?? current;
       if (isAmbiguous(args.step, current.candidates)) return { current, target };
-      if (search === 1) args.onMissing?.(current, args.step);
+      why = await this.coveredBy(args);
+      if (search === 1) args.onMissing?.(current, args.step, why);
       const changed = await waitForChange(this.parts.observer, current, signal);
-      if (!changed) return { current, target };
+      if (!changed) return { current, target, why };
       current = changed;
     }
+  }
+
+  /** Controls under a dialog are not listed: a model asking for one has to know that it is there. */
+  private coveredBy({ step, planned }: Search): Promise<string | undefined> {
+    const meant = planned.candidates.find((c) => c.id === step.candidateId);
+    const { kind, target } = step;
+    return this.parts.observer.coveredBy({ kind, name: target, locator: meant?.locator });
   }
 
   /** Once per page: reads what the DOM does not show, when there is such a place. */

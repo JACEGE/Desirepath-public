@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Selects Fixture</title>
+  </head>
+  <body>
+    <main>
+      <h1>Order</h1>
+      <label>
+        Shipping
+        <select id="shipping">
+          <option value="std">Standard (3-5 days)</option>
+          <option value="exp">Express (1 day)</option>
+          <option value="old" disabled>Pigeon</option>
+        </select>
+      </label>
+      <label>
+        Contact
+        <select id="contact">
+          <option value="">Choose a contact</option>
+          <option>me@example.com</option>
+          <option>office@shop.example</option>
+        </select>
+      </label>
+      <label
+        >Floor
+        <select id="floor"></select
+      ></label>
+      <p id="summary"></p>
+    </main>
+    <script>
+      const floor = document.getElementById("floor");
+      for (let i = 1; i <= 40; i++) floor.add(new Option("Floor " + i, "f" + i));
+      document.addEventListener("change", () => {
+        const chosen = ["shipping", "floor"].map((id) => document.getElementById(id).value);
+        document.getElementById("summary").textContent = "Chosen: " + chosen.join(", ");
+      });
+    </script>
+  </body>
+</html>

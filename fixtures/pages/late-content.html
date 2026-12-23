@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Late Content Fixture</title>
+    <style>
+      .skeleton {
+        height: 40px;
+        background: #ddd;
+        animation: pulse 1s infinite;
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.5;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="?" onclick="go(event, 'team')">Team</a>
+      <a href="?" onclick="go(event, 'prices')">Prices</a>
+    </nav>
+    <div id="view"></div>
+    <script>
+      /*
+       * A single-page app that builds each view with a timer. ?how= says what it shows meanwhile: empty (an
+       * empty main), text ("Loading..."), skeleton, busy (aria-busy), plain (no main element at all) or old (the old view stays, no
+       * delay: a complete page). ?ms= is the delay, ?never=1 lets a view never come.
+       */
+      const query = new URLSearchParams(location.search);
+      const how = query.get("how") ?? "empty";
+      const view = document.getElementById("view");
+      const holder = how === "plain" ? "div" : "main";
+      const MEANWHILE = {
+        empty: "",
+        plain: "",
+        text: "<p>Loading...</p>",
+        skeleton: '<div class="skeleton"></div>',
+        busy: '<div aria-busy="true" style="height: 40px">Fetching the newest numbers</div>',
+      };
+      const show = (html) => (view.innerHTML = `<${holder}>${html}</${holder}>`);
+      const INTRO = "Welcome. " + "This text tells what the company does. ".repeat(6);
+      show(`<h1>Home</h1><p>${INTRO}</p>`);
+      function go(event, name) {
+        event.preventDefault();
+        history.pushState({}, "", `/late-content/${name}${location.search}`);
+        const build = () =>
+          show(
+            `<h1>All about ${name}</h1><button onclick="show('Sent')">Ask about ${name}</button>`,
+          );
+        if (how === "old") return build();
+        show(MEANWHILE[how]);
+        if (!query.has("never")) setTimeout(build, Number(query.get("ms") ?? 1200));
+      }
+    </script>
+  </body>
+</html>

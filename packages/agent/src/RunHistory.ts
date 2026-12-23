@@ -43,8 +43,12 @@ export class RunHistory {
   }
 
   /** A step that failed or was refused, so that models try another way. */
-  fail(step: Parameters<typeof stepEntry>[0]): void {
-    this.entries.push({ ...stepEntry(step), outcome: "failed" });
+  fail(step: Parameters<typeof stepEntry>[0], why?: string): void {
+    this.entries.push({
+      ...stepEntry(step),
+      outcome: "failed",
+      ...(why === undefined ? {} : { why }),
+    });
   }
 
   /**
@@ -145,26 +149,34 @@ function pixelsChanged(from: Observation, to: Observation): boolean {
   return from.frame !== undefined && to.frame !== undefined && from.frame !== to.frame;
 }
 
+/** What was typed or chosen: a variable's placeholder, or text that is no variable's value. */
+function valueOf({ action, typed }: ResolvedAction): Pick<HistoryEntry, "placeholder" | "text"> {
+  const placeholder = "value" in action ? action.value : undefined;
+  return {
+    ...(placeholder === undefined ? {} : { placeholder }),
+    ...(typed === undefined ? {} : { text: typed }),
+  };
+}
+
 /** A step as history shows it, without its outcome. */
 function stepEntry(args: {
   kind: HistoryEntry["kind"];
-  candidate: Pick<Candidate, "role" | "name" | "locator"> & { source?: Candidate["source"] };
+  candidate: Pick<Candidate, "role" | "name" | "locator"> &
+    Partial<Pick<Candidate, "source" | "context">>;
   resolved?: ResolvedAction;
   label?: string;
 }): Omit<HistoryEntry, "outcome"> {
   const { kind, candidate, resolved, label } = args;
-  const action = resolved?.action;
-  const placeholder = action && "value" in action ? action.value : undefined;
   // Vision targets are only known by position; their region signature would just confuse a model.
   const at = candidate.source === "vision" ? /^xy=(\d+),(\d+)$/.exec(candidate.locator) : null;
   return {
     kind,
     role: candidate.role,
     name: at ? "" : candidate.name,
+    ...(candidate.context === undefined ? {} : { context: candidate.context }),
     ...(at ? { at: `x=${at[1]},y=${at[2]}` } : {}),
     ...(at && label ? { label } : {}),
-    ...(placeholder === undefined ? {} : { placeholder }),
-    ...(resolved?.typed === undefined ? {} : { text: resolved.typed }),
+    ...(resolved ? valueOf(resolved) : {}),
   };
 }
 

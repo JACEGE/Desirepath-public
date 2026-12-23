@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Covered Fixture</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+      }
+      .cover {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        background: #0008;
+        display: none;
+      }
+      .bar {
+        position: fixed;
+        inset: 55% 0 0 0;
+        z-index: 9;
+        background: #ffd;
+      }
+      .box {
+        margin: 80px auto;
+        width: 300px;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shop</h1>
+      <!-- The first click opens a popup over the page (?plain = without any dialog markup). -->
+      <button onclick="step('details')">Show details</button>
+      <button onclick="step('ordered')">Add to basket</button>
+      <p id="log"></p>
+      <!-- Many links: more controls than a model is shown. -->
+      <div id="links"></div>
+      <!-- At the end of the page: a bar at the bottom of the window (?bar) still covers it when scrolled to. -->
+      <button style="margin-top: 900px" onclick="step('sample')">Order sample</button>
+    </main>
+    <section class="bar" id="bar" hidden>
+      <h2>We use cookies</h2>
+      <button onclick="bar.remove()">Only necessary</button>
+    </section>
+    <div class="cover" id="cover">
+      <div class="box">
+        <h2>Stay in touch, me@example.com</h2>
+        <p>News once a week.</p>
+        <button onclick="cover.style.display = 'none'">No thanks</button>
+      </div>
+    </div>
+    <script>
+      const cover = document.getElementById("cover");
+      const query = new URLSearchParams(location.search);
+      if (!query.has("plain")) {
+        cover.setAttribute("role", "dialog");
+        cover.setAttribute("aria-label", "Newsletter for me@example.com");
+      }
+      document.getElementById("links").innerHTML = Array.from(
+        { length: Number(query.get("links") ?? 0) },
+        (_, i) => `<a href="#${i}">Basket article ${i}</a> `,
+      ).join("");
+      const bar = document.getElementById("bar");
+      bar.hidden = !query.has("bar");
+      window.__steps = [];
+      function step(name) {
+        window.__steps.push(name);
+        document.getElementById("log").textContent = "Last: " + name;
+        if (name === "details") cover.style.display = "block";
+      }
+    </script>
+  </body>
+</html>

@@ -209,8 +209,10 @@ export class StepLoop {
       signal,
     );
     if (!acted.ok) {
-      tally.guard.history.fail({ kind: kindOf(candidate), candidate, resolved });
-      return args.block(`action failed: ${acted.error}`);
+      tally.guard.history.fail({ kind: kindOf(candidate), candidate, resolved }, acted.why);
+      args.block(`action failed: ${acted.error}`);
+      // What came in the way is new on the page.
+      return { kind: "next", observation: await this.parts.observer.observe(signal) };
     }
     tally.steps += 1;
     if (tally.guard.history.isStalled) return { kind: "stop", reason: STALLED_REASON };

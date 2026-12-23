@@ -2,8 +2,10 @@ import type { Page } from "playwright";
 import type { Candidate, PageEvidence, Perceiver, StateFingerprint } from "@desirepath/core";
 import { fingerprintState } from "@desirepath/memory";
 import { collectEvidence, linkOrigins } from "@desirepath/perception";
+import { type HiddenElement, coveredBy, findHidden } from "./coveredBy.js";
 import { stopAtHumanCheck } from "./humanCheck.js";
 import type { PageLog } from "./done/PageLog.js";
+import type { ValueMask } from "./script/ValueMask.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
 
 export type Observation = {
@@ -39,6 +41,8 @@ export type StateObserverOptions = {
   pages?: PageLog;
   /** Run hybrid perception in observe() (the decision loop). Replay leaves it off and calls enrich() on demand. */
   hybrid?: boolean;
+  /** Hides variable values in the options of selects, which models get to read. */
+  mask?: ValueMask;
 };
 
 /** perceive + fingerprint: the agent's view of "where am I". Optionally logs each state's URL. */
@@ -51,10 +55,11 @@ export class StateObserver {
 
   /** Throws HumanCheckError when the site asks for proof of a human. */
   async observe(signal: AbortSignal): Promise<Observation> {
-    const [candidates, page] = await Promise.all([
+    const [perceived, page] = await Promise.all([
       this.perceiver.perceive(this.page, signal),
       collectEvidence(this.page),
     ]);
+    const candidates = this.masked(perceived);
     const url = this.page.url();
     const frame = this.perceiver.frameSignature?.();
     const observation: Observation = {
@@ -68,6 +73,19 @@ export class StateObserver {
     this.options.urls?.note(observation);
     this.options.pages?.note(observation);
     return this.options.hybrid ? this.enrich(observation, signal) : observation;
+  }
+
+  private masked(candidates: Candidate[]): Candidate[] {
+    const { mask } = this.options;
+    if (!mask) return candidates;
+    return candidates.map((c) => (c.options ? { ...c, options: mask.options(c.options) } : c));
+  }
+
+  /** What lies over an element that is not offered although the page has it; undefined when nothing does. */
+  async coveredBy(element: HiddenElement): Promise<string | undefined> {
+    const target = await findHidden(this.page, element);
+    const why = target && (await coveredBy(target));
+    return why && (this.options.mask?.text(why) ?? why);
   }
 
   /** Whether the page has controls that no candidate stands for yet. */

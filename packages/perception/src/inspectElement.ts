@@ -16,8 +16,6 @@ export const InspectedElementSchema = z.object({
   controls: z.array(z.object({ role: z.string(), name: z.string() })),
   /** Centre of the element, relative to its padding box; absent when it is outside the viewport. */
   point: z.object({ x: z.number(), y: z.number() }).optional(),
-  /** Something else lies over that centre. */
-  coveredBy: z.string().optional(),
   /** The point shows something that cannot be read: a frame, a canvas, a closed component. */
   opaque: z.boolean(),
   /** The keyboard goes to this element (or into it). */
@@ -103,7 +101,6 @@ return {
   listed: !!found && (found.at === el || isInside(el, found.at)),
   controls: controls,
   point: point,
-  coveredBy: hit && !mine ? hit.tagName.toLowerCase() + ' ' + norm(hit.textContent || '').slice(0, 60) : undefined,
   opaque: !!(OPAQUE[el.tagName] || OPAQUE[touched.tagName] || closed),
   focused: !!active && isInside(el, active)
 };

@@ -21,7 +21,7 @@ async function slowPage(delayMs: number) {
   const page = await h.newPage();
   await page.setContent(`<button id="open">Open</button><main></main><script>
     document.getElementById("open").onclick = () => {
-      document.querySelector("main").innerHTML = "<p>Loading</p>";
+      document.querySelector("main").innerHTML = "<p>Your list</p>";
       setTimeout(() => {
         document.querySelector("main").innerHTML =
           "<button onclick='this.textContent=\\"Added\\"'>Add</button>";

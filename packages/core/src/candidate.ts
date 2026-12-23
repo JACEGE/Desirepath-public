@@ -42,8 +42,16 @@ export const CandidateStatusSchema = z.object({
 });
 export type CandidateStatus = z.infer<typeof CandidateStatusSchema>;
 
-/** Landmark region an element sits in (nearest ancestor); used to keep navigation elements in a trimmed list. */
-export const LandmarkSchema = z.enum(["navigation", "banner", "search", "main", "form", "other"]);
+/** Landmark region an element sits in (`dialog` = also any other layer fixed over the page); used to keep navigation elements in a trimmed list. */
+export const LandmarkSchema = z.enum([
+  "dialog",
+  "navigation",
+  "banner",
+  "search",
+  "main",
+  "form",
+  "other",
+]);
 export type Landmark = z.infer<typeof LandmarkSchema>;
 
 /**
@@ -53,6 +61,19 @@ export type Landmark = z.infer<typeof LandmarkSchema>;
  */
 export const FormInfoSchema = z.object({ submits: z.array(z.string().max(80)).max(5) });
 export type FormInfo = z.infer<typeof FormInfoSchema>;
+
+/**
+ * Native selects only: what is chosen now and what else there is. Page content, and what is chosen may be a
+ * variable's value: masked before a model sees it (see StateObserver). Not in the fingerprint.
+ */
+export const SelectOptionsSchema = z.object({
+  /** `value` is the page's own code for it ("DE" for "Germany"); never shown. */
+  chosen: z.object({ text: z.string(), value: z.string() }).optional(),
+  offered: z.array(z.string()),
+  /** Options left out of `offered`. */
+  more: z.number().int().nonnegative(),
+});
+export type SelectOptions = z.infer<typeof SelectOptionsSchema>;
 
 /** An interactable element the agent could act on. */
 export const CandidateSchema = z.object({
@@ -66,6 +87,9 @@ export const CandidateSchema = z.object({
   locator: z.string().min(1),
   /** Field/element state; not part of the state fingerprint. */
   status: CandidateStatusSchema.optional(),
+  /** Native fields that only take one format: that format ("YYYY-MM-DD"). For prompts only. */
+  format: z.string().max(120).optional(),
+  options: SelectOptionsSchema.optional(),
   /**
    * Only for elements whose role+name repeats (8x "Add to cart"): text of their card/row, max 80
    * chars, element name removed. For prompts only; never in the fingerprint or the stored target.

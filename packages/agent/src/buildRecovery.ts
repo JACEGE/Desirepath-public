@@ -6,8 +6,7 @@ import { EdgeRunner } from "./EdgeRunner.js";
 import { RecoveryNavigator } from "./RecoveryNavigator.js";
 import { RecoveryPolicy } from "./RecoveryPolicy.js";
 import { StateObserver } from "./StateObserver.js";
-import type { ClickGate } from "./ClickGate.js";
-import type { StateUrlLog } from "./StateUrlLog.js";
+import type { RunCollectors } from "./RunCollectors.js";
 import { buildPerceiver } from "./buildPerceiver.js";
 import { buildStepActor } from "./buildStepActor.js";
 import type { RunStore } from "./privacy/PrivateStore.js";
@@ -18,17 +17,17 @@ export function buildRecovery(args: {
   config: AgentConfig;
   deps: AgentDeps;
   store: RunStore;
-  urls: StateUrlLog;
-  gate: ClickGate;
+  collect: Pick<RunCollectors, "urls" | "gate" | "mask" | "content">;
 }): RecoveryPolicy | undefined {
-  const { page, config, deps, store, urls, gate } = args;
+  const { page, config, deps, store } = args;
+  const { urls, gate, mask, content } = args.collect;
   const { enabled, maxAttempts } = config.recovery;
   if (!enabled || maxAttempts <= 0) return undefined;
   const logger = deps.logger ?? silentLogger;
-  const actor = buildStepActor(page, config, { logger });
+  const actor = buildStepActor(page, config, { logger, mask, content });
   const navigator = new RecoveryNavigator({
     actor,
-    observer: new StateObserver(page, buildPerceiver(config, deps), { urls }),
+    observer: new StateObserver(page, buildPerceiver(config, deps), { urls, mask }),
     runner: new EdgeRunner({ actor, variables: config.variables, gate, logger }),
     store,
   });

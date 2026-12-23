@@ -107,5 +107,11 @@ export function fillUserText(args: {
   goal: string;
   variableNames: readonly string[];
 }): string {
-  return `Goal: ${args.goal}\nField: <page>${args.field.role} ${JSON.stringify(args.field.name)}</page>\nVariables: ${args.variableNames.join(", ") || "(none)"}`;
+  const takes = args.field.format ? ` takes ${args.field.format}` : "";
+  const { offered = [], more = 0 } = args.field.options ?? {};
+  const options =
+    offered.length === 0
+      ? ""
+      : `\nOptions: <page>${offered.join("; ").replace(/[<>]/g, " ")}</page>${more > 0 ? ` and ${more} more` : ""}`;
+  return `Goal: ${args.goal}\nField: <page>${args.field.role} ${JSON.stringify(args.field.name)}</page>${takes}${options}\nVariables: ${args.variableNames.join(", ") || "(none)"}`;
 }

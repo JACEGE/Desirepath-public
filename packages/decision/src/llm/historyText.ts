@@ -34,9 +34,9 @@ function describeEntry(e: HistoryEntry, index: number): string {
   const typed = typedText(e);
   const target = e.at
     ? `${e.label ? `${JSON.stringify(e.label)} ` : "element "}at ${e.at}`
-    : `${e.role} ${JSON.stringify(e.name)}`;
+    : `${e.role} ${JSON.stringify(e.name)}${e.context ? ` in ${JSON.stringify(e.context)}` : ""}`;
   const what = e.kind === "click" ? `clicked ${target}` : `${VERBS[e.kind]} ${target}${typed}`;
-  return `${index + 1}. ${what} -> ${e.outcome}`;
+  return `${index + 1}. ${what} -> ${e.outcome}${e.why === undefined ? "" : `: ${e.why}`}`;
 }
 
 /** "Steps done so far:" block (empty string without history). */

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Native Fields Fixture</title>
+  </head>
+  <body>
+    <main>
+      <h1>Registration</h1>
+      <form onsubmit="save(event)">
+        <label>Birthday <input type="date" name="birthday" min="1900-01-01" /></label>
+        <label>Pick-up time <input type="time" name="pickup" /></label>
+        <label>Appointment <input type="datetime-local" name="appointment" /></label>
+        <label>Card valid until <input type="month" name="valid" /></label>
+        <label>Holiday week <input type="week" name="week" /></label>
+        <label>Badge color <input type="color" name="color" /></label>
+        <label>Volume <input type="range" name="volume" min="0" max="10" /></label>
+        <label>Guests <input type="number" name="guests" max="8" /></label>
+        <label>Photo <input type="file" name="photo" onclick="window.__chooser = true" /></label>
+        <details>
+          <summary>More options</summary>
+          <label>Nickname <input name="nickname" /></label>
+        </details>
+        <button>Save</button>
+      </form>
+      <p id="saved"></p>
+    </main>
+    <script>
+      function save(event) {
+        event.preventDefault();
+        const data = new FormData(event.target);
+        data.delete("photo");
+        window.__saved = Object.fromEntries(data);
+        document.getElementById("saved").textContent = "Saved";
+      }
+    </script>
+  </body>
+</html>

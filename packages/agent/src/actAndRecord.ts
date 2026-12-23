@@ -4,7 +4,7 @@ import type { DatasetRecorder } from "./DatasetRecorder.js";
 import { textChanged } from "./pageChange.js";
 import type { RunHistory } from "./RunHistory.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
-import type { StepActor } from "./StepActor.js";
+import type { Failure, StepActor } from "./StepActor.js";
 import type { TraceRecorder } from "./TraceRecorder.js";
 import { toTransition } from "./toTransition.js";
 
@@ -28,7 +28,7 @@ export type GatedStep = {
   label?: string;
 };
 
-export type Acted = { ok: true; to: Observation; progress: boolean } | { ok: false; error: string };
+export type Acted = { ok: true; to: Observation; progress: boolean } | Failure;
 
 /** Runs an already gated step, observes the result and records it in history and graph. */
 export async function actAndRecord(
@@ -38,7 +38,7 @@ export async function actAndRecord(
 ): Promise<Acted> {
   const { goal, from, candidate, resolved, decidedBy } = step;
   const outcome = await parts.actor.act({ exec: resolved.exec, role: candidate.role }, signal);
-  if (!outcome.ok) return { ok: false, error: outcome.error };
+  if (!outcome.ok) return outcome;
   const to = await parts.observer.observe(signal);
   const progress = step.history.record({
     from,

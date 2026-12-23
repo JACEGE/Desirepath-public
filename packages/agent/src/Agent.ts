@@ -55,15 +55,16 @@ export class Agent {
     const { logger } = privacy;
     const deps = privacy.deps(this.deps);
     const store = privacy.store(this.store);
-    const collect = createCollectors({ confirm: deps.confirm, logger });
-    const { urls, clock, gate, gap } = collect;
+    const { variables } = config;
+    const collect = createCollectors({ confirm: deps.confirm, logger, variables });
+    const { urls, clock, gap } = collect;
     const wiring = { page, config, deps, store, goal, task: goalText, collect };
     const orchestrator = new RunOrchestrator({
       logger,
       replayer: buildReplayer({ page, config, deps, store, collect, task: goalText }),
       loop: (g, s, start, attempt) =>
         buildLoop({ ...wiring, escalated: attempt > 0 }).run(g, s, start),
-      recovery: buildRecovery({ page, config, deps, store, urls, gate }),
+      recovery: buildRecovery({ page, config, deps, store, collect }),
     });
     const finish = (outcome: RunOutcome) =>
       finishRun(outcome, { goal, startedAt, store, urls, clock, gap, config, logger }).then(
@@ -71,12 +72,14 @@ export class Agent {
       );
     try {
       const outcome = await withLimits(
-        orchestrator.run(goal, signal, mode),
+        collect.content
+          .wait(page, { signal, timeoutMs: this.config.timeouts.settleMs })
+          .then(() => orchestrator.run(goal, signal, mode)),
         { signal, timeoutMs: this.config.timeouts.runMs },
         "run",
       );
       return await finish(
-        outcome.success ? outcome : { ...outcome, reason: gate.explain(outcome.reason) },
+        outcome.success ? outcome : { ...outcome, reason: collect.gate.explain(outcome.reason) },
       );
     } catch (error) {
       if (error instanceof OperationAbortedError) {

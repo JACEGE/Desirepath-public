@@ -142,7 +142,7 @@ page.ariaSnapshot()`,
     expect(prompts[1]).toContain("line 3 ok: Hello $email");
     expect(prompts[1]).toContain('line 4 ok: "$email"');
     expect(prompts[1]).toContain("a password is not shown");
-    expect(prompts[2]).toContain("line 1 failed: no such option");
+    expect(prompts[2]).toContain("line 1 failed: the element is not a native select");
     const graph = JSON.stringify(store.loadGraph().allTransitions());
     expect(graph).toContain("%email%");
     // The page shows the address in capitals, too.

@@ -1,4 +1,5 @@
 import { COLLECT_FRAGMENT } from "./collectFragment.js";
+import { FIELD_FRAGMENT } from "./fieldFragment.js";
 import { ID_ATTRIBUTE } from "./rawCandidate.js";
 import { SIGNATURE_FRAGMENT } from "./tagged.js";
 import { TOGGLE_FRAGMENT } from "./toggleFragment.js";
@@ -54,7 +55,19 @@ function contextOf(r) {
   return !r.name && isToggle(r.el) ? textAround(r.el.closest(ROW), r.name) : undefined;
 }
 var LANDMARKS = [['[role=search]', 'search'], ['nav,[role=navigation]', 'navigation'], ['header,[role=banner]', 'banner'], ['form,[role=form]', 'form'], ['main,[role=main]', 'main']];
+var onTop = new Map();
+/** In a dialog, or in a layer fixed over the page that is not its navigation or header. */
+function isOnTop(n) {
+  if (!n || n === document.body) return false;
+  if (!onTop.has(n)) onTop.set(n, isLayer(n) || (styleOf(n).position !== 'fixed' && isOnTop(renderedParent(n))));
+  return onTop.get(n);
+}
+function isLayer(n) {
+  if (n.matches('dialog,[role=dialog],[role=alertdialog],[aria-modal=true]')) return true;
+  return styleOf(n).position === 'fixed' && !n.matches('nav,header,[role=navigation],[role=banner]') && !n.querySelector('nav,[role=navigation]');
+}
 function landmarkOf(el) {
+  if (isOnTop(el)) return 'dialog';
   for (var i = 0; i < LANDMARKS.length; i++) if (el.closest(LANDMARKS[i][0])) return LANDMARKS[i][1];
   return undefined;
 }
@@ -88,7 +101,7 @@ recs.forEach(function (r) {
     nth: r.nth || 0, count: r.key ? elements[r.key].length : 0, xpath: xpathOf(r.el), status: statusOf(r.el, r.role, reached === REACH_LATER),
     editor: isEditorBody(r.el) || undefined,
     landmark: landmarkOf(r.el), form: formOf(r.el, r.role),
-    context: contextOf(r) });
+    format: formatOf(r.el), options: optionsOf(r.el), context: contextOf(r) });
 });
 // Tag after all reads: a write between two layout reads would force a layout per element.
 tagged.forEach(function (el, i) {
@@ -105,5 +118,5 @@ return out;
  */
 export function buildPerceptionScript(serial = 0): string {
   const main = MAIN.replaceAll("__ATTR__", ID_ATTRIBUTE);
-  return `(function () {var SERIAL = ${serial};${SIGNATURE_FRAGMENT}${COLLECT_FRAGMENT}${SCRIPT_CLICK_FRAGMENT}${TOGGLE_FRAGMENT}${REACHABILITY_FRAGMENT}${main}})()`;
+  return `(function () {var SERIAL = ${serial};${SIGNATURE_FRAGMENT}${COLLECT_FRAGMENT}${FIELD_FRAGMENT}${SCRIPT_CLICK_FRAGMENT}${TOGGLE_FRAGMENT}${REACHABILITY_FRAGMENT}${main}})()`;
 }

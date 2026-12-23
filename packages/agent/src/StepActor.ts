@@ -6,13 +6,15 @@ import type { Logger } from "@desirepath/decision";
 import type { Candidate } from "@desirepath/core";
 import type { Executor, ExecResult, ExecStep } from "./Executor.js";
 import type { StepClock } from "./StepClock.js";
+import type { ContentWait } from "./ContentWait.js";
 import { NetworkWatch } from "./NetworkWatch.js";
 import { markContent, waitForContent } from "./routeSettle.js";
 import { DEFAULT_SETTLE, type SettleOptions, waitForSettle } from "./settle.js";
 
-export type ActOutcome =
-  | { ok: true; durationMs: number; sideEffect: boolean }
-  | { ok: false; error: string };
+/** `why` = the reason in words a model may read; `error` may quote what was typed. */
+export type Failure = { ok: false; error: string; why?: string | undefined };
+
+export type ActOutcome = { ok: true; durationMs: number; sideEffect: boolean } | Failure;
 
 export type ActTimeouts = { actionMs: number; settleMs: number };
 
@@ -40,6 +42,8 @@ export class StepActor {
       /** Records one lap per successful action (per-step latency metric). */
       clock?: StepClock;
       logger: Logger;
+      /** Shared by the actors of a run. */
+      content?: ContentWait;
     },
   ) {}
 
@@ -68,6 +72,8 @@ export class StepActor {
       },
     );
     await markContent(page);
+    const { content } = this.options;
+    await content?.remember(page);
     const urlBefore = page.url();
     const network = new NetworkWatch();
     network.start(page);
@@ -77,10 +83,11 @@ export class StepActor {
     await waitForSettle({ page, options, network }, limits)
       .then(() => waitForContent({ page, options, network, urlBefore }, limits))
       .then(() => (actedIn ? waitForSettle({ page: actedIn, options }, limits) : undefined))
+      .then(() => (result.ok ? content?.wait(page, limits) : undefined))
       .catch((error: unknown) => logger.warn("settle failed", { error: String(error) }))
       .finally(() => network.stop());
     const report = monitoring ? await monitor.stop().catch(() => undefined) : undefined;
-    if (!result.ok) return { ok: false, error: result.error };
+    if (!result.ok) return { ok: false, error: result.error, why: result.why };
     this.options.clock?.lap();
     return {
       ok: true,

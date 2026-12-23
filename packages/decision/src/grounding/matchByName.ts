@@ -15,6 +15,11 @@ function contains(whole: readonly string[], part: readonly string[]): boolean {
   return part.length > 0 && ` ${whole.join(" ")} `.includes(` ${part.join(" ")} `);
 }
 
+/** Whether the text holds the words asked for, whole and in this order. */
+export function containsWords(text: string, wanted: string): boolean {
+  return contains(words(text), words(wanted));
+}
+
 /** Whether the two texts have any word in common that says something. */
 export function shareWord(a: string, b: string): boolean {
   const known = new Set(words(a).filter((w) => !GENERIC_WORDS.has(w)));

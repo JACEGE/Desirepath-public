@@ -74,4 +74,11 @@ describe("ValueMask", () => {
   it("says where a value stands, also when it is spread out", () => {
     expect(mask.spans("a 4242 4242 4242 4242 b $card")).toEqual([{ start: 2, end: 21 }]);
   });
+
+  it("writes names another mask put in its own way", () => {
+    const variables = { email: "ada@example.com" };
+    expect(new ValueMask(variables).text("Hi %email%, %other%")).toBe("Hi $email, %other%");
+    const percent = new ValueMask(variables, (name) => `%${name}%`);
+    expect(percent.text("Hi %email%")).toBe("Hi %email%");
+  });
 });

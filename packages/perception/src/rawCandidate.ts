@@ -4,6 +4,7 @@ import {
   CandidateStatusSchema,
   FormInfoSchema,
   LandmarkSchema,
+  SelectOptionsSchema,
 } from "@desirepath/core";
 import { z } from "zod";
 
@@ -21,6 +22,8 @@ export const RawCandidateSchema = z.object({
   count: z.number().int().nonnegative(),
   xpath: z.string().min(1),
   status: CandidateStatusSchema.optional(),
+  format: z.string().optional(),
+  options: SelectOptionsSchema.optional(),
   context: z.string().optional(),
   landmark: LandmarkSchema.optional(),
   form: FormInfoSchema.optional(),

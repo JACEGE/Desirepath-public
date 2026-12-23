@@ -13,4 +13,6 @@ export {
   InspectedElementSchema,
 } from "./inspectElement.js";
 export { collectShown, type ShownDocument } from "./shownText.js";
+export { COVER_PROBE, CoverSchema } from "./coverProbe.js";
+export { FIELD_KEEPS, FIELD_PROBE, FieldProbeSchema } from "./fieldProbe.js";
 export { findTagged } from "./tagged.js";

@@ -1,4 +1,4 @@
-import type { Candidate, PlanRequest } from "@desirepath/core";
+import type { Candidate, PlanRequest, SelectOptions } from "@desirepath/core";
 import { omittedNote } from "../selection/omittedNote.js";
 import { describeStatus, historyText } from "./historyText.js";
 
@@ -36,10 +36,12 @@ Rules:
   there. End the plan early only where the next step depends on content you have not seen (which result
   fits, whether a sort went the right way).
 - Do only what the task asks and stop there: no extra Finish, Pay, Order or Send click it did not ask for.
-- Elements marked filled, checked or has selection are already set.
+- Elements marked filled or checked are already set; a select says what is chosen now. Take OPTION from its
+  options; when it has more than it lists, use the words the task gives.
 - Use press where no button submits: adding list items is fill, press, fill, press.
+- An element that "takes" a format needs its value written that way.
 - Copy text from the task exactly, including upper and lower case.
-- A cookie or consent dialog in the way comes first.
+- What covers the page or an element (cookie, consent, newsletter dialog) comes first: close it.
 - open: only when no listed element leads there and the task or the page shows the address, or it plainly
   follows from this site's other addresses. It reloads the page, so unsaved input is lost. Never for an
   action such as logging out, deleting or adding.
@@ -72,11 +74,32 @@ function doubtsText(doubts: readonly string[] | undefined): string {
   return `You answered done, but:\n${lines}\nPlan the steps for what is missing. Only if it is done, answer done again with better proof. For words of the task that ask for nothing: done | WORDS | nothing to do\n`;
 }
 
+/** Options written out per page; of further selects only their number. */
+const MAX_OPTIONS_SHOWN = 90;
+
+/** What a select shows and offers; its options are left out once `room` is used up. */
+function describeOptions({ chosen, offered, more }: SelectOptions, room: number): string {
+  const now = chosen ? ` | chosen: ${chosen.text}` : " | nothing chosen";
+  if (offered.length > room) return `${now} | ${offered.length + more} options`;
+  return `${now} | options: ${offered.join("; ")}${more > 0 ? `; ${more} more` : ""}`;
+}
+
+/** One line per element; the options of selects share a limit. */
+function describeElements(shown: readonly Candidate[]): string[] {
+  let room = MAX_OPTIONS_SHOWN;
+  return shown.map((c, index) => {
+    const options = c.options ? describeOptions(c.options, room) : "";
+    room = Math.max(0, room - (c.options?.offered.length ?? 0));
+    return `${describeElement(c, index)}${options}`;
+  });
+}
+
 /** `#3 Add to cart (button) in "Blue Mug"`; what can be done is only said when it is not a click. */
 function describeElement(c: Candidate, index: number): string {
   const other = c.actions.filter((a) => a !== "click").join(",");
+  const takes = c.format ? ` | takes ${c.format}` : "";
   const context = c.context ? ` in ${JSON.stringify(c.context)}` : "";
-  return `#${index} ${c.name} (${c.role})${context}${other && ` | ${other}`}${describeStatus(c)}`;
+  return `#${index} ${c.name} (${c.role})${context}${other && ` | ${other}`}${takes}${c.options ? "" : describeStatus(c)}`;
 }
 
 export function planUserText(args: {
@@ -91,7 +114,7 @@ export function planUserText(args: {
     `Text: ${page.text.slice(0, MAX_TEXT)}`,
     ...(page.dialog ? [`Open dialog: ${page.dialog.text}`] : []),
     "Elements:",
-    ...args.shown.map(describeElement),
+    ...describeElements(args.shown),
   ].join("\n");
   const variables = variableNames.join(", ") || "(none)";
   const hidden = variableNames.some((name) => `${task}\n${content}`.includes(`%${name}%`));

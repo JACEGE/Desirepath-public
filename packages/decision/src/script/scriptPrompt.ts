@@ -10,11 +10,13 @@ const MAX_URL = 200;
 export const SCRIPT_SYSTEM = `${SCRIPT_MARKER}
 A browser agent is stuck on ONE step of its task. Write a short script that gets this step done.
 
-Answer with at most ${MAX_SCRIPT_LINES} lines and nothing else, one call chain per line. It looks like Playwright, but
-only this exists (no variables, no const, no expect, no regular expressions, no evaluate, no goto):
+Answer with at most ${MAX_SCRIPT_LINES} lines, one call chain per line, each starting with page. Never write a
+sentence before, between or after them. It looks like Playwright, but only this exists (no variables,
+no const, no expect, no regular expressions, no evaluate, no goto):
 
 Point at an element, chained from the outside in:
-page.getByRole("option", { name: "Blue", exact: true })   getByLabel("x")   getByPlaceholder("x")   getByText("x")
+page.getByRole("option", { name: "Blue", exact: true })   page.getByLabel("x")   page.getByPlaceholder("x")
+page.getByText("x")   page.locator("css selector")
 .locator("css selector")   .filter({ hasText: "x" })   .nth(0)   .first()   .last()
 page.frameLocator("css of the iframe")   (then point at something inside it)
 Then do exactly one thing with it:
@@ -23,7 +25,7 @@ Then do exactly one thing with it:
 .scrollIntoViewIfNeeded()   .waitFor()   .ariaSnapshot()   .innerText()   .inputValue()
 
 Rules:
-- "x" may be a variable instead, without quotes: .fill($email), getByRole("option", { name: $country }).
+- "x" may be a variable instead, without quotes: .fill($email), page.getByRole("option", { name: $country }).
   Its value is secret: it is shown as $email wherever the page contains it.
 - Only do the stuck step and what it needs (open the list, then pick). The agent does the rest of the task.
 - Every line waits up to 3 seconds for its element. An element must be visible, and the only match.

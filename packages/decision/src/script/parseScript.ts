@@ -8,6 +8,7 @@ import {
   type ScriptText,
 } from "@desirepath/core";
 import { NotInLanguage } from "./NotInLanguage.js";
+import { fromPage, scriptLines } from "./scriptLines.js";
 import { type Argument, readCalls, type WrittenCall } from "./scriptTokens.js";
 
 export const MAX_SCRIPT_LINES = 8;
@@ -178,7 +179,7 @@ function variablesIn(line: Pick<ScriptLine, "at" | "call">): string[] {
 }
 
 function parseLine(source: string, variableNames: readonly string[]): ScriptLine {
-  const calls = readCalls(source.replace(/^await\s+/, "").replace(/\s*;$/, ""));
+  const calls = readCalls(fromPage(source));
   const last = calls.at(-1);
   if (!last) throw new NotInLanguage("the line does nothing");
   const call = action(last);
@@ -196,10 +197,7 @@ function parseLine(source: string, variableNames: readonly string[]): ScriptLine
  * line outside the language refuses the whole script, because the others may depend on it.
  */
 export function parseScript(answer: string, variableNames: readonly string[]): ScriptAnswer {
-  const written = answer
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "" && !line.startsWith("```") && !line.startsWith("//"));
+  const written = scriptLines(answer);
   const stuck = /^stuck\s*(?:\|\s*(.*))?$/i.exec(written[0] ?? "");
   if (stuck) return { kind: "none", reason: stuck[1] ?? "" };
   const script = written.join("\n").slice(0, MAX_ECHO);

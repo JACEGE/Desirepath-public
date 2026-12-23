@@ -5,6 +5,8 @@ export const HistoryEntrySchema = z.object({
   kind: z.enum(["click", "fill", "select", "press"]),
   role: z.string(),
   name: z.string(),
+  /** Only for one of several equal controls: the text of its card or row. */
+  context: z.string().optional(),
   /** Viewport position ("x=44,y=44") of a vision target, which has no readable name. */
   at: z.string().optional(),
   /** What the model said the chosen vision element is ("red color swatch"): its only memory of the step. */
@@ -15,5 +17,7 @@ export const HistoryEntrySchema = z.object({
   text: z.string().optional(),
   /** `failed` = the action could not be carried out (covered, gone, timed out). */
   outcome: z.enum(["state changed", "no visible change", "failed"]),
+  /** Why it failed, without any variable's value; page text in it is inside <page> tags. */
+  why: z.string().optional(),
 });
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;

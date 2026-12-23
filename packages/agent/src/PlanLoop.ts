@@ -6,7 +6,12 @@ import type { GoalChecker } from "./GoalChecker.js";
 import type { ClaimCheck } from "./done/ClaimCheck.js";
 import { LoopGuard } from "./LoopGuard.js";
 import { PlanAhead, type Planned } from "./PlanAhead.js";
-import type { PlanStepArgs, PlanStepResult, PlanStepRunner } from "./PlanStepRunner.js";
+import {
+  MISSING,
+  type PlanStepArgs,
+  type PlanStepResult,
+  type PlanStepRunner,
+} from "./PlanStepRunner.js";
 import type { LoopOutcome } from "./RunResult.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { LoopStart } from "./StepLoop.js";
@@ -180,14 +185,14 @@ export class PlanLoop {
   }
 
   /** `missing` = a step that is about to be given up, not in the history yet. */
-  private async plan(run: PlanRun, signal: AbortSignal, missing?: MissingStep): Promise<Planned> {
+  private async plan(run: PlanRun, signal: AbortSignal, missing?: HistoryEntry): Promise<Planned> {
     const request = {
       careful: run.careful,
       unlisted: await this.parts.observer.hasBlindSpots(run.observation),
       doubts: run.claim.doubts,
       ...this.parts.request(run.observation, [
         ...run.guard.history.recent(),
-        ...(missing ? [missingEntry(missing)] : []),
+        ...(missing ? [missing] : []),
       ]),
     };
     run.llmCalls += 1;
@@ -238,12 +243,12 @@ export class PlanLoop {
     careful: boolean,
     signal: AbortSignal,
   ): NonNullable<PlanStepArgs["onMissing"]> {
-    return (observation, missing) => {
+    return (observation, missing, why) => {
       // Missing a second time ends the phase, unless it turns up after all.
       if (run.failed.hasFailed(missing, observation)) return;
       const then = { ...run, observation, careful };
       run.llmCalls += 1;
-      run.ahead.start(observation, signal, (s) => this.plan(then, s, missing));
+      run.ahead.start(observation, signal, (s) => this.plan(then, s, missingEntry(missing, why)));
     };
   }
 
@@ -262,6 +267,6 @@ function failureOf(result: Exclude<PlanStepResult, { kind: "denied" }>): string 
 const stuckAgain = (run: PlanRun): End =>
   stuck(`the same step failed twice: ${run.failed.trouble}`, run.failed.trouble);
 
-function missingEntry(step: MissingStep): HistoryEntry {
-  return { kind: step.kind, role: "element", name: step.target, outcome: "failed" };
+function missingEntry(step: MissingStep, why = MISSING): HistoryEntry {
+  return { kind: step.kind, role: "element", name: step.target, outcome: "failed", why };
 }

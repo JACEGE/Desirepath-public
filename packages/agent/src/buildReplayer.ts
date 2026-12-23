@@ -34,12 +34,16 @@ export function buildReplayer(args: {
   const graph = store.loadGraph();
   const maxQuietMs = Math.min(config.settle.maxQuietMs, REPLAY_MAX_QUIET_MS);
   const settling = { ...config, settle: { ...config.settle, maxQuietMs } };
-  const actor = buildStepActor(page, settling, { logger, clock: collect.clock });
+  const actor = buildStepActor(page, settling, { logger, ...collect });
   return new Replayer({
     graph,
     planner: new RoutePlanner(graph),
     store,
-    observer: new StateObserver(page, perceiver, { urls: collect.urls, pages: collect.pages }),
+    observer: new StateObserver(page, perceiver, {
+      urls: collect.urls,
+      pages: collect.pages,
+      mask: collect.mask,
+    }),
     runner: new EdgeRunner({ actor, variables: config.variables, gate: collect.gate, logger }),
     proves: replayProof({
       page,

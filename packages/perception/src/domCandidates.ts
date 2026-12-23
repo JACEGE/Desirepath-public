@@ -15,6 +15,8 @@ export function toCandidate(raw: RawCandidate, place: Placement): Candidate {
     source: "dom",
     locator: place.prefix + locatorFor(raw),
     status: place.offscreen ? { ...raw.status, offscreen: true } : raw.status,
+    format: raw.format,
+    options: raw.options,
     context: raw.context,
     landmark: raw.landmark,
     form: raw.form,

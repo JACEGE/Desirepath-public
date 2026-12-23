@@ -51,6 +51,13 @@ describe("RunHistory", () => {
     expect(JSON.stringify(h.recent())).not.toContain("secret");
   });
 
+  it("keeps the card text of one of several equal controls", () => {
+    const h = new RunHistory();
+    const more = { ...cand("More", {}), context: "Rent tables" };
+    h.fail({ kind: "click", candidate: more });
+    expect(h.recent()).toMatchObject([{ name: "More", context: "Rent tables" }]);
+  });
+
   it("stalls after consecutive steps without effect and recovers on progress", () => {
     const h = new RunHistory();
     const c = cand("A", { filled: true });

@@ -1,4 +1,5 @@
 import type { Locator, Page } from "playwright";
+import type { Candidate } from "@desirepath/core";
 import { shareWord } from "@desirepath/decision";
 import { ENTER_FRAME, walkFrames } from "@desirepath/perception";
 import type { ValueMask } from "./ValueMask.js";
@@ -65,6 +66,14 @@ function cssOf(selector: string): string {
 function frameCalls(prefix: string): string {
   const selectors = prefix.split(ENTER_FRAME).filter((s) => s !== "");
   return `page${selectors.map((s) => `.frameLocator(${JSON.stringify(cssOf(s))})`).join("")}`;
+}
+
+/** What the outline does not say: the format some fields need. */
+export function formatNotes(candidates: readonly Candidate[], mask: ValueMask): string {
+  const notes = candidates.flatMap((c) =>
+    c.format ? [`${c.role} "${c.name}" takes ${c.format}`] : [],
+  );
+  return notes.length === 0 ? "" : mask.text(`\nFormats:\n${notes.join("\n")}`);
 }
 
 /** The whole page and every visible frame in it, each with the calls that lead into it. */

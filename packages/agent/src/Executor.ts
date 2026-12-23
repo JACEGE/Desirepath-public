@@ -1,8 +1,12 @@
 import type { Page } from "playwright";
 import { ENTER_FRAME } from "@desirepath/perception";
 import { type Limits, withLimits } from "./abort.js";
+import { ActionError } from "./ActionError.js";
+import { chooseOption } from "./chooseOption.js";
 import { clickFast, revealForInput } from "./fastClick.js";
+import { fillField } from "./fillField.js";
 import { resolveTarget } from "./resolveTarget.js";
+import { ValueMask } from "./script/ValueMask.js";
 
 /** An action with its real (resolved) value, ready to run. Never persisted. */
 export type ExecStep =
@@ -18,14 +22,19 @@ export type ExecStep =
 
 export type ExecResult =
   | { ok: true; durationMs: number }
-  | { ok: false; error: string; durationMs: number };
+  /** `why` = the reason in words a model may read; `error` may quote what was typed. */
+  | { ok: false; error: string; why?: string; durationMs: number };
 
 /** Vision locators are `xy=cx,cy` (same format as the vision package; parsed locally to stay optional). */
 const XY = /^xy=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/;
 
 /** Translates ExecSteps into Playwright calls. Never throws: failures come back as ok=false. */
 export class Executor {
-  constructor(private readonly page: Page) {}
+  constructor(
+    private readonly page: Page,
+    /** Hides variable values in what the page says about a failure. */
+    private readonly mask = new ValueMask({}),
+  ) {}
 
   async execute(step: ExecStep, limits: Limits): Promise<ExecResult> {
     const started = performance.now();
@@ -34,7 +43,8 @@ export class Executor {
       return { ok: true, durationMs: performance.now() - started };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return { ok: false, error: message, durationMs: performance.now() - started };
+      const why = error instanceof ActionError ? { why: this.mask.text(message) } : {};
+      return { ok: false, error: message, ...why, durationMs: performance.now() - started };
     }
   }
 
@@ -66,9 +76,11 @@ export class Executor {
       return clickFast(target, timeout, { framed: step.locator.includes(ENTER_FRAME) });
     }
     await revealForInput(target, timeout);
-    if (step.kind === "fill") await target.fill(step.value ?? "", { timeout });
-    else if (step.kind === "press") await target.press("Enter", { timeout });
-    else await target.selectOption(step.value ?? "", { timeout });
+    const value = step.value ?? "";
+    if (step.kind === "press") await target.press("Enter", { timeout });
+    else if (step.kind === "select") {
+      await chooseOption(await target.elementHandle({ timeout }), value, timeout);
+    } else await fillField(await target.elementHandle({ timeout }), value, timeout);
   }
 
   private async runAtPoint(
