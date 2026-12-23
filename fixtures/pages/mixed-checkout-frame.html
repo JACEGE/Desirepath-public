@@ -38,7 +38,7 @@
       // Test hooks for OCR (docs/decisions/009): ?label=<caption> renames the button, ?icon=1 shows
       // a glyph without any text. The click behaves the same, whatever the caption says.
       const query = new URLSearchParams(location.search);
-      const root = document.getElementById("host").attachShadow({ mode: "open" });
+      const root = document.getElementById("host").attachShadow({ mode: "closed" });
       root.append(document.getElementById("content").content.cloneNode(true));
       const button = root.getElementById("pay");
       if (query.has("icon")) {

@@ -9,6 +9,7 @@ export { LlmDecisionModel, type LlmDecisionOptions } from "./llm/LlmDecisionMode
 export { LlmPlanner, type LlmPlannerOptions } from "./llm/LlmPlanner.js";
 export { PLAN_MARKER } from "./llm/planPrompt.js";
 export { CascadeGrounder, type CascadeGrounderOptions } from "./grounding/CascadeGrounder.js";
+export { shareWord } from "./grounding/matchByName.js";
 export { LlmGoalJudge, type GoalJudge, type GoalVerdict } from "./llm/LlmGoalJudge.js";
 export { LlmTextFiller } from "./llm/LlmTextFiller.js";
 export { matchVariable, placeholderFor } from "./llm/variableMatch.js";

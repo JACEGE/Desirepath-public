@@ -53,6 +53,22 @@ describe("CascadeGrounder", () => {
     expect(await ground({ candidateId: "c0", target: "Checkout" })).toEqual(found("c2"));
   });
 
+  it("finds a row's checkbox by the row's text, never another control of the row", async () => {
+    const row = (id: string, role: string, context: string): Candidate => ({
+      ...candidate(id, role, role === "button" ? "Delete" : "Toggle", ["click"]),
+      context,
+    });
+    const rows = [
+      row("c0", "checkbox", "buy milk"),
+      row("c1", "button", "buy milk"),
+      row("c2", "checkbox", "walk the dog"),
+      row("c3", "button", "write report"),
+    ];
+    expect(await ground({ target: "walk the dog" }, {}, rows)).toEqual(found("c2"));
+    expect(await ground({ target: "buy milk" }, {}, rows)).toEqual(found("c0"));
+    expect(await ground({ target: "write report" }, {}, rows)).toBeNull();
+  });
+
   it("matches a unique name, also by containment on whole words", async () => {
     expect(await ground({ target: "checkout" })).toEqual(found("c2"));
     expect(await ground({ target: "Checkout button" })).toEqual(found("c2"));

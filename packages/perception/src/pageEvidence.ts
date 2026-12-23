@@ -31,5 +31,6 @@ function combine(main: DocumentEvidence, documents: readonly DocumentEvidence[])
     title: main.title,
     text: text.filter(Boolean).join(" ").slice(0, EVIDENCE_TEXT_CAP),
     digest: documents.map((d) => d.digest).join("."),
+    ...(main.status === undefined ? {} : { status: main.status }),
   };
 }

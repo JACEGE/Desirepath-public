@@ -37,9 +37,8 @@ export class RunHistory {
     this.entries.push({ ...stepEntry(step), outcome: "failed" });
   }
 
-  /** The browser's back button. HistoryEntry has no such kind: it reads as a click on the browser. */
-  back(leftPage: string, outcome: HistoryEntry["outcome"]): void {
-    const name = `Back, leaving the wrong page: ${leftPage}`;
+  /** A step of the browser itself. HistoryEntry has no such kind: it reads as a click on the browser. */
+  browser(name: string, outcome: HistoryEntry["outcome"]): void {
     this.entries.push({ kind: "click", role: "browser", name, outcome });
     if (outcome === "state changed") this.moves += 1;
     this.lastFill = undefined;
@@ -82,10 +81,10 @@ export class RunHistory {
   }): boolean {
     const { from, to, candidate, resolved } = args;
     const kind = resolved.action.kind;
-    // A select may already show an option, so its first success counts although no flag flips.
-    const firstSelect = kind === "select" && !this.done.has(stepKey(from, candidate));
+    // A select or a field may already hold something, so its first success counts although no flag flips.
+    const firstSet = isValueAction(kind) && !this.done.has(stepKey(from, candidate));
     const progress =
-      firstSelect ||
+      firstSet ||
       from.state.hash !== to.state.hash ||
       statusSignature(from) !== statusSignature(to) ||
       pixelsChanged(from, to) ||

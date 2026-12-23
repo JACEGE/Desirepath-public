@@ -11,6 +11,8 @@ export const PageEvidenceSchema = z.object({
   text: z.string(),
   /** Hash of the uncapped visible text: tells that a step changed content no control shows. */
   digest: z.string(),
+  /** HTTP status of the document, when the browser knows it. */
+  status: z.number().optional(),
 });
 export type PageEvidence = z.infer<typeof PageEvidenceSchema>;
 
@@ -18,8 +20,11 @@ export type PageEvidence = z.infer<typeof PageEvidenceSchema>;
 export const PlanStepSchema = z.object({
   /** Candidate on the current page; null = expected on a later page, found by `target` there. */
   candidateId: z.string().nullable(),
-  /** `back` = the browser's back button, away from a wrong page; its target is only a description. */
-  kind: z.enum(["click", "fill", "select", "press", "back"]),
+  /**
+   * `back` = the browser's back button, away from a wrong page; its target is only a description.
+   * `open` = go to the address in `target`.
+   */
+  kind: z.enum(["click", "fill", "select", "press", "back", "open"]),
   /** Visible name or short description of the element ("Checkout button"). */
   target: z.string().min(1),
   /** NAME of a configured variable; its value is never shown to a model. */
@@ -37,6 +42,8 @@ export type PlanRequest = {
   variableNames: readonly string[];
   /** Steps of the current run, oldest first. */
   history: readonly HistoryEntry[];
+  /** The page has controls that no candidate stands for (a canvas, an embedded component). */
+  unlisted?: boolean;
   /** The run is stuck: spend more time on this plan. */
   careful?: boolean;
 };

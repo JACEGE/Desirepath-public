@@ -1,10 +1,12 @@
-import type { Goal, PlanResult, Planner } from "@desirepath/core";
+import type { Goal, HistoryEntry, PlanResult, Planner } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
 import type { DatasetRecorder } from "./DatasetRecorder.js";
 import type { DenialLog } from "./DenialLog.js";
 import type { GoalChecker } from "./GoalChecker.js";
 import { LoopGuard } from "./LoopGuard.js";
+import { PlanAhead, type Planned } from "./PlanAhead.js";
 import { planRequest } from "./planRequest.js";
+import type { ElementStep } from "./PlanStepLocator.js";
 import type { PlanStepRunner } from "./PlanStepRunner.js";
 import { planCandidates } from "./planTarget.js";
 import type { LoopOutcome } from "./RunResult.js";
@@ -18,7 +20,7 @@ const MAX_FRUITLESS_PLANS = 2;
 export type PlanLoopParts = {
   planner: Planner;
   runner: Pick<PlanStepRunner, "run">;
-  observer: Pick<StateObserver, "observe">;
+  observer: Pick<StateObserver, "observe" | "hasBlindSpots">;
   /** Asks the caller's isDone only: without one the planner gives the verdict. */
   checker: GoalChecker;
   hasIsDone: boolean;
@@ -46,6 +48,8 @@ type PlanRun = {
   llmCalls: number;
   /** The last plan led nowhere: the planner should think longer about the next one. */
   careful: boolean;
+  /** Asked for while a step's element is still being looked for. */
+  ahead: PlanAhead;
 };
 
 type End = { success: boolean; stuck: boolean; reason: string };
@@ -73,9 +77,10 @@ export class PlanLoop {
       steps: 0,
       llmCalls: 0,
       careful: false,
+      ahead: new PlanAhead(),
     };
     await this.parts.dataset.capture(0);
-    const end = await this.drive(run, signal);
+    const end = await this.drive(run, signal).finally(() => run.ahead.drop());
     await this.parts.trace.finish(end.success);
     return {
       ...end,
@@ -91,7 +96,8 @@ export class PlanLoop {
     if (await this.isDone(run, signal)) return REACHED;
     let fruitless = 0;
     for (;;) {
-      const plan = await this.plan(run, signal);
+      const ahead = run.ahead.take(run.observation);
+      const plan = await (ahead ?? this.plan(run, signal));
       if (typeof plan === "string") return stuck(plan);
       const verdict = this.verdict(run, plan);
       if (verdict) return verdict;
@@ -124,16 +130,17 @@ export class PlanLoop {
     return undefined;
   }
 
-  /** The plan, or why there is none. */
-  private async plan(run: PlanRun, signal: AbortSignal): Promise<PlanResult | string> {
+  /** `missing` = a step that is about to be given up, not in the history yet. */
+  private async plan(run: PlanRun, signal: AbortSignal, missing?: ElementStep): Promise<Planned> {
     const request = {
       careful: run.careful,
+      unlisted: await this.parts.observer.hasBlindSpots(run.observation),
       ...planRequest({
         task: this.parts.task,
         observation: run.observation,
         candidates: planCandidates(run.observation, this.parts.denials),
         variables: this.parts.variables,
-        history: run.guard.history.recent(),
+        history: [...run.guard.history.recent(), ...(missing ? [missingEntry(missing)] : [])],
       }),
     };
     run.llmCalls += 1;
@@ -158,7 +165,12 @@ export class PlanLoop {
       if (run.steps >= run.maxSteps) break;
       const { goal, observation: current, guard } = run;
       const acted = run.actedBefore || run.steps > 0;
-      const args = { goal, step, planned, current, guard, acted, stepNo: run.steps + 1 };
+      const onMissing = (observation: Observation, missing: ElementStep): void => {
+        const then = { ...run, observation, careful: !progress };
+        run.llmCalls += 1;
+        run.ahead.start(observation, signal, (s) => this.plan(then, s, missing));
+      };
+      const args = { goal, step, planned, current, guard, acted, stepNo: run.steps + 1, onMissing };
       const result = await this.parts.runner.run(args, signal);
       if (result.kind === "denied") return { progress, end: DENIED };
       if (result.kind === "replan") {
@@ -179,4 +191,8 @@ export class PlanLoop {
     const args = { goal: this.parts.task, observation: run.observation, acted: true };
     return (await this.parts.checker.check(args, signal)).done;
   }
+}
+
+function missingEntry(step: ElementStep): HistoryEntry {
+  return { kind: step.kind, role: "element", name: step.target, outcome: "failed" };
 }

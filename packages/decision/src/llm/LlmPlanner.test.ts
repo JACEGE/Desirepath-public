@@ -24,8 +24,8 @@ function request(overrides: Partial<PlanRequest> = {}): PlanRequest {
   };
 }
 
-async function plan(steps: object[], done = false, req = request()) {
-  const model = createFakeLanguageModel(() => ({ d: done, s: steps, r: "why" }));
+async function plan(lines: string[], req = request()) {
+  const model = createFakeLanguageModel(() => lines.join("\n"));
   const result = await new LlmPlanner({ model }).plan(req, signal);
   return { result, model };
 }
@@ -38,21 +38,21 @@ describe("LlmPlanner prompt", () => {
         { kind: "fill", role: "textbox", name: "Item", text: "Eggs", outcome: "state changed" },
       ],
     });
-    const { model } = await plan([], true, req);
+    const { model } = await plan(["done"], req);
     const call = model.doGenerateCalls[0];
     const text = promptText(call?.prompt ?? []);
     for (const part of [PLAN_MARKER, "Add Milk to the List", "http://x/list", "username"]) {
       expect(text).toContain(part);
     }
     expect(text).toContain('filled textbox "Item" with "Eggs"');
-    expect(text).toContain('c0 | textbox | "Item"');
+    expect(text).toContain("#0 Item (textbox) | fill");
     expect(text).toContain("Text: aaa");
     expect(text).not.toContain("a".repeat(1501));
     expect(call?.providerOptions).toEqual({ anthropic: { thinking: { type: "disabled" } } });
   });
 
   it("lets the model think when asked to be careful", async () => {
-    const { model } = await plan([], true, request({ careful: true }));
+    const { model } = await plan(["done"], request({ careful: true }));
     expect(model.doGenerateCalls[0]?.providerOptions).toBeUndefined();
   });
 
@@ -73,89 +73,108 @@ describe("LlmPlanner prompt", () => {
 });
 
 describe("LlmPlanner validation", () => {
-  it("maps the short keys, keeping later steps and the reason", async () => {
-    const { result } = await plan([
-      { i: "c0", k: "fill", t: "item box", x: "Milk" },
-      { i: null, k: "click", t: "Checkout" },
-    ]);
+  const one = async (line: string, req = request()) => (await plan([line], req)).result.steps;
+  const LOGIN = { candidateId: "c1", kind: "click", target: "Login" };
+
+  it("reads one step per line, keeping later steps", async () => {
+    const { result } = await plan(["fill | #0 Item box | Milk | 2", "", "click | Checkout"]);
     expect(result).toEqual({
       done: false,
-      reason: "why",
+      reason: "",
       steps: [
-        { candidateId: "c0", kind: "fill", target: "Item", text: "Milk" },
+        { candidateId: "c0", kind: "fill", target: "Item", text: "Milk | 2" },
         { candidateId: null, kind: "click", target: "Checkout" },
       ],
     });
   });
 
-  it("treats an unknown id as null", async () => {
-    const { result } = await plan([{ i: "c9", k: "click", t: "Next" }]);
-    expect(result.steps).toEqual([{ candidateId: null, kind: "click", target: "Next" }]);
+  it("believes the name when number and name contradict each other", async () => {
+    expect(await one("click | #1 Turn on alerts")).toEqual([
+      { candidateId: null, kind: "click", target: "Turn on alerts" },
+    ]);
+    expect(await one('click | #1 "Login button"')).toEqual([LOGIN]);
+    expect(await one("click | #1")).toEqual([LOGIN]);
   });
 
-  it("cuts at an unknown variable", async () => {
-    const { result } = await plan([
-      { i: "c1", k: "click", t: "Login" },
-      { i: "c0", k: "fill", t: "Item", v: "nope" },
-      { i: "c1", k: "click", t: "Login" },
+  it("looks for the name of an unknown number", async () => {
+    expect(await one("click | #9 Next")).toEqual([
+      { candidateId: null, kind: "click", target: "Next" },
     ]);
-    expect(result.steps).toHaveLength(1);
+  });
+
+  it("reads past comments and takes the corrected steps", async () => {
+    const lines = ["Let me see.", "click | Wrong", "Wait, that is not it:", "click | #1 Login"];
+    expect((await plan(lines)).result.steps).toEqual([LOGIN]);
+    const { result } = await plan(["click | #1 Login", "That is all, then it is", "done"]);
+    expect(result).toEqual({ done: false, reason: "", steps: [LOGIN] });
+    expect((await plan(["The list is sorted now.", "done"])).result.done).toBe(true);
+  });
+
+  it("tells a number from a name that starts with digits", async () => {
+    expect(await one("click | 1 Login")).toEqual([LOGIN]);
+    expect(await one("click | 2 items")).toMatchObject([{ candidateId: null, target: "2 items" }]);
+  });
+
+  it("takes off the role the list shows, but only behind a name", async () => {
+    expect(await one("click | Prices (tab)")).toMatchObject([{ target: "Prices" }]);
+    expect(await one("fill | #0 Item (textbox) | a (link)")).toMatchObject([{ text: "a (link)" }]);
+  });
+
+  it("leaves out a click into a text field", async () => {
+    expect(await one("click | #0 Item")).toEqual([]);
+  });
+
+  it("cuts at an unknown variable and at a line it cannot read", async () => {
+    const login = "click | #1 Login";
+    expect((await plan([login, "fill | #0 Item | $nope", login])).result.steps).toHaveLength(1);
+    expect((await plan([login, "hover | #1 Login", login])).result.steps).toHaveLength(1);
+  });
+
+  it("types a variable by name and a price as text", async () => {
+    expect(await one("fill | #0 Item | $username")).toMatchObject([{ variable: "username" }]);
+    expect(await one("fill | #0 Item | $20")).toMatchObject([{ text: "$20" }]);
+    expect(await one("fill | #0 Item | $Oat milk")).toMatchObject([{ text: "Oat milk" }]);
   });
 
   it("corrects the kind of a single-action element, else cuts", async () => {
-    const corrected = await plan([{ i: "c1", k: "fill", t: "Login", x: "a" }]);
-    expect(corrected.result.steps).toEqual([{ candidateId: "c1", kind: "click", target: "Login" }]);
-    const cut = await plan([
-      { i: "c2", k: "fill", t: "Country", x: "de" },
-      { i: "c1", k: "click", t: "Login" },
-    ]);
+    expect(await one("fill | #1 Login | a")).toEqual([LOGIN]);
+    const cut = await plan(["fill | #2 Country | de", "click | #1 Login"]);
     expect(cut.result.steps).toEqual([]);
   });
 
-  it("lets the variable win over text", async () => {
-    const { result } = await plan([{ i: "c0", k: "fill", t: "Item", v: "username", x: "bob" }]);
-    expect(result.steps[0]).toEqual({
-      candidateId: "c0",
-      kind: "fill",
-      target: "Item",
-      variable: "username",
-    });
+  it("takes done as a verdict only when it comes first", async () => {
+    expect((await plan(["done", "click | #1 Login"])).result.done).toBe(true);
+    const { result } = await plan(["click | #1 Login", "done"]);
+    expect(result).toEqual({ done: false, reason: "", steps: [LOGIN] });
   });
 
-  it("drops all steps when the model says done", async () => {
-    const { result } = await plan([{ i: "c1", k: "click", t: "Login" }], true);
-    expect(result).toEqual({ done: true, steps: [], reason: "why" });
+  it("tells why there is no way forward", async () => {
+    const { result } = await plan(["stuck | the shop is closed"]);
+    expect(result).toEqual({ done: false, reason: "the shop is closed", steps: [] });
   });
 
-  it("takes back without an element or a value", async () => {
-    const { result } = await plan([{ i: "c1", k: "back", t: "Wrong page", x: "a" }]);
-    expect(result.steps).toEqual([{ candidateId: null, kind: "back", target: "Wrong page" }]);
-  });
-
-  it("caps the plan at 12 steps", async () => {
-    const { result } = await plan(Array(20).fill({ i: "c1", k: "click", t: "Login" }));
-    expect(result.steps).toHaveLength(12);
-  });
-
-  it("leaves a press after a fill to be located on the filled page", async () => {
-    const { result } = await plan([
-      { i: "c0", k: "fill", t: "Item", x: "Milk" },
-      { i: "c0:enter", k: "press", t: "Item" },
+  it("takes back and open without an element", async () => {
+    const { result } = await plan(["back | Wrong page", "open | /help"]);
+    expect(result.steps).toEqual([
+      { candidateId: null, kind: "back", target: "Wrong page" },
+      { candidateId: null, kind: "open", target: "/help" },
     ]);
-    expect(result.steps[1]).toEqual({ candidateId: null, kind: "press", target: "Item" });
   });
 
-  it("uses the offered Enter step of a filled field", async () => {
-    const enter = candidate("c0:enter", "textbox", "Item", ["press"]);
-    const req = request({ candidates: [...cands, enter] });
-    const { result } = await plan([{ i: "c0", k: "press", t: "Item" }], false, req);
-    expect(result.steps[0]?.candidateId).toBe("c0:enter");
+  it("caps the plan", async () => {
+    const { result } = await plan(Array<string>(30).fill("click | #1 Login"));
+    expect(result.steps).toHaveLength(15);
+  });
+
+  it("keeps the field of a press", async () => {
+    expect(await one("press | #0 Item")).toEqual([
+      { candidateId: "c0", kind: "press", target: "Item" },
+    ]);
   });
 
   it("adds the card text to the target of a repeated name", async () => {
     const add = { ...candidate("c5", "button", "Add", ["click"]), context: "Blue Mug" };
-    const req = request({ candidates: [add] });
-    const { result } = await plan([{ i: "c5", k: "click", t: "Add" }], false, req);
-    expect(result.steps[0]?.target).toBe("Add (Blue Mug)");
+    const steps = await one("click | #0 Add - Blue Mug", request({ candidates: [add] }));
+    expect(steps[0]?.target).toBe("Add (Blue Mug)");
   });
 });

@@ -1,0 +1,113 @@
+import type { Candidate, DecidedBy, HistoryEntry, PlanStep, StepGrounder } from "@desirepath/core";
+import type { Logger } from "@desirepath/decision";
+import type { DenialLog } from "./DenialLog.js";
+import type { LoopGuard } from "./LoopGuard.js";
+import { waitForChange } from "./pageChange.js";
+import { isAmbiguous, planCandidates, pressField, pressOffers, relocate } from "./planTarget.js";
+import type { Observation, StateObserver } from "./StateObserver.js";
+import { verbatimGoal } from "./verbatimGoal.js";
+
+export type ElementStep = PlanStep & { kind: HistoryEntry["kind"] };
+
+/** `candidate` as perceived, so a visual one still counts as visual for the gate. */
+export type Target = { candidate: Candidate; decidedBy: DecidedBy };
+
+export type Search = {
+  step: ElementStep;
+  /** The observation the plan was made on, and the current one. */
+  planned: Observation;
+  current: Observation;
+  guard: LoopGuard;
+  /** Called once when the page as it is lacks the element, before it is looked at again. */
+  onMissing?: ((current: Observation, step: ElementStep) => void) | undefined;
+};
+
+export type PlanStepLocatorParts = {
+  observer: Pick<StateObserver, "observe" | "enrich" | "hasBlindSpots">;
+  grounder: StepGrounder;
+  denials: DenialLog;
+  /** The goal as the user wrote it. */
+  task: string;
+  logger: Logger;
+};
+
+/** How often a page that keeps changing is searched for a step's element. */
+const MAX_SEARCHES = 3;
+
+/** Finds the element a planned step means: in the DOM, by its caption in the pixels, or a moment later. */
+export class PlanStepLocator {
+  constructor(private readonly parts: PlanStepLocatorParts) {}
+
+  async find(
+    args: Search,
+    signal: AbortSignal,
+  ): Promise<{ current: Observation; target: Target | null }> {
+    let { current } = args;
+    for (let search = 1; ; search++) {
+      const target = await this.locate({ ...args, current }, signal);
+      if (target || search === MAX_SEARCHES) return { current, target };
+      const seen = await this.look({ ...args, current }, signal);
+      if (seen?.target) return seen;
+      current = seen?.current ?? current;
+      if (isAmbiguous(args.step, current.candidates)) return { current, target };
+      if (search === 1) args.onMissing?.(current, args.step);
+      const changed = await waitForChange(this.parts.observer, current, signal);
+      if (!changed) return { current, target };
+      current = changed;
+    }
+  }
+
+  /** Once per page: reads what the DOM does not show, when there is such a place. */
+  private async look(
+    args: Search,
+    signal: AbortSignal,
+  ): Promise<{ current: Observation; target: Target | null } | null> {
+    const { observer } = this.parts;
+    if (args.step.kind !== "click" || !(await observer.hasBlindSpots(args.current))) return null;
+    const current = await observer.enrich(args.current, signal);
+    return { current, target: await this.locate({ ...args, current }, signal) };
+  }
+
+  private async locate(args: Search, signal: AbortSignal): Promise<Target | null> {
+    const { step, planned, current, guard } = args;
+    const identified = relocate(step, planned, current);
+    const all = planCandidates(current, this.parts.denials);
+    if (step.kind !== "press") return this.ground(args, { candidates: all, identified }, signal);
+    const offers = pressOffers(all);
+    const field = pressField({
+      step,
+      offers,
+      identified,
+      justFilled: (c) => guard.history.justFilled(current, c),
+    });
+    if (field) return { candidate: field, decidedBy: "llm" };
+    return this.ground(args, { candidates: offers, identified: undefined }, signal);
+  }
+
+  private async ground(
+    args: Search,
+    on: { candidates: Candidate[]; identified: Candidate | undefined },
+    signal: AbortSignal,
+  ): Promise<Target | null> {
+    const { step, current, guard } = args;
+    const known = on.candidates.find((c) => c.id === on.identified?.id);
+    const request = {
+      step: { ...step, candidateId: known?.id ?? null, target: known?.name || step.target },
+      goal: verbatimGoal(this.parts.task),
+      candidates: on.candidates,
+      history: guard.history.recent(),
+    };
+    try {
+      const grounding = await this.parts.grounder.ground(request, signal);
+      if (!grounding) return null;
+      const { candidateId: id, decidedBy } = grounding;
+      const candidate =
+        current.candidates.find((c) => c.id === id) ?? on.candidates.find((c) => c.id === id);
+      return candidate ? { candidate, decidedBy } : null;
+    } catch (error) {
+      if (signal.aborted) throw error;
+      this.parts.logger.warn("grounding failed", { error: String(error) });
+      return null;
+    }
+  }
+}

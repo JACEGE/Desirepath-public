@@ -1,7 +1,7 @@
 import type { Page } from "playwright";
 import type { Candidate, PageEvidence, Perceiver, StateFingerprint } from "@desirepath/core";
 import { fingerprintState } from "@desirepath/memory";
-import { collectEvidence } from "@desirepath/perception";
+import { collectEvidence, linkOrigins } from "@desirepath/perception";
 import { stopAtHumanCheck } from "./humanCheck.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
 
@@ -29,6 +29,7 @@ export type Augmenting = {
     candidates: readonly Candidate[],
     signal: AbortSignal,
   ): Promise<readonly Candidate[]>;
+  hasBlindSpots?(page: Page, candidates: readonly Candidate[]): Promise<boolean>;
 };
 
 export type StateObserverOptions = {
@@ -63,6 +64,17 @@ export class StateObserver {
     await stopAtHumanCheck(this.page, observation);
     this.options.urls?.note(observation);
     return this.options.hybrid ? this.enrich(observation, signal) : observation;
+  }
+
+  /** Whether the page has controls that no candidate stands for yet. */
+  async hasBlindSpots(observation: Observation): Promise<boolean> {
+    if (observation.enriched) return false;
+    return (await this.perceiver.hasBlindSpots?.(this.page, observation.candidates)) ?? false;
+  }
+
+  /** The origins the page that is open now links to. */
+  linkOrigins(): Promise<string[]> {
+    return linkOrigins(this.page);
   }
 
   /**

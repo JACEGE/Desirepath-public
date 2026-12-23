@@ -31,7 +31,9 @@ function isExposed(el) {
   return !el.closest('[aria-hidden="true"]');
 }
 function hitsElement(el, hit) {
-  if (el === hit || el.contains(hit)) return true;
+  if (isInside(el, hit)) return true;
+  // Text slotted into a component is reported as a hit on the component itself.
+  if (el.getRootNode().host === hit) return true;
   var label = hit.closest('label');
   return !!(label && el.labels && Array.prototype.indexOf.call(el.labels, label) >= 0);
 }
@@ -50,11 +52,21 @@ function intersect(a, b) {
   return { l: Math.max(a.l, b.l), t: Math.max(a.t, b.t), r: Math.min(a.r, b.r), b: Math.min(a.b, b.b) };
 }
 function asBox(r) { return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
+/** The innermost element at a point, inside open shadow roots too. */
+function hitAt(x, y) {
+  var hit = document.elementFromPoint(x, y);
+  while (hit && hit.shadowRoot) {
+    var inner = hit.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === hit) break;
+    hit = inner;
+  }
+  return hit;
+}
 function hitTest(el, g) {
   var w = g.r - g.l, h = g.b - g.t;
   var pts = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
   for (var i = 0; i < pts.length; i++) {
-    var hit = document.elementFromPoint(g.l + w * pts[i][0], g.t + h * pts[i][1]);
+    var hit = hitAt(g.l + w * pts[i][0], g.t + h * pts[i][1]);
     if (hit && hitsElement(el, hit)) return true;
   }
   return false;
@@ -123,6 +135,6 @@ function reachBox(el) {
   if (g.r - g.l >= 1 && g.b - g.t >= 1) return hitTest(el, g) ? REACH_NOW : REACH_NO;
   if (!canScrollTo(r, clips)) return REACH_NO;
   var modal = modalRoot();
-  return modal && !modal.contains(el) ? REACH_NO : REACH_LATER;
+  return modal && !isInside(modal, el) ? REACH_NO : REACH_LATER;
 }
 `;

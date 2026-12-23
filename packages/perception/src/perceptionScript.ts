@@ -21,14 +21,22 @@ function xpathOf(el) {
   }
   return '/' + parts.join('/');
 }
-document.querySelectorAll('[__ATTR__]').forEach(function (e) { e.removeAttribute('__ATTR__'); });
-var CONTAINER = 'li,tr,article,[role=listitem],[role=row],[role=article],fieldset,section';
+deepElements(document).forEach(function (e) { e.removeAttribute('__ATTR__'); });
+var ROW = 'li,tr,article,[role=listitem],[role=row],[role=article],fieldset,section';
 var boxText = new Map();
 var CONTEXT_MAX_BOX = 300;
-/** Text of the nearest card/row around el minus el's own name: what tells identical buttons apart. A box
+/** The card of one of several equal controls, whatever its markup: the largest box without another of them. */
+function cardOf(el, twins) {
+  var box = el;
+  for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (twins.some(function (t) { return t !== el && p.contains(t); })) break;
+    box = p;
+  }
+  return box;
+}
+/** Text of a box minus the element's own name: what tells identical buttons apart. A box
  * with more text than a card has (a whole section) tells nothing, and is read once, not per element. */
-function contextOf(el, name) {
-  var box = el.closest(CONTAINER);
+function textAround(box, name) {
   if (!box) return undefined;
   if (!boxText.has(box)) {
     var raw = box.textContent || '';
@@ -38,6 +46,12 @@ function contextOf(el, name) {
   if (!full || full.length > CONTEXT_MAX_BOX) return undefined;
   var text = norm(full.replace(name, ' '));
   return text ? text.slice(0, 80) : undefined;
+}
+function contextOf(r) {
+  var twins = r.key ? elements[r.key] : [];
+  if (twins.length > 1) return textAround(cardOf(r.el, twins), r.name) || textAround(r.el.closest(ROW), r.name);
+  // An unnamed checkbox is only told apart by the text of its row.
+  return !r.name && isToggle(r.el) ? textAround(r.el.closest(ROW), r.name) : undefined;
 }
 var LANDMARKS = [['[role=search]', 'search'], ['nav,[role=navigation]', 'navigation'], ['header,[role=banner]', 'banner'], ['form,[role=form]', 'form'], ['main,[role=main]', 'main']];
 function landmarkOf(el) {
@@ -53,13 +67,13 @@ function formOf(el, role) {
   return { submits: submits.slice(0, 5).map(function (b) { return nameOf(b, 'button').slice(0, 80); }) };
 }
 var recs = collectElements();
-var counts = {};
+var elements = {};
 recs.forEach(function (r) {
   r.exposed = isExposed(r.el);
   if (!r.exposed || !r.name) return;
   r.key = r.role + '::' + r.name;
-  r.nth = counts[r.key] || 0;
-  counts[r.key] = r.nth + 1;
+  var twins = elements[r.key] || (elements[r.key] = []);
+  r.nth = twins.push(r.el) - 1;
 });
 var out = [], tagged = [];
 recs.forEach(function (r) {
@@ -71,11 +85,10 @@ recs.forEach(function (r) {
   var b = found.surface.getBoundingClientRect();
   out.push({ id: id, role: r.role, name: r.name, actions: r.actions,
     box: { x: b.x, y: b.y, w: b.width, h: b.height },
-    nth: r.nth || 0, count: r.key ? counts[r.key] : 0, xpath: xpathOf(r.el), status: statusOf(r.el, r.role, reached === REACH_LATER),
+    nth: r.nth || 0, count: r.key ? elements[r.key].length : 0, xpath: xpathOf(r.el), status: statusOf(r.el, r.role, reached === REACH_LATER),
     editor: isEditorBody(r.el) || undefined,
     landmark: landmarkOf(r.el), form: formOf(r.el, r.role),
-    // An unnamed checkbox is only told apart by the text of its row.
-    context: (r.key && counts[r.key] > 1) || (!r.name && isToggle(r.el)) ? contextOf(r.el, r.name) : undefined });
+    context: contextOf(r) });
 });
 // Tag after all reads: a write between two layout reads would force a layout per element.
 tagged.forEach(function (el, i) {

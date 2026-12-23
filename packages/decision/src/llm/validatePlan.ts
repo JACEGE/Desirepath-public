@@ -1,11 +1,10 @@
 import type { Candidate, PlanResult, PlanStep } from "@desirepath/core";
-import type { AnswerStep, PlanAnswer } from "./planSchema.js";
+import { shareWord } from "../grounding/matchByName.js";
+import type { AnswerLine, ElementLine } from "./planLines.js";
 
-export const MAX_PLAN_STEPS = 12;
+export const MAX_PLAN_STEPS = 15;
 
-const ENTER_SUFFIX = ":enter";
-
-type ElementKind = Exclude<AnswerStep["k"], "back">;
+const VARIABLE = /^\$([A-Za-z]\w*)$/;
 
 type Placed = Pick<PlanStep, "candidateId" | "kind" | "target">;
 
@@ -15,66 +14,81 @@ function targetName(c: Candidate, fallback: string): string {
   return c.context ? `${c.name} (${c.context})` : c.name;
 }
 
-/** Where a press goes: the offered Enter step, else it is located after the fill that offers it. */
-function placePress(field: Candidate, byId: ReadonlyMap<string, Candidate>, t: string): Placed {
-  const offer = field.actions.includes("press") ? field : byId.get(`${field.id}${ENTER_SUFFIX}`);
-  return { candidateId: offer?.id ?? null, kind: "press", target: targetName(field, t) };
+/** The numbered candidate, unless the name written next to the number plainly means another one. */
+function lookUp(line: ElementLine, shown: readonly Candidate[]): Candidate | undefined {
+  const found = line.index === undefined ? undefined : shown[line.index];
+  if (!found || line.name === "" || found.name.trim() === "") return found;
+  return shareWord(`${found.name} ${found.context ?? ""}`, line.name) ? found : undefined;
 }
 
-/** The answered id as a listed candidate; `<id>:enter` stands for its field. */
-function lookUp(id: string | null, byId: ReadonlyMap<string, Candidate>): Candidate | undefined {
-  if (id === null) return undefined;
-  const base = id.endsWith(ENTER_SUFFIX) ? id.slice(0, -ENTER_SUFFIX.length) : id;
-  return byId.get(base) ?? byId.get(id);
+/** Clicking into a text field is no step of its own: filling it does that. */
+function isTextField(found: Candidate | undefined): boolean {
+  return found !== undefined && found.actions.every((action) => action === "fill");
 }
 
 /** A kind the element does not offer is corrected only when it offers just one. */
-function onElement(found: Candidate, asked: ElementKind, t: string): Placed | null {
+function onElement(found: Candidate, line: ElementLine): Placed | null {
   const only = found.actions.length === 1 ? found.actions[0] : undefined;
-  const kind = found.actions.includes(asked) ? asked : only;
-  const target = targetName(found, t);
+  const enter = line.kind === "press" && found.actions.includes("fill");
+  const kind = enter || found.actions.includes(line.kind) ? line.kind : only;
+  const target = targetName(found, line.name);
   return kind === undefined || target === "" ? null : { candidateId: found.id, kind, target };
 }
 
-/** Ties a step to a listed candidate; null = the step cannot be executed as answered. */
-function place(step: AnswerStep, byId: ReadonlyMap<string, Candidate>): Placed | null {
-  const found = lookUp(step.i, byId);
-  const t = step.t.trim();
-  const { k } = step;
-  if (k === "back") return { candidateId: null, kind: k, target: t || "previous page" };
-  if (!found) return t === "" ? null : { candidateId: null, kind: k, target: t };
-  const takesEnter = found.actions.includes("press") || found.actions.includes("fill");
-  return k === "press" && takesEnter ? placePress(found, byId, t) : onElement(found, k, t);
+/** Ties a line to a listed candidate, else to the name to look for; null = neither. */
+function place(line: ElementLine, shown: readonly Candidate[]): Placed | null {
+  const found = lookUp(line, shown);
+  if (found) return onElement(found, line);
+  return line.name === "" ? null : { candidateId: null, kind: line.kind, target: line.name };
 }
 
 /** Adds what to type or choose; null = the step names a variable that does not exist. */
 function withValue(
   placed: Placed,
-  step: AnswerStep,
+  value: string | undefined,
   variableNames: readonly string[],
 ): PlanStep | null {
   if (placed.kind !== "fill" && placed.kind !== "select") return placed;
-  if (step.v) return variableNames.includes(step.v) ? { ...placed, variable: step.v } : null;
-  return step.x === undefined ? placed : { ...placed, text: step.x };
+  if (value === undefined) return placed;
+  const variable = VARIABLE.exec(value)?.[1];
+  // "$Hello there" is a text that wrongly got the sign of a variable; "$20" is a price.
+  if (variable === undefined) return { ...placed, text: value.replace(/^\$(?=\p{L})/u, "") };
+  return variableNames.includes(variable) ? { ...placed, variable } : null;
+}
+
+function toStep(
+  line: AnswerLine,
+  shown: readonly Candidate[],
+  variableNames: readonly string[],
+): PlanStep | null {
+  if (line.kind === "done" || line.kind === "stuck") return null;
+  if (line.kind === "back") {
+    return { candidateId: null, kind: "back", target: line.name || "previous page" };
+  }
+  if (line.kind === "open") {
+    return line.name === "" ? null : { candidateId: null, kind: "open", target: line.name };
+  }
+  const placed = place(line, shown);
+  return placed && withValue(placed, line.value, variableNames);
 }
 
 /**
  * Turns the model's answer into a plan that only refers to what exists. The plan is cut at the
- * first step that cannot be executed, because later steps build on it. `done` wins over steps:
- * a model that says the task is finished must not trigger further actions.
+ * first step that cannot be executed, because later steps build on it. Only a leading `done` is a
+ * verdict: one after steps merely says where the plan ends.
  */
 export function validatePlan(
-  answer: PlanAnswer,
+  lines: readonly AnswerLine[],
   shown: readonly Candidate[],
   variableNames: readonly string[],
 ): PlanResult {
   const steps: PlanStep[] = [];
-  const byId = new Map(shown.map((c) => [c.id, c]));
-  for (const raw of answer.d ? [] : answer.s.slice(0, MAX_PLAN_STEPS)) {
-    const placed = place(raw, byId);
-    const step = placed && withValue(placed, raw, variableNames);
+  for (const line of lines.slice(0, MAX_PLAN_STEPS)) {
+    if (line.kind === "click" && isTextField(lookUp(line, shown))) continue;
+    const step = toStep(line, shown, variableNames);
     if (!step) break;
     steps.push(step);
   }
-  return { done: answer.d, steps, reason: answer.r };
+  const stuck = lines.find((line) => line.kind === "stuck");
+  return { done: lines[0]?.kind === "done", steps, reason: stuck?.name ?? "" };
 }

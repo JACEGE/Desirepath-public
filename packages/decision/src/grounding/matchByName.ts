@@ -15,6 +15,12 @@ function contains(whole: readonly string[], part: readonly string[]): boolean {
   return part.length > 0 && ` ${whole.join(" ")} `.includes(` ${part.join(" ")} `);
 }
 
+/** Whether the two texts have any word in common that says something. */
+export function shareWord(a: string, b: string): boolean {
+  const known = new Set(words(a).filter((w) => !GENERIC_WORDS.has(w)));
+  return words(b).some((w) => known.has(w));
+}
+
 /** Every word of the target that the name lacks is filler or explained by the element's card text. */
 function explained(c: Candidate, target: readonly string[]): boolean {
   const known = new Set(words(`${c.name} ${c.context ?? ""}`));
@@ -38,6 +44,12 @@ function fits(c: Candidate, target: readonly string[]): boolean {
   return contains(target, name) && explained(c, target);
 }
 
+/** The checkbox of a row is called by the row's text ("walk the dog"), whatever its own name says. */
+function isToggleOf(c: Candidate, target: readonly string[]): boolean {
+  if (!["checkbox", "radio", "switch"].includes(c.role)) return false;
+  return words(c.context ?? "").join(" ") === target.join(" ");
+}
+
 /** The planned target still describes this element. A nameless element agrees with anything. */
 export function stillMeant(c: Candidate, target: string): boolean {
   return words(c.name).length === 0 || fits(c, words(target));
@@ -55,5 +67,6 @@ export function matchByName(
   if (wanted.length === 0) return undefined;
   const exact = candidates.filter((c) => words(c.name).join(" ") === wanted.join(" "));
   const matches = exact.length > 0 ? exact : candidates.filter((c) => fits(c, wanted));
-  return matches.length === 1 ? matches[0] : undefined;
+  const found = matches.length > 0 ? matches : candidates.filter((c) => isToggleOf(c, wanted));
+  return found.length === 1 ? found[0] : undefined;
 }

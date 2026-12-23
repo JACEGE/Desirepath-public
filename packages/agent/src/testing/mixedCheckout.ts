@@ -59,7 +59,7 @@ export async function openCheckout(
   const frame = encodeURIComponent(`${frames.baseUrl}/mixed-checkout-frame.html${frameQuery}`);
   await page.goto(`${base}/mixed-checkout.html?frame=${frame}`);
   await page.locator("#pay-frame").waitFor();
-  await page.frameLocator("#pay-frame").locator("#pay").waitFor();
+  await page.frameLocator("#pay-frame").locator("#host").waitFor({ state: "attached" });
 }
 
 export const startFrameServer = startFixtureServer;

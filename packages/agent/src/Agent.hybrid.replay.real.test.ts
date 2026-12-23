@@ -66,7 +66,7 @@ describe.skipIf(!existsSync(modelPath))("hybrid replay with the real UI-DETR", (
         const page = await h.newPage();
         if (kind === "same-origin") await page.goto(`${h.server.baseUrl}/mixed-checkout.html`);
         else await openCheckout(page, h.server.baseUrl, frames);
-        await page.frameLocator("#pay-frame").locator("#pay").waitFor();
+        await page.frameLocator("#pay-frame").locator("#host").waitFor({ state: "attached" });
         return page;
       };
       const script = [...CHECKOUT_SCRIPT, { role: "link", name: "Continue" }];

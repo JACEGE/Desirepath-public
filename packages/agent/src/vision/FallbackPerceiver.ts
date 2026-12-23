@@ -1,4 +1,4 @@
-import type { Candidate, PageHandle, Perceiver } from "@desirepath/core";
+import type { Box, Candidate, PageHandle, Perceiver } from "@desirepath/core";
 import { blindRegions, probeBlindSpots } from "@desirepath/perception";
 import { uncoveredVisual } from "./uncovered.js";
 import type { VisionSession } from "./VisionSession.js";
@@ -42,6 +42,17 @@ export class FallbackPerceiver implements Perceiver {
     return frame ? this.session.readText(frame.candidates, signal) : candidates;
   }
 
+  /** Whether `augment` has a reason to look: cheap, asks the page only, never the detector. */
+  async hasBlindSpots(page: PageHandle, candidates: readonly Candidate[]): Promise<boolean> {
+    const dom = candidates.filter((c) => c.source === "dom");
+    if (this.hybrid.mode === "off" || dom.length === 0) return false;
+    return (await this.regions(page, dom)).length > 0;
+  }
+
+  private async regions(page: PageHandle, dom: readonly Candidate[]): Promise<Box[]> {
+    return blindRegions(await probeBlindSpots(page), dom);
+  }
+
   /** DOM candidates plus the uncovered visual ones; the input itself when there is nothing to add. */
   async augment(
     page: PageHandle,
@@ -50,9 +61,9 @@ export class FallbackPerceiver implements Perceiver {
   ): Promise<readonly Candidate[]> {
     const dom = candidates.filter((c) => c.source === "dom");
     if (this.hybrid.mode === "off" || dom.length === 0) return candidates;
-    let regions: ReturnType<typeof blindRegions> | undefined;
+    let regions: Box[] | undefined;
     if (this.hybrid.mode === "auto") {
-      regions = blindRegions(await probeBlindSpots(page), dom);
+      regions = await this.regions(page, dom);
       if (regions.length === 0) return candidates;
     }
     const frame = await this.session.capture(page, signal);

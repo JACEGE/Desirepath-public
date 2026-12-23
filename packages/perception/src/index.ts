@@ -4,6 +4,7 @@ export { SideEffectMonitor, type SideEffectReport } from "./SideEffectMonitor.js
 export { locatorFor, type LocatorInput } from "./locatorFor.js";
 export { ID_ATTRIBUTE } from "./rawCandidate.js";
 export { probeBlindSpots, blindRegions, centerInside, type BlindSpot } from "./blindSpots.js";
+export { linkOrigins } from "./linkOrigins.js";
 export { collectEvidence } from "./pageEvidence.js";
 export { ENTER_FRAME } from "./frames.js";
 export { findTagged } from "./tagged.js";

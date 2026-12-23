@@ -1,13 +1,28 @@
 /**
  * In-page (plain JS) fragment. Defines `collectElements()` returning
- * `[{ el, role, name, actions }]` for every interactive element in DOM order (light DOM only,
- * hidden or not; filtering happens in reachability). Script-only clickables come from scriptRole(). Name = simplified accname: aria-labelledby,
+ * `[{ el, role, name, actions }]` for every interactive element (order: deepElements, open shadow roots
+ * included, hidden or not; filtering happens in reachability). Script-only clickables come from scriptRole(). Name = simplified accname: aria-labelledby,
  * aria-label, native labels, content (for content roles), value/alt, placeholder, title.
  */
 export const COLLECT_FRAGMENT = String.raw`
 var INTERACTIVE = {button:1,link:1,textbox:1,searchbox:1,combobox:1,listbox:1,checkbox:1,radio:1,tab:1,menuitem:1,menuitemcheckbox:1,menuitemradio:1,switch:1,option:1,slider:1,spinbutton:1,treeitem:1};
 var FROM_CONTENT = {button:1,link:1,tab:1,menuitem:1,menuitemcheckbox:1,menuitemradio:1,option:1,checkbox:1,radio:1,switch:1,treeitem:1,generic:1};
 var SELECTOR = 'button,a[href],area[href],input,select,textarea,[role],[contenteditable],[onclick],[tabindex]';
+/** Every element of a tree in DOM order, then those of the open shadow roots in it: the order in
+ * which Playwright counts matches (nth). */
+function deepElements(root) {
+  var out = Array.from(root.querySelectorAll('*'));
+  var inner = out.filter(function (el) { return el.shadowRoot; });
+  return inner.reduce(function (all, el) { return all.concat(deepElements(el.shadowRoot)); }, out);
+}
+/** Parent in the tree as rendered: from a slotted node to its slot, from a shadow root to its host. */
+function renderedParent(node) {
+  return node.assignedSlot || node.parentElement || (node.getRootNode && node.getRootNode().host) || null;
+}
+function isInside(box, el) {
+  for (var n = el; n; n = renderedParent(n)) if (n === box) return true;
+  return false;
+}
 function norm(s) { return String(s).replace(/\s+/g, ' ').trim(); }
 function implicitRole(el) {
   var tag = el.tagName.toLowerCase();
@@ -57,14 +72,15 @@ function contentText(node, root) {
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return '';
   }
   var out = '';
-  for (var c = node.firstChild; c; c = c.nextSibling) out += contentText(c, root);
+  var slotted = node.tagName === 'SLOT' ? node.assignedNodes() : [];
+  (slotted.length ? slotted : Array.from(node.childNodes)).forEach(function (c) { out += contentText(c, root); });
   if (node !== root && getComputedStyle(node).display !== 'inline') out = ' ' + out + ' ';
   return out;
 }
 function nameOf(el, role) {
   var lb = el.getAttribute('aria-labelledby');
   if (lb) {
-    var t = lb.split(/\s+/).map(function (id) { var n = document.getElementById(id); return n ? contentText(n, n) : ''; }).join(' ');
+    var t = lb.split(/\s+/).map(function (id) { var n = el.getRootNode().getElementById(id); return n ? contentText(n, n) : ''; }).join(' ');
     if (norm(t)) return norm(t);
   }
   var al = el.getAttribute('aria-label');
@@ -109,7 +125,7 @@ function statusOf(el, role, offscreen) {
 }
 function collectElements() {
   var out = [];
-  document.querySelectorAll('*').forEach(function (el) {
+  deepElements(document).forEach(function (el) {
     if (el.tagName === 'INPUT' && el.type === 'hidden') return;
     var role = el.matches(SELECTOR) ? roleOf(el) : null;
     if (!role && isEditorBody(el)) role = 'textbox';

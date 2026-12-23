@@ -55,12 +55,19 @@ describe("RunHistory", () => {
     const h = new RunHistory();
     const c = cand("A", { filled: true });
     const same = obs("h", c);
+    // The first fill replaces what the field held, which no flag shows; repeating it does nothing.
+    expect(h.record({ from: same, to: same, candidate: c, resolved: fillAction(c) })).toBe(true);
     for (let i = 0; i < MAX_STALLED_STEPS; i++) {
       expect(h.isStalled).toBe(false);
       expect(h.record({ from: same, to: same, candidate: c, resolved: fillAction(c) })).toBe(false);
     }
     expect(h.isStalled).toBe(true);
-    expect(h.recent().every((e) => e.outcome === "no visible change")).toBe(true);
+    expect(
+      h
+        .recent()
+        .slice(1)
+        .every((e) => e.outcome === "no visible change"),
+    ).toBe(true);
     h.record({ from: same, to: obs("other", c), candidate: c, resolved: fillAction(c) });
     expect(h.isStalled).toBe(false);
   });

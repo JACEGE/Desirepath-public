@@ -41,7 +41,8 @@ describe("patience of the plan phase", () => {
       "done",
     );
     const result = await new Agent(page, { dbPath: ":memory:" }, d).run("add it");
-    expect(result).toMatchObject({ success: true, steps: 2, llmCalls: 2 });
+    // The third call is the plan asked for meanwhile and dropped once the element showed up.
+    expect(result).toMatchObject({ success: true, steps: 2, llmCalls: 3 });
     expect(await page.textContent("main")).toBe("Added");
   });
 
