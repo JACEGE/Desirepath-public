@@ -18,14 +18,19 @@ select | ELEMENT | OPTION
 press | ELEMENT   (Enter in a text field, on the same field as the fill)
 open | ADDRESS   (go to an address of this site)
 back | PAGE   (the browser's back button; PAGE = name of the wrong page you leave)
-done   (the only line, when the task is already complete)
+done | PART | PROOF   (only when the whole task is complete: one such line for EVERY part of it, nothing else)
 stuck | WHY   (the only line, when nothing shown leads to the task; at most 10 words)
 
 ELEMENT = number and name of a listed element (#4 Login). For an element that only appears later: just
 the name it will most likely carry (Login). For one of several equal names add the item (Add to cart -
 Blue Mug). VALUE and OPTION = $NAME of a variable, or the literal text.
+PART = the task's own words for one thing it wants. A part may only be implied: "the red one, as a gift"
+wants a colour AND the gift option.
+PROOF = "step 2" for the done step that did it, or a few words copied exactly as they stand together on
+the page, which were not there before. For a sort order: the first three values as listed, "$5, $7, $9".
 
 Rules:
+- Plan for every part of the task, the implied ones too.
 - Plan on across pages you have not seen yet: name their fields and buttons as such pages usually do.
   A wrong guess costs nothing, each step is looked up on the page and you are asked again if it is not
   there. End the plan early only where the next step depends on content you have not seen (which result
@@ -42,7 +47,8 @@ Rules:
   steps show you left as wrong.
 - After a step marked "failed" or "no visible change", do not plan it again: try a different way.
 - Answer done only when the URL, page text or done steps show the END state of the task. Being on a
-  login page is not being logged in; search results are not the opened product.
+  login page is not being logged in; search results are not the opened product; an open dialog that asks
+  something is not finished.
 - Judge the result from the page's URL, title and text (sort order, listed items, messages). A sort
   header or toggle may need a second click when the result is the wrong way round.
 - Never answer that more information is needed: what is shown here is all there will be.
@@ -58,6 +64,12 @@ const HIDDEN = `Note: %NAME% in the task or on the page stands for the hidden va
 /** Page content must not be able to close its own data section. */
 function untag(text: string): string {
   return text.replace(/<\/?page>/gi, "");
+}
+
+function doubtsText(doubts: readonly string[] | undefined): string {
+  if (!doubts?.length) return "";
+  const lines = doubts.map((doubt) => `- ${untag(doubt)}`).join("\n");
+  return `You answered done, but:\n${lines}\nPlan the steps for what is missing. Only if it is done, answer done again with better proof. For words of the task that ask for nothing: done | WORDS | nothing to do\n`;
 }
 
 /** `#3 Add to cart (button) in "Blue Mug"`; what can be done is only said when it is not a click. */
@@ -77,10 +89,11 @@ export function planUserText(args: {
     `URL: ${page.url.slice(0, MAX_URL)}`,
     `Title: ${page.title}`,
     `Text: ${page.text.slice(0, MAX_TEXT)}`,
+    ...(page.dialog ? [`Open dialog: ${page.dialog.text}`] : []),
     "Elements:",
     ...args.shown.map(describeElement),
   ].join("\n");
   const variables = variableNames.join(", ") || "(none)";
   const hidden = variableNames.some((name) => `${task}\n${content}`.includes(`%${name}%`));
-  return `Task: ${task}\nVariables: ${variables}\n${hidden ? HIDDEN : ""}${historyText(history)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
+  return `Task: ${task}\nVariables: ${variables}\n${hidden ? HIDDEN : ""}${historyText(history)}${doubtsText(args.req.doubts)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
 }

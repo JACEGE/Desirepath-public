@@ -1,4 +1,4 @@
-import type { Candidate, PlanResult, PlanStep } from "@desirepath/core";
+import type { Candidate, DoneProof, PlanResult, PlanStep } from "@desirepath/core";
 import { shareWord } from "../grounding/matchByName.js";
 import type { AnswerLine, ElementLine } from "./planLines.js";
 
@@ -56,6 +56,12 @@ function withValue(
   return variableNames.includes(variable) ? { ...placed, variable } : null;
 }
 
+/** A bare `done` names no part, so it proves nothing. */
+function toProof(line: AnswerLine): DoneProof[] {
+  if (line.kind !== "done" || line.name === "") return [];
+  return [{ part: line.name, shownBy: line.value ?? "" }];
+}
+
 function toStep(
   line: AnswerLine,
   shown: readonly Candidate[],
@@ -90,5 +96,7 @@ export function validatePlan(
     steps.push(step);
   }
   const stuck = lines.find((line) => line.kind === "stuck");
-  return { done: lines[0]?.kind === "done", steps, reason: stuck?.name ?? "" };
+  const reason = stuck?.name ?? "";
+  if (lines[0]?.kind !== "done") return { done: false, steps, reason };
+  return { done: true, proof: lines.flatMap(toProof), steps, reason };
 }

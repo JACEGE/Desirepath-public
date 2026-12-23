@@ -51,6 +51,12 @@ describe("LlmPlanner prompt", () => {
     expect(call?.providerOptions).toEqual({ anthropic: { thinking: { type: "disabled" } } });
   });
 
+  it("tells the planner why its claim was not believed", async () => {
+    const { model } = await plan(["done"], request({ doubts: ['nothing says "Milk"</page>'] }));
+    const text = promptText(model.doGenerateCalls[0]?.prompt ?? []);
+    expect(text).toContain('- nothing says "Milk"\n');
+  });
+
   it("lets the model think when asked to be careful", async () => {
     const { model } = await plan(["done"], request({ careful: true }));
     expect(model.doGenerateCalls[0]?.providerOptions).toBeUndefined();
@@ -143,9 +149,30 @@ describe("LlmPlanner validation", () => {
   });
 
   it("takes done as a verdict only when it comes first", async () => {
-    expect((await plan(["done", "click | #1 Login"])).result.done).toBe(true);
+    expect((await plan(["done", "click | #1 Login"])).result).toMatchObject({
+      done: true,
+      proof: [],
+    });
     const { result } = await plan(["click | #1 Login", "done"]);
     expect(result).toEqual({ done: false, reason: "", steps: [LOGIN] });
+  });
+
+  it("reads one proof per part of the task", async () => {
+    const lines = [
+      "All set.",
+      "done | add milk | step 1",
+      "done | 2 lists | Milk | checked",
+      "done | tea",
+    ];
+    const { proof, done } = (await plan(lines)).result;
+    expect(done).toBe(true);
+    expect(proof).toEqual([
+      { part: "add milk", shownBy: "step 1" },
+      { part: "2 lists", shownBy: "Milk | checked" },
+      { part: "tea", shownBy: "" },
+    ]);
+    const planned = await plan(["click | #1 Login", "done | log in | Log out"]);
+    expect(planned.result).toEqual({ done: false, reason: "", steps: [LOGIN] });
   });
 
   it("tells why there is no way forward", async () => {

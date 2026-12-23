@@ -1,9 +1,4 @@
-import {
-  type Transition,
-  TransitionSchema,
-  ActionSchema,
-  StateFingerprintSchema,
-} from "@desirepath/core";
+import { type Transition, TransitionSchema, ActionSchema } from "@desirepath/core";
 import { z } from "zod";
 
 export const TransitionRowSchema = z.object({
@@ -27,15 +22,18 @@ export const TransitionRowSchema = z.object({
 });
 export type TransitionRow = z.infer<typeof TransitionRowSchema>;
 
-export const GoalTargetRowSchema = z.object({
+const jsonStrings = z.string().transform((s) => z.array(z.string()).parse(JSON.parse(s)));
+
+export const GoalRouteRowSchema = z.object({
   goal: z.string(),
   origin: z.string(),
   state_hash: z.string(),
-  required_json: z.string(),
+  steps_json: jsonStrings,
+  free: z.number().int(),
+  evidence_json: jsonStrings,
 });
 
 const DurationsSchema = z.array(z.number());
-export const RequiredStatesSchema = z.array(StateFingerprintSchema);
 
 export function toRow(key: string, t: Transition, durations: readonly number[]): TransitionRow {
   return {

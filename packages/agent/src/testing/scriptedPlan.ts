@@ -1,4 +1,5 @@
 import type {
+  DoneProof,
   Grounding,
   PlanRequest,
   PlanResult,
@@ -11,7 +12,8 @@ import type {
 /** A planned step written by name; the id is looked up in the request (null = not on this page). */
 export type Wanted = Omit<PlanStep, "candidateId">;
 
-export type Turn = readonly Wanted[] | "done";
+/** "done" takes the whole task for one part and names every step that worked as its proof. */
+export type Turn = readonly Wanted[] | "done" | { proof: DoneProof[] };
 
 /** One scripted answer per planner call; the last one repeats. */
 export function scriptedPlanner(turns: readonly Turn[]): Planner & { requests: PlanRequest[] } {
@@ -21,7 +23,11 @@ export function scriptedPlanner(turns: readonly Turn[]): Planner & { requests: P
     async plan(req): Promise<PlanResult> {
       requests.push(req);
       const turn = turns[Math.min(requests.length, turns.length) - 1] ?? [];
-      if (turn === "done") return { done: true, steps: [], reason: "scripted" };
+      if (turn === "done" || "proof" in turn) {
+        const proof =
+          turn === "done" ? [{ part: req.task, shownBy: workedSteps(req) }] : turn.proof;
+        return { done: true, proof, steps: [], reason: "scripted" };
+      }
       const steps = turn.map((step) => ({
         ...step,
         candidateId: req.candidates.find((c) => c.name === step.target)?.id ?? null,
@@ -29,6 +35,11 @@ export function scriptedPlanner(turns: readonly Turn[]): Planner & { requests: P
       return { done: false, steps, reason: "scripted" };
     },
   };
+}
+
+function workedSteps({ history }: PlanRequest): string {
+  const numbers = history.flatMap((e, i) => (e.outcome === "state changed" ? [i + 1] : []));
+  return `steps ${numbers.join(", ")}`;
 }
 
 /** Like the real grounder without a model: the given id, else the only element of that name. */

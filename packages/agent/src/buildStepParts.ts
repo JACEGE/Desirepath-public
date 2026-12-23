@@ -26,13 +26,17 @@ export type LoopWiring = {
 
 /** The observe / act / record collaborators of one loop. */
 export function buildStepParts(args: LoopWiring, options: { hybrid: boolean }) {
-  const { page, config, deps, store, goal, collect } = args;
+  const { page, config, deps, store, collect } = args;
   const logger = deps.logger ?? silentLogger;
   const perceiver = buildPerceiver(config, deps);
   return {
-    observer: new StateObserver(page, perceiver, { urls: collect.urls, hybrid: options.hybrid }),
+    observer: new StateObserver(page, perceiver, {
+      urls: collect.urls,
+      pages: collect.pages,
+      hybrid: options.hybrid,
+    }),
     actor: buildStepActor(page, config, { logger, clock: collect.clock }),
-    trace: new TraceRecorder({ store, goal, logger, gap: collect.gap }),
+    trace: new TraceRecorder({ store, logger, gap: collect.gap }),
     dataset: new DatasetRecorder(page, {
       enabled: config.collectVisionData,
       dir: config.datasetDir,

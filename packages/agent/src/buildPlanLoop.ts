@@ -2,7 +2,12 @@ import type { Planner, StepGrounder } from "@desirepath/core";
 import { silentLogger } from "@desirepath/decision";
 import { type LoopWiring, buildStepParts } from "./buildStepParts.js";
 import { GoalChecker } from "./GoalChecker.js";
-import { PlanLoop } from "./PlanLoop.js";
+import { ClaimCheck } from "./done/ClaimCheck.js";
+import { maskDeep } from "./privacy/maskDeep.js";
+import { placeholderMask } from "./privacy/privateDeps.js";
+import { planRequest } from "./planRequest.js";
+import { planCandidates } from "./planTarget.js";
+import { PlanLoop, type PlanLoopParts } from "./PlanLoop.js";
 import { PlanStepLocator } from "./PlanStepLocator.js";
 import { PlanStepRunner } from "./PlanStepRunner.js";
 
@@ -25,6 +30,15 @@ export function buildPlanLoop(
     gate: collect.gate,
     variables: config.variables,
   });
+  const request: PlanLoopParts["request"] = (observation, history) =>
+    planRequest({
+      task,
+      observation,
+      candidates: planCandidates(observation, denials),
+      variables: config.variables,
+      history,
+    });
+  const mask = placeholderMask(config.variables);
   return new PlanLoop({
     planner: args.planner,
     runner,
@@ -36,7 +50,13 @@ export function buildPlanLoop(
     logger,
     task,
     denials,
-    variables: config.variables,
+    request,
+    newClaim: () =>
+      new ClaimCheck({
+        task: mask.text(task),
+        pages: collect.pages,
+        request: (observation, history) => maskDeep(mask, request(observation, history)),
+      }),
     maxSteps: config.maxSteps,
   });
 }

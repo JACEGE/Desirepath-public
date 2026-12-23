@@ -8,12 +8,11 @@ import {
   normalizeGoalText,
   transitionKey,
 } from "@desirepath/core";
-import { NavigationGraph } from "./NavigationGraph.js";
+import { type GoalRoute, NavigationGraph } from "./NavigationGraph.js";
 import { initialDurations, mergeObserved } from "./mergeTransition.js";
 import { type Outcome, applyOutcome } from "./outcome.js";
-import { stateKey } from "./stateKey.js";
 import { assertPlaceholderOnly } from "./placeholders.js";
-import { GoalTargetRowSchema, RequiredStatesSchema, fromRow, toRow } from "./rows.js";
+import { GoalRouteRowSchema, fromRow, toRow } from "./rows.js";
 import { migrate } from "./migrate.js";
 import type { StateUrl } from "../routing/shortcuts.js";
 import { type GoalRun, readGoalRun, readStateUrls, saveGoalRun, saveStateUrl } from "./sidecars.js";
@@ -24,8 +23,13 @@ export class SqliteGraphStore implements GraphStore {
 
   constructor(path = ":memory:") {
     this.db = new Database(path);
-    this.db.pragma("journal_mode = WAL");
-    migrate(this.db);
+    try {
+      migrate(this.db);
+      this.db.pragma("journal_mode = WAL");
+    } catch (error) {
+      this.db.close();
+      throw error;
+    }
   }
 
   close(): void {
@@ -100,52 +104,45 @@ export class SqliteGraphStore implements GraphStore {
     return readGoalRun(this.db, normalizeGoalText(goal));
   }
 
-  /** Persists that `goal` was completed in `terminal`, after passing `requiredStates`. */
-  async markGoalReached(
-    goal: string,
-    terminal: StateFingerprint,
-    requiredStates: readonly StateFingerprint[] = [],
-  ): Promise<void> {
-    goal = normalizeGoalText(goal);
-    const graph = new NavigationGraph();
-    for (const g of this.loadGoalRows()) {
-      if (g.goal === goal) graph.markGoalReached(goal, g.terminal, g.required);
-    }
-    graph.markGoalReached(goal, terminal, requiredStates);
-    const target = graph.goalTargets(goal).find((x) => stateKey(x.state) === stateKey(terminal));
+  /** Persists one way `goal` was completed; the same way again refreshes its evidence. */
+  async recordGoalRoute(goal: string, route: GoalRoute): Promise<void> {
     this.db
       .prepare(
-        "INSERT OR REPLACE INTO goal_targets (goal, origin, state_hash, required_json) VALUES (?, ?, ?, ?)",
+        `INSERT OR REPLACE INTO goal_routes (goal, origin, state_hash, steps_json, free, evidence_json)
+         VALUES (?, ?, ?, ?, ?, ?)`,
       )
-      .run(goal, terminal.origin, terminal.hash, JSON.stringify(target?.requiredStates ?? []));
+      .run(...goalRouteId(goal, route), route.free, JSON.stringify(route.evidence));
   }
 
-  private loadGoalRows(): {
-    goal: string;
-    terminal: StateFingerprint;
-    required: StateFingerprint[];
-  }[] {
-    return this.db
-      .prepare("SELECT * FROM goal_targets")
-      .all()
-      .map((raw) => {
-        const r = GoalTargetRowSchema.parse(raw);
-        return {
-          goal: r.goal,
-          terminal: { version: FINGERPRINT_VERSION, origin: r.origin, hash: r.state_hash },
-          required: RequiredStatesSchema.parse(JSON.parse(r.required_json)),
-        };
-      });
+  /** Drops a route that no longer leads to the goal; its edges stay. */
+  async forgetGoalRoute(goal: string, route: GoalRoute): Promise<void> {
+    this.db
+      .prepare(
+        "DELETE FROM goal_routes WHERE goal = ? AND origin = ? AND state_hash = ? AND steps_json = ?",
+      )
+      .run(...goalRouteId(goal, route));
   }
 
-  /** Loads the whole graph (edges, durations, goal targets) into memory for planning. */
+  /** Loads the whole graph (edges, durations, goal routes) into memory for planning. */
   loadGraph(): NavigationGraph {
     const graph = new NavigationGraph();
     for (const raw of this.db.prepare("SELECT * FROM transitions ORDER BY rowid").all()) {
       const { transition, durations } = fromRow(raw);
       graph.set(transition, durations);
     }
-    for (const g of this.loadGoalRows()) graph.markGoalReached(g.goal, g.terminal, g.required);
+    for (const raw of this.db.prepare("SELECT * FROM goal_routes ORDER BY rowid").all()) {
+      const r = GoalRouteRowSchema.parse(raw);
+      graph.addGoalRoute(r.goal, {
+        state: { version: FINGERPRINT_VERSION, origin: r.origin, hash: r.state_hash },
+        steps: r.steps_json.map((key) => key as TransitionKey),
+        free: r.free,
+        evidence: r.evidence_json,
+      });
+    }
     return graph;
   }
+}
+
+function goalRouteId(goal: string, { state, steps }: GoalRoute): [string, string, string, string] {
+  return [normalizeGoalText(goal), state.origin, state.hash, JSON.stringify(steps)];
 }

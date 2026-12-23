@@ -67,10 +67,21 @@ function fakeWorld(start: string, moves: Record<string, string>) {
   return { observer, actor, clicked };
 }
 
-async function setup(edges: Transition[], world: ReturnType<typeof fakeWorld>) {
+/** `route`: the edges recorded for the goal, by default all of them; those before `free` only navigate. */
+async function setup(
+  edges: Transition[],
+  world: ReturnType<typeof fakeWorld>,
+  { route = edges, free = Infinity }: { route?: Transition[]; free?: number } = {},
+) {
   const store = new SqliteGraphStore(":memory:");
   for (const e of edges) await store.upsertTransition(e);
-  await store.markGoalReached("go", fp("G"));
+  const steps = route.map(transitionKey);
+  await store.recordGoalRoute("go", {
+    state: fp("G"),
+    steps,
+    free: Math.min(free, steps.length),
+    evidence: [],
+  });
   const graph: NavigationGraph = store.loadGraph();
   const replayer = new Replayer({
     graph,
@@ -78,6 +89,7 @@ async function setup(edges: Transition[], world: ReturnType<typeof fakeWorld>) {
     store,
     observer: world.observer,
     runner: new EdgeRunner({ actor: world.actor, variables: {}, logger: silentLogger }),
+    proves: async () => true,
     maxReplans: 3,
     logger: silentLogger,
   });
@@ -107,7 +119,7 @@ describe("Replayer", () => {
       edge("X", "c", "G", 10),
     ];
     const world = fakeWorld("S0", { "S0|a": "X", "S0|d": "X", "S1|b": "G", "X|c": "G" });
-    const { store, replayer } = await setup(edges, world);
+    const { store, replayer } = await setup(edges, world, { route: edges.slice(0, 2) });
     const out = await replayer.run(toGoal("go"), signal);
     expect(out).toMatchObject({ status: "success", replans: 1 });
     expect(world.clicked).toEqual(["a", "c"]);
@@ -131,9 +143,10 @@ describe("Replayer", () => {
     // re-planning yields the same route, which must not run f again.
     const edges = [{ ...edge("S0", "f", "S0"), sideEffect: true }, edge("S0", "a", "G")];
     const world = fakeWorld("S0", { "S0|f": "S0" });
-    const { replayer } = await setup(edges, world);
+    const { replayer } = await setup(edges, world, { free: 0 });
     const out = await replayer.run(toGoal("go"), signal);
     expect(out).toMatchObject({ status: "handoff", reason: "route step failed" });
+    expect(out.outdated).toHaveLength(1);
     expect(world.clicked).toEqual(["f"]);
   });
 });

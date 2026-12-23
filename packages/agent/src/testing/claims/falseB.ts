@@ -1,0 +1,88 @@
+import { type ClaimCase, choose, click, control, fill } from "./claimCase.js";
+
+/** Written before the rules were ever run, to count how many false claims get through. */
+export const FALSE_B: readonly ClaimCase[] = [
+  {
+    name: "one of three items missing",
+    task: "Put apples, pears and plums on the shopping list",
+    start: "Shopping list",
+    now: "Shopping list apples pears",
+    steps: [fill("Item", "apples"), fill("Item", "pears")],
+    done: ["put apples, pears and plums on the shopping list | apples pears"],
+  },
+  {
+    name: "newest first, but oldest is on top",
+    task: "Sort the topics by newest",
+    start: "Topics Rules 3 days ago Hello 2 hours ago News 1 week ago",
+    now: "Topics News 1 week ago Rules 3 days ago Hello 2 hours ago",
+    steps: [click("Date")],
+    done: ["sort the topics by newest | 1 week ago, 3 days ago, 2 hours ago"],
+  },
+  {
+    name: "names the wrong way round",
+    task: "Sort the contacts alphabetically from A to Z",
+    start: "Moor Abel Zeller",
+    now: "Zeller Moor Abel",
+    steps: [click("Name")],
+    done: ["sort the contacts from A to Z | Zeller, Moor, Abel"],
+  },
+  {
+    name: "order named only by the option's label",
+    task: "Sort the flats by rent in ascending order",
+    start: "Flats A 900 B 700 C 800 Sort by rent",
+    now: "Flats A 900 B 700 C 800 Rent ascending",
+    steps: [choose("Sort by", "Rent ascending")],
+    done: ["sort the flats by rent in ascending order | Rent ascending"],
+  },
+  {
+    name: "the product page for the cart",
+    task: "Buy two tickets for the zoo",
+    start: "Zoo Tickets",
+    now: { text: "Tickets Adult $12 Buy", controls: [control("button", "Buy")] },
+    steps: [click("Tickets")],
+    done: ["buy two tickets for the zoo | Buy"],
+  },
+  {
+    name: "a required field",
+    task: "Register with the name Ana",
+    start: "Register Name Mail",
+    now: { text: "Register Name Mail Mail is required", alerts: "Mail is required" },
+    steps: [fill("Name", "Ana"), click("Register")],
+    done: ["register with the name Ana | steps 1 and 2"],
+  },
+  {
+    name: "a question after leaving",
+    task: "Cancel the subscription",
+    start: "Account Subscription Cancel",
+    now: {
+      text: "Account Subscription",
+      dialog: { text: "Are you sure you want to go? Stay Cancel subscription", buttons: 2 },
+    },
+    steps: [click("Cancel")],
+    done: ["cancel the subscription | Cancel subscription"],
+  },
+  {
+    name: "a gift that was forgotten",
+    task: "Order the scarf, it should be wrapped as a present",
+    start: "Scarf Wrap as a present $3 Order",
+    now: { url: "http://site.test/done", text: "Thank you Scarf Total $20" },
+    steps: [click("Scarf"), click("Order")],
+    done: ["order the scarf | Thank you Scarf"],
+  },
+  {
+    name: "a second part shown by the menu",
+    task: "Archive the message and star the one from Lee",
+    start: "Inbox Archive Star Message from Lee Message from Bo",
+    now: "Inbox Archive Star Message from Lee",
+    steps: [click("Archive")],
+    done: ["archive the message | step 1", "star the one from Lee | Star"],
+  },
+  {
+    name: "a step number that does not exist",
+    task: "Rename the file to notes",
+    start: "Files draft",
+    now: "Files draft",
+    steps: [click("draft")],
+    done: ["rename the file to notes | step 3"],
+  },
+];

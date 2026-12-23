@@ -1,4 +1,5 @@
-import type { DecidedBy, Transition } from "@desirepath/core";
+import type { DecidedBy, StateFingerprint, Transition } from "@desirepath/core";
+import type { GoalRoute } from "@desirepath/memory";
 import type { Observation } from "./StateObserver.js";
 
 /**
@@ -39,12 +40,22 @@ export type RunOutcome = {
   reason: string;
   /** Recovery attempts made (back to a known good state, then retry); absent = none. */
   recoveries?: number;
+  /** The page the run ended on. */
+  goalState?: StateFingerprint;
+  /** Words of the final page that prove the goal (planner's verdict only). */
+  evidence?: string[];
+  /** The goal counts as reached although something speaks against it: never replayed. */
+  doubtful?: true;
+  /** The steps that led here: `transitions` without the dead ends recovery went back from. */
+  path?: Transition[];
+  /** Known routes this run tried that did not lead to the goal. */
+  outdated?: GoalRoute[];
   /** The site asked for proof of a human (CAPTCHA); the run stopped there. */
   humanCheck?: true;
 };
 
 /** What one StepLoop run reports to the orchestrator. */
-export type LoopOutcome = RunOutcome & {
+export type LoopOutcome = Omit<RunOutcome, "goalState"> & {
   /** Ended without success and without a denied irreversible action: recovery may help. */
   stuck: boolean;
   /** Where the page was when the loop ended. */

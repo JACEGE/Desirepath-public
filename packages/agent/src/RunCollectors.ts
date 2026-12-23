@@ -1,5 +1,6 @@
 import type { ConfirmFn } from "./irreversible.js";
 import { ClickGate } from "./ClickGate.js";
+import { PageLog } from "./done/PageLog.js";
 import { StateUrlLog } from "./StateUrlLog.js";
 import { StepClock } from "./StepClock.js";
 import type { Logger } from "@desirepath/decision";
@@ -14,7 +15,9 @@ export type RunCollectors = {
   gate: ClickGate;
   /** Scripts the model may still write in this run, recovery included. */
   scripts: { left: number };
+  /** A step was done that no replay could repeat. */
   gap: { open: boolean };
+  pages: PageLog;
 };
 
 const MAX_SCRIPTS_PER_RUN = 6;
@@ -26,5 +29,6 @@ export function createCollectors(args: { confirm?: ConfirmFn; logger: Logger }):
     gate: new ClickGate({ confirm: args.confirm, logger: args.logger }),
     scripts: { left: MAX_SCRIPTS_PER_RUN },
     gap: { open: false },
+    pages: new PageLog(),
   };
 }

@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
-import type { Transition } from "@desirepath/core";
 import { silentLogger } from "@desirepath/decision";
-import { RuleBasedGoalNormalizer, SqliteGraphStore } from "@desirepath/memory";
+import { RuleBasedGoalNormalizer, SqliteGraphStore, goalRoute } from "@desirepath/memory";
 import { DomPerceiver } from "@desirepath/perception";
 import { Agent } from "./Agent.js";
 import { Executor } from "./Executor.js";
@@ -30,7 +29,7 @@ async function open(path: string): Promise<Page> {
 }
 
 /** Records what a run that types each item and presses Enter would teach the graph. */
-async function learn(page: Page, store: SqliteGraphStore): Promise<Transition[]> {
+async function learn(page: Page, store: SqliteGraphStore): Promise<string[]> {
   const goal = new RuleBasedGoalNormalizer().normalizeSync(TASK);
   const observer = new StateObserver(page, new DomPerceiver());
   const actor = new StepActor({
@@ -41,7 +40,6 @@ async function learn(page: Page, store: SqliteGraphStore): Promise<Transition[]>
   });
   const trace = new TraceRecorder({
     store: new Privacy({}, undefined).store(store),
-    goal,
     logger: silentLogger,
   });
   const signal = new AbortController().signal;
@@ -65,7 +63,10 @@ async function learn(page: Page, store: SqliteGraphStore): Promise<Transition[]>
       from = to;
     }
   }
-  return trace.finish(true);
+  const route = goalRoute(trace.transitions, { evidence: [], urlOf: () => undefined });
+  if (!route) throw new Error("nothing learned");
+  await store.recordGoalRoute(goal, route);
+  return route.steps;
 }
 
 describe("literals quoted from the goal", () => {

@@ -72,13 +72,13 @@ describe("RunHistory", () => {
     expect(h.isStalled).toBe(false);
   });
 
-  it("keeps only the last 10 steps", () => {
+  it("keeps only the last 20 steps", () => {
     const h = new RunHistory();
     const c = cand("A");
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 25; i++) {
       h.record({ from: obs("a", c), to: obs(`b${i}`, c), candidate: c, resolved: fillAction(c) });
     }
-    expect(h.recent()).toHaveLength(10);
+    expect(h.recent()).toHaveLength(20);
   });
 
   it("keeps the model's label of a vision target, shown with its position", () => {

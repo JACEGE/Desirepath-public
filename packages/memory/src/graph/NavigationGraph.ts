@@ -9,11 +9,19 @@ import { initialDurations, mergeObserved } from "./mergeTransition.js";
 import { type Outcome, applyOutcome } from "./outcome.js";
 import { stateKey } from "./stateKey.js";
 
-/** A state in which a goal was completed, plus preconditions seen on the way. */
-export type GoalTarget = {
+/** How a goal was completed once: the recorded steps, and what proved it at the end. */
+export type GoalRoute = {
+  /** The state it ended in. */
   state: StateFingerprint;
-  /** States that routes to this target must pass through (targets of `requires` edges). */
-  requiredStates: StateFingerprint[];
+  /** Edges of the loop-erased run, in order. */
+  steps: TransitionKey[];
+  /**
+   * How many of the first steps only navigated: any way to where they lead will do. From the first
+   * step that changed something on, every step belongs to the goal.
+   */
+  free: number;
+  /** Words of the final page that proved the goal; a replay has to end on a page that shows them. */
+  evidence: string[];
 };
 
 /** In-memory adjacency structure; the planner's view of the store. */
@@ -22,7 +30,7 @@ export class NavigationGraph {
   private readonly out = new Map<string, TransitionKey[]>();
   private readonly states = new Map<string, StateFingerprint>();
   private readonly durations = new Map<TransitionKey, number[]>();
-  private readonly goals = new Map<string, Map<string, GoalTarget>>();
+  private readonly goals = new Map<string, GoalRoute[]>();
 
   /** Adds the edge, or merges stats into the existing edge with the same key. */
   upsert(t: Transition): Transition {
@@ -91,45 +99,17 @@ export class NavigationGraph {
     return r.transition;
   }
 
-  /**
-   * Records `terminal` as a state in which `goal` was completed. Repeated calls
-   * for the same terminal union the required states (never forget a precondition).
-   */
-  markGoalReached(
-    goal: string,
-    terminal: StateFingerprint,
-    requiredStates: readonly StateFingerprint[] = [],
-  ): void {
-    const goalKey = normalizeGoalText(goal);
-    const targets = this.goals.get(goalKey) ?? new Map<string, GoalTarget>();
-    const tKey = stateKey(terminal);
-    const merged = new Map<string, StateFingerprint>();
-    for (const s of [...(targets.get(tKey)?.requiredStates ?? []), ...requiredStates]) {
-      merged.set(stateKey(s), s);
-    }
-    targets.set(tKey, { state: terminal, requiredStates: [...merged.values()] });
-    this.goals.set(goalKey, targets);
-    this.states.set(tKey, terminal);
+  addGoalRoute(goal: string, route: GoalRoute): void {
+    const key = normalizeGoalText(goal);
+    this.goals.set(key, [...(this.goals.get(key) ?? []), route]);
+    this.states.set(stateKey(route.state), route.state);
   }
 
-  /** Convenience: terminal = last step's `to`, requirements = `to` of every `requires` step. */
-  markGoalRun(goal: string, trace: readonly Transition[]): void {
-    const last = trace.at(-1);
-    if (!last) return;
-    this.markGoalReached(
-      goal,
-      last.to,
-      trace.filter((t) => t.requires).map((t) => t.to),
-    );
+  goalRoutes(goal: string): readonly GoalRoute[] {
+    return this.goals.get(normalizeGoalText(goal)) ?? [];
   }
 
-  goalTargets(goal: string): GoalTarget[] {
-    return [...(this.goals.get(normalizeGoalText(goal))?.values() ?? [])];
-  }
-
-  allGoalTargets(): { goal: string; target: GoalTarget }[] {
-    return [...this.goals].flatMap(([goal, m]) =>
-      [...m.values()].map((target) => ({ goal, target })),
-    );
+  allGoalRoutes(): { goal: string; route: GoalRoute }[] {
+    return [...this.goals].flatMap(([goal, routes]) => routes.map((route) => ({ goal, route })));
   }
 }

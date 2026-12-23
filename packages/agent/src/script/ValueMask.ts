@@ -97,7 +97,10 @@ export class ValueMask {
       return this.shownAs(which) ?? found;
     });
     if (text.length < MIN_CUT) return out;
-    return this.known.reduce((o, k) => (k.cut ? o.replace(k.cut, () => this.show(k.name)) : o), out);
+    return this.known.reduce(
+      (o, k) => (k.cut ? o.replace(k.cut, () => this.show(k.name)) : o),
+      out,
+    );
   }
 
   /** Where in the text a value stands. */

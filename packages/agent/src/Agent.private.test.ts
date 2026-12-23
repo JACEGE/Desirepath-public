@@ -55,12 +55,16 @@ async function visibleShare(png: string, areas: Area[]): Promise<number[]> {
   return shares;
 }
 
+/** The page writes the name in capitals; the proof is compared, stored and replayed masked. */
+const SAVED = "done | Save the profile | Signed in as %firstName%";
 const PLANS = [
   "fill | First name | $firstName\nfill | Email | $email\nfill | Password | $password\nfill | Card | %card%\nclick | Keep profile",
   "click | %firstName%'s list\nclick | the wishes overview",
   "click | Paint the fence",
   "click | Paint the fence",
-  "done",
+  `${SAVED}
+done | open his list | %firstName%'s list
+done | paint the fence | The cave is open.`,
 ];
 const ANSWERS: Answers = {
   plan: (_text, call) => PLANS[Math.min(call, PLANS.length - 1)],
@@ -214,11 +218,16 @@ describe("a route learned with masked names", () => {
     const t = await start({ ocr: true });
     const run = async (page: Page, deps: AgentDeps) =>
       new Agent(page, { variables: PRIVATE }, { ...deps, store }).run("Open the list");
-    const plans = [`${PLANS[0]}\nclick | %firstName%'s list`, "done"];
+    const plans = [
+      `${PLANS[0]}\nclick | %firstName%'s list`,
+      `${SAVED}\ndone | Open the list | Three entries.`,
+    ];
     const wire = recordedWire({ ...ANSWERS, plan: (_t, call) => plans[call] }, async () => {});
     const noLog = { warn: () => undefined };
     const first = await run(t.page, wiredDeps(t.page, wire.fetch, { logger: noLog, ocr: true }));
     expect(first).toMatchObject({ success: true, steps: 6 });
+    const [route] = store.loadGraph().goalRoutes(toGoal("open list"));
+    expect(route?.evidence.join()).toContain("%firstName%");
     const last = first.transitions.at(-1);
     expect(last?.action).toMatchObject({ target: { name: "%firstName%'s list" } });
 
@@ -229,7 +238,7 @@ describe("a route learned with masked names", () => {
     expect(second).toMatchObject({ success: true, steps: 6, llmCalls: 0 });
     expect(models.calls()).toBe(0);
     expect(await again.locator("#listed").innerText()).toBe("Three entries.");
-    expect(store.loadGraph().goalTargets(toGoal("open list"))).toHaveLength(1);
+    expect(store.loadGraph().goalRoutes(toGoal("open list"))).toHaveLength(1);
     store.close();
   }, 60_000);
 });

@@ -69,7 +69,8 @@ async function move(
     return { to: back, progress: false, why: "there is no such page" };
   }
   const progress = pageChanged(from, to);
-  history.browser(name, progress ? "state changed" : "no visible change");
+  const left = action.kind === "back" ? from.url : undefined;
+  history.browser(name, progress ? "state changed" : "no visible change", left);
   await parts.dataset.capture(step.stepNo);
   const resolved = { action, exec: action, usedLlm: false };
   await step.trace.record(toTransition({ goal, from, to, resolved, outcome, decidedBy: "llm" }));

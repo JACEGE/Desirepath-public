@@ -4,6 +4,9 @@ Status: accepted (2026-12-11).
 
 ## 1. Fills and other self-loops belong to the route, planned in memory
 
+Superseded by 011 (2026-12-23): the recorded steps are stored per goal, so nothing is attached any more. The
+paragraphs on content changes and literals still hold.
+
 **Problem.** The fingerprint ignores field values (and digits), so fill/select/toggle and e.g. "Add to cart"
 (`Cart (0)` -> `Cart (1)`) are self-loops. Dijkstra never contains a self-loop, so a planned route skipped them.
 M4 patched this in `agent/routeFills.ts`.

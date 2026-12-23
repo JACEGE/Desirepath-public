@@ -63,4 +63,21 @@ DELETE FROM goal_targets;
 DELETE FROM state_urls;
 `,
   },
+  {
+    version: 4,
+    // A goal is a recorded route now, not only an end state. What an old end state needed on the way
+    // is unknown, so those goals are learned again. Their edges stay, and so does goal_targets: it is
+    // no longer read here, but an older program version still opens the database with it.
+    sql: `
+CREATE TABLE goal_routes (
+  goal          TEXT NOT NULL,
+  origin        TEXT NOT NULL,
+  state_hash    TEXT NOT NULL,
+  steps_json    TEXT NOT NULL,
+  free          INTEGER NOT NULL,
+  evidence_json TEXT NOT NULL,
+  PRIMARY KEY (goal, origin, state_hash, steps_json)
+);
+`,
+  },
 ];

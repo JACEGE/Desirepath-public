@@ -30,12 +30,11 @@ describe("fingerprint version 2", () => {
     expect(top.version).toBe(2);
   });
 
-  it("drops version-1 edges, goal targets and state urls (keeping version 2) when an old database opens", async () => {
+  it("drops version-1 edges and state urls (keeping version 2) when an old database opens", async () => {
     const path = join(dir, "old.db");
     const old = (name: string) => ({ ...fp(name), version: 1 as const });
     const first = new SqliteGraphStore(path);
     await first.upsertTransition({ ...edge("a", "b"), from: old("a"), to: old("b") });
-    await first.markGoalReached("test", fp("b"));
     await first.recordStateUrl({ state: fp("a"), url: "http://shop.test/" });
     await first.upsertTransition({
       ...edge("c", "d"),
@@ -45,6 +44,7 @@ describe("fingerprint version 2", () => {
     first.close();
     // Make it look like a database from before fingerprint version 2 existed.
     const raw = new Database(path);
+    raw.exec("DROP TABLE goal_routes");
     raw.pragma("user_version = 2");
     raw.close();
 

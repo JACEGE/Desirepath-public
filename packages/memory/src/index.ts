@@ -1,7 +1,8 @@
 export { fingerprintState, originOf } from "./fingerprint/fingerprintState.js";
 export { normalizeName } from "./fingerprint/normalizeName.js";
-export { NavigationGraph, type GoalTarget } from "./graph/NavigationGraph.js";
+export { NavigationGraph, type GoalRoute } from "./graph/NavigationGraph.js";
 export { SqliteGraphStore } from "./graph/SqliteGraphStore.js";
+export { NewerDatabaseError } from "./graph/migrate.js";
 export type { GoalRun } from "./graph/sidecars.js";
 export { mergeTransition } from "./graph/mergeTransition.js";
 export { applyOutcome, type Outcome } from "./graph/outcome.js";
@@ -15,7 +16,8 @@ export {
   edgeCost,
 } from "./routing/costModel.js";
 export { type TraceStep, eraseLoops, isConnected } from "./routing/eraseLoops.js";
-export { RoutePlanner } from "./routing/RoutePlanner.js";
+export { type PlannedRoute, RoutePlanner } from "./routing/RoutePlanner.js";
+export { goalRoute } from "./routing/goalRoute.js";
 export {
   type ShortcutOptions,
   type StateUrl,
@@ -23,4 +25,3 @@ export {
   dropAmbiguousUrls,
   isStableUrl,
 } from "./routing/shortcuts.js";
-export { attachSelfLoops, goalSelfLoops, sameGoal } from "./routing/selfLoops.js";

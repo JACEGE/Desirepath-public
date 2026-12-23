@@ -3,6 +3,7 @@ import type { Candidate, PageEvidence, Perceiver, StateFingerprint } from "@desi
 import { fingerprintState } from "@desirepath/memory";
 import { collectEvidence, linkOrigins } from "@desirepath/perception";
 import { stopAtHumanCheck } from "./humanCheck.js";
+import type { PageLog } from "./done/PageLog.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
 
 export type Observation = {
@@ -34,6 +35,8 @@ export type Augmenting = {
 
 export type StateObserverOptions = {
   urls?: StateUrlLog;
+  /** Remembers what the pages looked like at first. */
+  pages?: PageLog;
   /** Run hybrid perception in observe() (the decision loop). Replay leaves it off and calls enrich() on demand. */
   hybrid?: boolean;
 };
@@ -63,6 +66,7 @@ export class StateObserver {
     };
     await stopAtHumanCheck(this.page, observation);
     this.options.urls?.note(observation);
+    this.options.pages?.note(observation);
     return this.options.hybrid ? this.enrich(observation, signal) : observation;
   }
 

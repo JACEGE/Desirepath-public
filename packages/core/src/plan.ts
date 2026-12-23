@@ -11,6 +11,10 @@ export const PageEvidenceSchema = z.object({
   text: z.string(),
   /** Hash of the uncapped visible text: tells that a step changed content no control shows. */
   digest: z.string(),
+  /** What the page's alert and status messages say; part of `text`, too. */
+  alerts: z.string().optional(),
+  /** A dialog that is open on the page: what it says, and how many buttons it offers. */
+  dialog: z.object({ text: z.string(), buttons: z.number() }).optional(),
   /** HTTP status of the document, when the browser knows it. */
   status: z.number().optional(),
 });
@@ -46,11 +50,18 @@ export type PlanRequest = {
   unlisted?: boolean;
   /** The run is stuck: spend more time on this plan. */
   careful?: boolean;
+  /** Why the planner's last "done" was not believed. */
+  doubts?: readonly string[];
 };
+
+/** Words of the page or of a done step that show one part of the task is done; empty = none found. */
+export type DoneProof = { part: string; shownBy: string };
 
 export type PlanResult = {
   /** The goal is already achieved; `steps` is empty then. */
   done: boolean;
+  /** Backs `done`: one entry per part of the task. */
+  proof?: DoneProof[];
   /** In order. Empty and not done = the planner sees no way forward. */
   steps: PlanStep[];
   reason: string;

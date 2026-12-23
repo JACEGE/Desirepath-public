@@ -1,13 +1,12 @@
-import type { Goal, HistoryEntry, PlanResult, Planner } from "@desirepath/core";
+import type { Goal, HistoryEntry, PlanRequest, PlanResult, Planner } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
 import type { DatasetRecorder } from "./DatasetRecorder.js";
 import type { DenialLog } from "./DenialLog.js";
 import type { GoalChecker } from "./GoalChecker.js";
+import type { ClaimCheck } from "./done/ClaimCheck.js";
 import { LoopGuard } from "./LoopGuard.js";
 import { PlanAhead, type Planned } from "./PlanAhead.js";
-import { planRequest } from "./planRequest.js";
 import type { PlanStepArgs, PlanStepResult, PlanStepRunner } from "./PlanStepRunner.js";
-import { planCandidates } from "./planTarget.js";
 import type { LoopOutcome } from "./RunResult.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { LoopStart } from "./StepLoop.js";
@@ -27,7 +26,10 @@ export type PlanLoopParts = {
   trace: TraceRecorder;
   dataset: DatasetRecorder;
   denials: DenialLog;
-  variables: Readonly<Record<string, string>>;
+  /** What the planner is shown of a page, with every variable's value masked. */
+  request: (observation: Observation, history: readonly HistoryEntry[]) => PlanRequest;
+  /** Weighs the planner's "done"; a new one for every phase. */
+  newClaim: () => ClaimCheck;
   /** The goal as the user wrote it. */
   task: string;
   maxSteps: number;
@@ -58,14 +60,19 @@ type PlanRun = {
   /** Asked for while a step's element is still being looked for. */
   ahead: PlanAhead;
   failed: StuckSteps;
+  /** Weighs the planner's "done". */
+  claim: ClaimCheck;
 };
 
 type MissingStep = Parameters<NonNullable<PlanStepArgs["onMissing"]>>[1];
 
-type End = { success: boolean; stuck: boolean; reason: string; trouble?: string };
+type End = Pick<LoopOutcome, "success" | "stuck" | "reason" | "evidence" | "doubtful"> & {
+  trouble?: string;
+};
 
 const REACHED: End = { success: true, stuck: false, reason: "goal reached" };
 const OUT_OF_STEPS: End = { success: false, stuck: false, reason: "max steps reached" };
+const unproven = (reason: string): End => ({ success: false, stuck: false, reason });
 const DENIED: End = { success: false, stuck: false, reason: "irreversible action denied" };
 const stuck = (reason: string, trouble?: string): End => ({
   success: false,
@@ -94,10 +101,10 @@ export class PlanLoop {
       careful: false,
       ahead: new PlanAhead(),
       failed: new StuckSteps(),
+      claim: this.parts.newClaim(),
     };
     await this.parts.dataset.capture(0);
     const end = await this.drive(run, signal).finally(() => run.ahead.drop());
-    await this.parts.trace.finish(end.success);
     return {
       ...end,
       steps: run.steps,
@@ -115,13 +122,13 @@ export class PlanLoop {
       const ahead = run.ahead.take(run.observation);
       const plan = await (ahead ?? this.plan(run, signal));
       if (typeof plan === "string") return stuck(plan);
-      const verdict = this.verdict(run, plan);
+      const verdict = await this.verdict(run, plan, signal);
       if (verdict) return verdict;
       if (plan.steps.length === 0) {
         run.careful = true;
-        run.observation = await this.parts.observer.observe(signal);
         continue;
       }
+      run.claim.workedOn();
       const followed = await this.follow(run, plan, signal);
       if (followed.end) return followed.end;
       if (this.parts.hasIsDone && run.steps >= run.maxSteps) return OUT_OF_STEPS;
@@ -134,16 +141,41 @@ export class PlanLoop {
   }
 
   /** Whether this plan already ends the phase. An empty one does only after a careful attempt. */
-  private verdict(run: PlanRun, plan: PlanResult): End | undefined {
-    if (plan.done && !this.parts.hasIsDone) {
-      const acted = run.actedBefore || run.steps > 0;
-      return acted ? REACHED : stuck("the planner calls the goal done before any step");
-    }
+  private async verdict(
+    run: PlanRun,
+    plan: PlanResult,
+    signal: AbortSignal,
+  ): Promise<End | undefined> {
+    if (plan.done && !this.parts.hasIsDone) return this.weigh(run, plan, signal);
+    if (plan.steps.length === 0 && run.claim.doubts.length > 0) return unproven(run.claim.reason);
     if (run.steps >= run.maxSteps) return OUT_OF_STEPS;
     if (!plan.done && plan.steps.length === 0 && run.careful) {
       const why = `the planner sees no way forward: ${plan.reason}`;
       return stuck(why, run.failed.trouble ?? why);
     }
+    if (plan.steps.length === 0) run.observation = await this.parts.observer.observe(signal);
+    return undefined;
+  }
+
+  /** Holds a claim against the page as it is now; undefined = the planner has to answer again. */
+  private async weigh(
+    run: PlanRun,
+    plan: PlanResult,
+    signal: AbortSignal,
+  ): Promise<End | undefined> {
+    if (!run.actedBefore && run.steps === 0) {
+      return stuck("the planner calls the goal done before any step");
+    }
+    const { observation: judged, guard } = run;
+    const { history } = guard;
+    // Late answers of the page count, too: an error, a dialog.
+    run.observation = await this.parts.observer.observe(signal);
+    const claim = { proof: plan.proof ?? [], judged, now: run.observation, history };
+    const verdict = run.claim.weigh(claim);
+    if (verdict.kind === "proved") return { ...REACHED, evidence: verdict.evidence };
+    if (verdict.kind === "doubtful") return { ...REACHED, doubtful: true };
+    if (verdict.kind === "unproven") return unproven(verdict.reason);
+    this.parts.logger.warn("done claimed with doubts", { doubts: run.claim.doubts.join("; ") });
     return undefined;
   }
 
@@ -152,13 +184,11 @@ export class PlanLoop {
     const request = {
       careful: run.careful,
       unlisted: await this.parts.observer.hasBlindSpots(run.observation),
-      ...planRequest({
-        task: this.parts.task,
-        observation: run.observation,
-        candidates: planCandidates(run.observation, this.parts.denials),
-        variables: this.parts.variables,
-        history: [...run.guard.history.recent(), ...(missing ? [missingEntry(missing)] : [])],
-      }),
+      doubts: run.claim.doubts,
+      ...this.parts.request(run.observation, [
+        ...run.guard.history.recent(),
+        ...(missing ? [missingEntry(missing)] : []),
+      ]),
     };
     run.llmCalls += 1;
     try {

@@ -5,36 +5,29 @@ import type {
   StateFingerprint,
   Transition,
 } from "@desirepath/core";
-import type { NavigationGraph } from "../graph/NavigationGraph.js";
+import type { GoalRoute, NavigationGraph } from "../graph/NavigationGraph.js";
 import { stateKey } from "../graph/stateKey.js";
 import { type CostOptions, edgeCost } from "./costModel.js";
 import { MinHeap } from "./MinHeap.js";
-import { attachSelfLoops } from "./selfLoops.js";
 
-const MAX_REQUIRED = 20;
+type Prev = { from: string; edge: Transition };
+type EdgeFilter = (edge: Transition) => boolean;
 
-type Node = { state: StateFingerprint; mask: number };
-type Prev = { id: string; edge: Transition };
+/** A way to a goal; from step `free` on, its steps are those of the recorded `goalRoute`. */
+export type PlannedRoute = Route & { goalRoute: GoalRoute; free: number };
+
+const pure: EdgeFilter = (t) => !t.sideEffect;
+/** Neither changes anything nor replaces the document, which would lose what was typed into it. */
+const inDocument: EdgeFilter = (t) =>
+  pure(t) && t.action.kind !== "goto" && t.action.kind !== "back";
 
 /**
- * Dijkstra over a NavigationGraph with cost = edgeCost(t).
+ * Finds the cheapest way to a goal, with cost = edgeCost(t).
  *
- * Goal -> target mapping: `plan(from, goal)` routes to the cheapest state that
- * was recorded as a terminal state of `goal` (graph.markGoalReached/markGoalRun).
- * No recorded target means null.
- *
- * `requires` semantics: a recorded goal run lists the states it had to pass
- * (targets of its `requires` edges, e.g. "logged in"). The planner searches the
- * product space (state, set of required states visited) and only accepts a
- * target once every required state was visited on this route, so a faster
- * route that skips the precondition is never chosen. Starting in a required
- * state counts as visiting it. A start state that is already beyond the
- * precondition but is not that state itself will thus route through it again
- * (or yield null so the caller falls back to the ranker).
- *
- * Self-loops: the shortest path never contains them, so `plan` attaches the goal's side-effect
- * self-loops (fills, selects, add-to-cart) of each visited state to the chosen route (see selfLoops.ts).
- * `planTo` returns the bare shortest path.
+ * A goal is completed by recorded routes, not by being in some state: the same page can be reached
+ * without having added anything to the cart. So only the leading steps of a route that did nothing
+ * but navigate are replaced by the shortest path (Dijkstra, goto shortcuts included); from the first
+ * step that changed something on, the recorded steps are kept as they are.
  */
 export class RoutePlanner implements RoutePlannerPort {
   constructor(
@@ -42,68 +35,90 @@ export class RoutePlanner implements RoutePlannerPort {
     private readonly costOptions: CostOptions = {},
   ) {}
 
-  async plan(from: StateFingerprint, goal: Goal): Promise<Route | null> {
-    let best: Route | null = null;
-    for (const target of this.graph.goalTargets(goal)) {
-      const route = this.planTo(from, target.state, target.requiredStates);
-      if (route && (!best || route.expectedCostMs < best.expectedCostMs)) best = route;
+  async plan(from: StateFingerprint, goal: Goal): Promise<PlannedRoute | null> {
+    let best: PlannedRoute | null = null;
+    for (const goalRoute of this.graph.goalRoutes(goal)) {
+      for (const route of [this.shortened(from, goalRoute), this.recorded(from, goalRoute)]) {
+        if (route && (!best || route.expectedCostMs < best.expectedCostMs)) best = route;
+      }
     }
-    return best && attachSelfLoops(best, this.graph, goal, this.costOptions);
+    return best;
   }
 
-  /** Cheapest route from `from` to `to` passing through all `requiredStates`; null if none. */
+  /** The way back onto the not yet done `steps` of a route that already changed something. */
+  rejoin(from: StateFingerprint, steps: readonly Transition[]): Transition[] | null {
+    const next = steps[0];
+    const way = next && this.planTo(from, next.from, inDocument);
+    return way ? [...way.steps, ...steps] : null;
+  }
+
+  /** Cheapest path from `from` to `to`; null if there is none. */
   planTo(
     from: StateFingerprint,
     to: StateFingerprint,
-    requiredStates: readonly StateFingerprint[] = [],
+    usable: EdgeFilter = () => true,
   ): Route | null {
-    const required = requiredStates.slice(0, MAX_REQUIRED).map(stateKey);
-    const full = 2 ** required.length - 1;
-    const maskAt = (state: StateFingerprint, mask: number): number => {
-      const i = required.indexOf(stateKey(state));
-      return i < 0 ? mask : mask | (1 << i);
-    };
-    const idOf = (n: Node): string => `${stateKey(n.state)}#${n.mask}`;
-
-    const start: Node = { state: from, mask: maskAt(from, 0) };
-    const dist = new Map<string, number>([[idOf(start), 0]]);
+    const start = stateKey(from);
+    const end = stateKey(to);
+    const dist = new Map<string, number>([[start, 0]]);
     const prev = new Map<string, Prev>();
     const done = new Set<string>();
-    const heap = new MinHeap<Node>();
-    heap.push(0, start);
-    const targetKey = stateKey(to);
-
+    const heap = new MinHeap<StateFingerprint>();
+    heap.push(0, from);
     for (let top = heap.pop(); top; top = heap.pop()) {
-      const node = top.value;
-      const id = idOf(node);
-      if (done.has(id)) continue;
-      done.add(id);
-      if (stateKey(node.state) === targetKey && node.mask === full) {
-        return buildRoute({ from, to }, { id, cost: top.priority }, prev);
-      }
-      for (const edge of this.graph.outgoing(node.state)) {
-        const next: Node = { state: edge.to, mask: maskAt(edge.to, node.mask) };
-        const nextId = idOf(next);
-        const d = top.priority + edgeCost(edge.cost, this.costOptions);
-        if (d < (dist.get(nextId) ?? Infinity)) {
-          dist.set(nextId, d);
-          prev.set(nextId, { id, edge });
-          heap.push(d, next);
+      const key = stateKey(top.value);
+      if (done.has(key)) continue;
+      done.add(key);
+      if (key === end) return { from, to, steps: pathTo(end, prev), expectedCostMs: top.priority };
+      for (const edge of this.graph.outgoing(top.value).filter(usable)) {
+        const next = stateKey(edge.to);
+        const cost = top.priority + edgeCost(edge.cost, this.costOptions);
+        if (cost < (dist.get(next) ?? Infinity)) {
+          dist.set(next, cost);
+          prev.set(next, { from: key, edge });
+          heap.push(cost, edge.to);
         }
       }
     }
     return null;
   }
+
+  /** The shortest way to the first step that matters, then the recorded rest. */
+  private shortened(from: StateFingerprint, goalRoute: GoalRoute): PlannedRoute | null {
+    const rest = this.edges(goalRoute, goalRoute.free);
+    const way = rest && this.planTo(from, rest[0]?.from ?? goalRoute.state, pure);
+    if (!way) return null;
+    return this.route({ from, goalRoute, steps: [...way.steps, ...rest], free: way.steps.length });
+  }
+
+  /** The recorded steps from where the page is, for a run whose pages changed on their own in between. */
+  private recorded(from: StateFingerprint, goalRoute: GoalRoute): PlannedRoute | null {
+    const steps = this.edges(goalRoute, 0);
+    const at = steps?.findIndex((t) => stateKey(t.from) === stateKey(from)) ?? -1;
+    if (!steps || at < 0 || at > goalRoute.free) return null;
+    return this.route({ from, goalRoute, steps: steps.slice(at), free: goalRoute.free - at });
+  }
+
+  private route(plan: Pick<PlannedRoute, "from" | "goalRoute" | "steps" | "free">): PlannedRoute {
+    const costs = plan.steps.map((t) => edgeCost(t.cost, this.costOptions));
+    return {
+      ...plan,
+      to: plan.goalRoute.state,
+      expectedCostMs: costs.reduce((sum, cost) => sum + cost, 0),
+    };
+  }
+
+  /** The route's edges from step `start` on; null when the graph lost one. */
+  private edges(route: GoalRoute, start: number): Transition[] | null {
+    const edges = route.steps.slice(start).map((key) => this.graph.get(key));
+    const known = edges.filter((t) => t !== undefined);
+    return known.length === edges.length ? known : null;
+  }
 }
 
-/** Walks the predecessor chain back from the end node to rebuild the step list. */
-function buildRoute(
-  ends: { from: StateFingerprint; to: StateFingerprint },
-  end: { id: string; cost: number },
-  prev: ReadonlyMap<string, Prev>,
-): Route {
+/** Walks the predecessor chain back from the end node. */
+function pathTo(end: string, prev: ReadonlyMap<string, Prev>): Transition[] {
   const steps: Transition[] = [];
-  for (let p = prev.get(end.id); p; p = prev.get(p.id)) steps.push(p.edge);
-  steps.reverse();
-  return { ...ends, steps, expectedCostMs: end.cost };
+  for (let p = prev.get(end); p; p = prev.get(p.from)) steps.push(p.edge);
+  return steps.reverse();
 }

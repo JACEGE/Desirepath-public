@@ -1,5 +1,5 @@
 import { type Transition, type TransitionKey, transitionKey } from "@desirepath/core";
-import { NavigationGraph, type SqliteGraphStore } from "@desirepath/memory";
+import { type GoalRoute, NavigationGraph, type SqliteGraphStore } from "@desirepath/memory";
 import type { ValueMask } from "../script/ValueMask.js";
 import { maskDeep, revealTarget } from "./maskDeep.js";
 
@@ -38,14 +38,19 @@ export class PrivateStore implements RunStore {
     const graph = this.store.loadGraph();
     if (this.mask.empty) return graph;
     const real = new NavigationGraph();
+    const inMemory = new Map<TransitionKey, TransitionKey>();
     for (const edge of graph.allTransitions()) {
       const shown = revealTarget(this.mask, edge);
       const key = transitionKey(edge);
       this.stored.set(transitionKey(shown), key);
+      inMemory.set(key, transitionKey(shown));
       real.set(shown, graph.durationsOf(key));
     }
-    for (const { goal, target } of graph.allGoalTargets()) {
-      real.markGoalReached(goal, target.state, target.requiredStates);
+    for (const { goal, route } of graph.allGoalRoutes()) {
+      real.addGoalRoute(goal, {
+        ...route,
+        steps: route.steps.map((key) => inMemory.get(key) ?? key),
+      });
     }
     return real;
   }
@@ -70,7 +75,19 @@ export class PrivateStore implements RunStore {
     return this.store.goalRun(goal);
   }
 
-  markGoalReached(...args: Parameters<SqliteGraphStore["markGoalReached"]>): Promise<void> {
-    return this.store.markGoalReached(...args);
+  recordGoalRoute(goal: string, route: GoalRoute): Promise<void> {
+    return this.store.recordGoalRoute(goal, this.onDisk(route));
+  }
+
+  forgetGoalRoute(goal: string, route: GoalRoute): Promise<void> {
+    return this.store.forgetGoalRoute(goal, this.onDisk(route));
+  }
+
+  private onDisk(route: GoalRoute): GoalRoute {
+    return {
+      ...route,
+      steps: route.steps.map((key) => this.stored.get(key) ?? key),
+      evidence: route.evidence.map((words) => this.mask.text(words)),
+    };
   }
 }

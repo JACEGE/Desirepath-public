@@ -62,9 +62,10 @@ describe("what the planner learns about its steps", () => {
 
   it("may click a sort header twice when the first click changed the rows", async () => {
     const sort: Wanted = { kind: "click", target: "Last Name" };
-    const deps = planDeps([sort], [sort], "done");
+    const proof = [{ part: "sort by last name", shownBy: "Bach, Doe, Smith" }];
+    const deps = planDeps([sort], [sort], { proof });
     const page = await open("sortable.html");
-    const result = await new Agent(page, memory, deps).run("sort by last name, descending");
+    const result = await new Agent(page, memory, deps).run("sort by last name");
 
     expect(result).toMatchObject({ success: true, steps: 2, llmCalls: 3 });
   });

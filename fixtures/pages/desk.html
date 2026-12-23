@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Desk Fixture</title>
+  </head>
+  <body>
+    <main></main>
+    <script>
+      // A help desk: tickets with a person and a state, a delete that asks first, a price list whose
+      // header sorts downwards first, and an order that can fail a moment after the click (?fail).
+      const main = document.querySelector("main");
+      const on = (id, act) => (document.getElementById(id).onclick = act);
+      const prices = [12, 30, 9];
+      const list = () => {
+        main.innerHTML = `<h1>Desk</h1><a href="#/ticket">Broken lamp</a> <a href="#/prices">Prices</a>
+          <a href="#/order">Order</a>`;
+      };
+      const views = {
+        "#/ticket": () => {
+          main.innerHTML = `<h1>Broken lamp</h1><p id="who">Assignee: nobody</p><p id="state">State: Open</p>
+            <button id="take">Give to Kim</button><button id="begin">Begin work</button>
+            <button id="delete">Delete</button><p>Possible states: Open, Under way, Closed</p>`;
+          on("take", () => (who.textContent = "Assignee: Kim"));
+          on("begin", () => (state.textContent = "State: Under way"));
+          on("delete", () => {
+            const dialog = document.createElement("dialog");
+            dialog.innerHTML = `<p>Really delete this?</p><button id="no">Keep it</button>
+              <button id="yes">Yes, delete</button>`;
+            main.append(dialog);
+            dialog.show();
+            on("no", () => dialog.remove());
+            on("yes", () => (main.innerHTML = "<h1>Desk</h1><p>No tickets left</p>"));
+          });
+        },
+        "#/prices": () => {
+          let down = false;
+          const draw = (rows) => {
+            main.innerHTML = `<button id="sort">Price</button><ul>${rows
+              .map((p) => `<li>Lamp ${p}W $${p}.00</li>`)
+              .join("")}</ul>`;
+            on("sort", () => {
+              down = !down;
+              draw(prices.toSorted((a, b) => (down ? b - a : a - b)));
+            });
+          };
+          draw(prices);
+        },
+        "#/order": () => {
+          main.innerHTML = '<h1>New lamp</h1><button id="send">Request it</button><p id="note"></p>';
+          on("send", () => {
+            note.textContent = "Working";
+            const fails = new URLSearchParams(location.search).has("fail");
+            const text = fails ? "Sorry, the request failed" : "Request received";
+            setTimeout(() => (note.outerHTML = `<p role="alert">${text}</p>`), 100);
+          });
+        },
+      };
+      const show = () => (views[location.hash] ?? list)();
+      addEventListener("hashchange", show);
+      show();
+    </script>
+  </body>
+</html>

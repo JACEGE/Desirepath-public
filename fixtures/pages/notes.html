@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Notes Fixture</title>
+  </head>
+  <body>
+    <main></main>
+    <script>
+      // Two pages with a text field; only one of them is the notes page.
+      const main = document.querySelector("main");
+      const views = {
+        "#/advanced":
+          '<h1>Advanced notes</h1><label>Message <input /></label><a href="#/">Home</a>',
+        "#/tools": '<h1>Tools</h1><a href="#/notes">Notes page</a><a href="#/">Home</a>',
+        "#/notes": '<h1>Notes page</h1><label>Note <input /></label><a href="#/">Home</a>',
+      };
+      const home =
+        '<h1>Index</h1><a href="#/advanced">Advanced notes</a> <a href="#/tools">Tools</a>';
+      const show = () => (main.innerHTML = views[location.hash] ?? home);
+      addEventListener("hashchange", show);
+      show();
+    </script>
+  </body>
+</html>

@@ -17,7 +17,7 @@ const AnswerLineSchema = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("open"), name: z.string() }),
   z.object({ kind: z.literal("back"), name: z.string() }),
-  z.object({ kind: z.literal("done") }),
+  z.object({ kind: z.literal("done"), name: z.string(), value: z.string().optional() }),
   z.object({ kind: z.literal("stuck"), name: z.string() }),
 ]);
 export type AnswerLine = z.infer<typeof AnswerLineSchema>;
@@ -49,12 +49,13 @@ function parseElement(text: string): { name: string; index?: number } {
 function parseLine(line: string): AnswerLine | undefined {
   const [, word = "", rest = ""] = LINE.exec(line) ?? [];
   const kind = word.toLowerCase();
-  const typed = kind === "fill" || kind === "select";
+  const typed = kind === "fill" || kind === "select" || kind === "done";
   // Only the first separator splits: a value may hold one, too.
   const cut = typed ? rest.indexOf("|") : -1;
+  const first = (cut < 0 ? rest : rest.slice(0, cut)).trim();
   const parsed = AnswerLineSchema.safeParse({
     kind,
-    ...parseElement((cut < 0 ? rest : rest.slice(0, cut)).trim()),
+    ...(kind === "done" ? { name: first } : parseElement(first)),
     ...(cut < 0
       ? {}
       : {
@@ -67,6 +68,9 @@ function parseLine(line: string): AnswerLine | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+const endsPlan = (line: AnswerLine | undefined, run: readonly AnswerLine[]): boolean =>
+  line?.kind === "done" && run[0] !== undefined && run[0].kind !== "done";
+
 /**
  * The steps of an answer. A model that comments although told not to does it before or after them, or
  * corrects itself: the last run of steps counts. A step that cannot be read cuts its run, because
@@ -77,7 +81,7 @@ export function parsePlanLines(answer: string): AnswerLine[] {
   let state: "comment" | "steps" | "cut" = "comment";
   for (const line of answer.split("\n").map((raw) => raw.trim())) {
     const parsed = parseLine(line);
-    if (line === "" || (parsed?.kind === "done" && run.length > 0)) continue;
+    if (line === "" || endsPlan(parsed, run)) continue;
     if (!parsed && !STEP.test(line)) {
       state = "comment";
       continue;

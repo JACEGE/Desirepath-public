@@ -2,7 +2,7 @@ import type { Candidate, HistoryEntry, PageEvidence, PlanRequest } from "@desire
 import type { Observation } from "./StateObserver.js";
 
 /** Observations from perceivers without page evidence still tell the planner where it is. */
-function evidence(observation: Observation): PageEvidence {
+export function shownPage(observation: Observation): PageEvidence {
   return observation.page ?? { url: observation.url, title: "", text: "", digest: "" };
 }
 
@@ -17,7 +17,7 @@ export function planRequest(args: {
   const { task, candidates, history } = args;
   return {
     task,
-    page: evidence(args.observation),
+    page: shownPage(args.observation),
     candidates,
     variableNames: Object.keys(args.variables),
     history,

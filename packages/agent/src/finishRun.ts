@@ -1,6 +1,6 @@
-import type { DecidedBy } from "@desirepath/core";
+import type { DecidedBy, StateFingerprint } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
-import { deriveShortcuts, dropAmbiguousUrls } from "@desirepath/memory";
+import { deriveShortcuts, dropAmbiguousUrls, goalRoute } from "@desirepath/memory";
 import type { AgentConfig } from "./config.js";
 import type { RunMetrics, RunOutcome, RunResult } from "./RunResult.js";
 import type { StepClock } from "./StepClock.js";
@@ -13,6 +13,8 @@ export type FinishContext = {
   store: RunStore;
   urls: StateUrlLog;
   clock: Pick<StepClock, "laps">;
+  /** The run did something no replay could repeat. */
+  gap: { open: boolean };
   config: Pick<AgentConfig, "shortcuts">;
   logger: Logger;
 };
@@ -42,6 +44,7 @@ export async function finishRun(outcome: RunOutcome, ctx: FinishContext): Promis
       ctx.store.recordGoalRun(ctx.goal, { steps: outcome.steps, durationMs }),
     );
   }
+  await guarded(ctx.logger, () => updateRoutes(outcome, ctx));
   await guarded(ctx.logger, () => persistShortcuts(ctx));
   const metrics: RunMetrics = {
     steps: outcome.steps,
@@ -57,6 +60,20 @@ export async function finishRun(outcome: RunOutcome, ctx: FinishContext): Promis
     stepMs: [...ctx.clock.laps],
   };
   return { ...outcome, recoveries: outcome.recoveries ?? 0, metrics };
+}
+
+/**
+ * What may be replayed next time: the steps of a run whose success nothing speaks against. A known
+ * route this run had to depart from is dropped as soon as the goal was reached another way.
+ */
+async function updateRoutes(outcome: RunOutcome, ctx: FinishContext): Promise<void> {
+  if (!outcome.success || !outcome.path) return;
+  for (const route of outcome.outdated ?? []) await ctx.store.forgetGoalRoute(ctx.goal, route);
+  if (outcome.doubtful || ctx.gap.open) return;
+  const urlOf = (state: StateFingerprint) => ctx.urls.urlOf(state);
+  const { evidence = [], goalState } = outcome;
+  const route = goalRoute(outcome.path, { evidence, goalState, urlOf });
+  if (route) await ctx.store.recordGoalRoute(ctx.goal, route);
 }
 
 /** Stores this run's state URLs and derives goto edges from every known state to every stable-URL state. */

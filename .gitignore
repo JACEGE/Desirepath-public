@@ -14,3 +14,4 @@ datasets/
 *.db-journal
 .bench/
 .bench-state/
+*.db.v*.bak

@@ -3,6 +3,7 @@ import type { Goal } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
 import type { LoopOutcome, RunOutcome } from "./RunResult.js";
 import type { ReplayOutcome, Replayer } from "./Replayer.js";
+import { RunHistory } from "./RunHistory.js";
 import type { RecoveryPolicy } from "./RecoveryPolicy.js";
 import type { LoopStart } from "./StepLoop.js";
 
@@ -30,10 +31,12 @@ export class RunOrchestrator {
     const first: LoopStart = {
       observation: replay.observation,
       acted: replay.steps > 0,
+      history: RunHistory.ofReplay(replay.transitions),
       ...this.parts.recovery?.carry,
     };
     const loop = await this.parts.loop(goal, signal, first, 0);
-    return this.retryWhileStuck({ goal, signal }, combine(replayResult(replay), loop), loop);
+    const replayed = { ...replayResult(replay), path: replay.transitions };
+    return this.retryWhileStuck({ goal, signal }, combine(replayed, loop), loop);
   }
 
   /** Recovery: while the loop ends stuck, go back to a known good state and run it again. */
@@ -48,7 +51,7 @@ export class RunOrchestrator {
     let loopSteps = loop.steps;
     let skipped = "";
     while (policy && loop.stuck && !run.signal.aborted) {
-      const trail = total.transitions;
+      const trail = total.path ?? [];
       const decision = await policy.recover({ ...run, trail, outcome: loop, loopSteps });
       if (decision.kind === "skip") {
         skipped = `; recovery skipped: ${decision.why}`;
@@ -56,7 +59,7 @@ export class RunOrchestrator {
       }
       this.parts.logger.warn("stuck, recovering", { to: decision.target });
       loop = await this.parts.loop(run.goal, run.signal, decision.start, policy.made);
-      total = combine(total, loop);
+      total = combine({ ...total, path: trail.slice(0, decision.index) }, loop);
       loopSteps += loop.steps;
     }
     const made = policy?.made ?? 0;
@@ -71,12 +74,12 @@ export class RunOrchestrator {
     } catch (error) {
       if (signal.aborted || error instanceof HumanCheckError) throw error;
       this.parts.logger.warn("replay failed, using the cascade", { error: String(error) });
-      return { status: "handoff", steps: 0, transitions: [], reason: String(error) };
+      return { status: "handoff", steps: 0, transitions: [], outdated: [], reason: String(error) };
     }
   }
 }
 
-type HandoffNow = Pick<ReplayOutcome, "steps" | "transitions" | "reason"> & {
+type HandoffNow = Pick<ReplayOutcome, "steps" | "transitions" | "reason" | "outdated"> & {
   status: "handoff";
   observation?: undefined;
 };
@@ -87,17 +90,23 @@ function replayResult(replay: ReplayOutcome | HandoffNow): RunOutcome {
     steps: replay.steps,
     llmCalls: 0,
     transitions: replay.transitions,
+    outdated: replay.outdated,
     reason: replay.status === "handoff" ? `no replay: ${replay.reason}` : replay.reason,
   };
 }
 
-/** `next` continues `previous`: counters add up, the final verdict is the latest one's. */
-function combine(previous: RunOutcome, next: RunOutcome): RunOutcome {
+/** `next` continues `previous`: counters and steps add up, the final verdict is the latest one's. */
+function combine(previous: RunOutcome, next: LoopOutcome): RunOutcome {
   return {
     success: next.success,
     steps: previous.steps + next.steps,
     llmCalls: previous.llmCalls + next.llmCalls,
     transitions: [...previous.transitions, ...next.transitions],
+    path: [...(previous.path ?? []), ...next.transitions],
+    outdated: previous.outdated,
+    goalState: next.final?.state,
+    evidence: next.evidence,
+    doubtful: next.doubtful,
     reason: next.reason,
   };
 }

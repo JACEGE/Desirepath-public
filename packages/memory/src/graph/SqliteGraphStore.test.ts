@@ -76,19 +76,22 @@ describe("SqliteGraphStore", () => {
     expect(await store.outgoing(fp("login"))).toHaveLength(1);
   });
 
-  it("loadGraph restores edges, durations and goal targets", async () => {
+  it("loadGraph restores edges, durations and goal routes", async () => {
     const store = new SqliteGraphStore();
     const t = edge("a", "b", { ms: 100 });
     await store.upsertTransition(t);
-    await store.markGoalReached("login", fp("b"), [fp("a")]);
-    await store.markGoalReached("login", fp("b"), [fp("c")]);
+    const route = { state: fp("b"), steps: [transitionKey(t)], free: 0, evidence: ["Log out"] };
+    const other = { ...route, steps: [], evidence: [] };
+    await store.recordGoalRoute("login", { ...route, evidence: [] });
+    await store.recordGoalRoute("Login ", route);
+    await store.recordGoalRoute("login", other);
     const g = store.loadGraph();
     expect(g.outgoing(fp("a"))).toEqual([t]);
-    const [target] = g.goalTargets("login");
-    expect(target?.state).toEqual(fp("b"));
-    expect(target?.requiredStates).toHaveLength(2);
+    expect(g.goalRoutes("LOGIN")).toEqual([route, other]);
     g.recordOutcome(transitionKey(t), { ok: true, durationMs: 300 });
     expect(g.get(transitionKey(t))?.cost.medianDurationMs).toBe(200);
+    await store.forgetGoalRoute("login", route);
+    expect(store.loadGraph().goalRoutes("login")).toEqual([other]);
   });
 });
 

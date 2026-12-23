@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mug Shop Fixture</title>
+  </head>
+  <body>
+    <nav>
+      <a href="#/">Home</a>
+      <a href="#/cart">Cart</a>
+    </nav>
+    <main></main>
+    <script>
+      // The cart page offers the same controls whether or not something was added; only its text tells.
+      // ?slow=<ms>: the product's button arrives that much later than its page.
+      const slow = Number(new URLSearchParams(location.search).get("slow"));
+      const main = document.querySelector("main");
+      const add = () => {
+        const button = document.createElement("button");
+        button.textContent = "Add to cart";
+        button.onclick = () => {
+          sessionStorage.setItem("cart", "Blue Mug");
+          main.append("Thank you");
+        };
+        main.append(button);
+      };
+      const views = {
+        "#/mug": () => {
+          main.innerHTML = "<h1>Blue Mug</h1>";
+          if (slow) setTimeout(add, slow);
+          else add();
+        },
+        "#/cart": () => {
+          const item = sessionStorage.getItem("cart");
+          main.innerHTML = "<h1>Your cart</h1><p></p>";
+          main.querySelector("p").textContent = item ? `1 x ${item}` : "is empty";
+        },
+      };
+      const home = () => (main.innerHTML = '<h1>Mugs</h1><a href="#/mug">Blue Mug</a>');
+      const show = () => (views[location.hash] ?? home)();
+      addEventListener("hashchange", show);
+      show();
+    </script>
+  </body>
+</html>

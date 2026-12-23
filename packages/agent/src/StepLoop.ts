@@ -104,7 +104,6 @@ export class StepLoop {
       handedBack = start.handBack?.(observation, outcome.observation) === true;
       observation = outcome.observation;
     }
-    await trace.finish(success);
     return {
       success,
       steps: tally.steps,

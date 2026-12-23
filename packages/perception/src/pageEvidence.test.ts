@@ -38,6 +38,21 @@ describe("collectEvidence", () => {
     expect(text).toHaveLength(EVIDENCE_TEXT_CAP);
   });
 
+  it("reports messages and the open dialog, but no closed or empty one", async () => {
+    const closed = await evidenceOf(
+      `<p>List</p><dialog>Sure?</dialog><div role="dialog" hidden>Old</div><div role="dialog"></div>`,
+    );
+    expect(closed).not.toHaveProperty("dialog");
+    expect(closed).not.toHaveProperty("alerts");
+    const open = await evidenceOf(
+      `<p role="status">Saved</p><dialog open><p>Delete it?</p><button>No</button><button>Yes</button></dialog>`,
+    );
+    expect(open).toMatchObject({
+      alerts: "Saved",
+      dialog: { text: "Delete it? No Yes", buttons: 2 },
+    });
+  });
+
   it("digest changes with the order of rows and with digits, also beyond the cap", async () => {
     const long = "word ".repeat(1000);
     const digest = async (rows: string) => (await evidenceOf(`<p>${long}</p>${rows}`)).digest;

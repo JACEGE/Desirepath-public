@@ -1,9 +1,10 @@
-import type { Candidate, HistoryEntry } from "@desirepath/core";
+import type { Candidate, HistoryEntry, Transition } from "@desirepath/core";
 import type { ResolvedAction } from "./ActionResolver.js";
 import type { Observation } from "./StateObserver.js";
 import { statusSignature } from "./candidateKeys.js";
 
-const SHOWN_STEPS = 10;
+/** The planner proves its claims with these, so a long run needs more than the last few. */
+const SHOWN_STEPS = 20;
 /** Consecutive steps without any visible effect before the run gives up. */
 export const MAX_STALLED_STEPS = 3;
 
@@ -26,6 +27,15 @@ export class RunHistory {
   /** The field the last step typed into (undefined after any other step). */
   private lastFill: string | undefined;
   private stalled = 0;
+  /** Addresses the run left with the back button. */
+  private readonly left = new Set<string>();
+
+  /** The history of steps a replay already did on the page that is open now. */
+  static ofReplay(steps: readonly Transition[]): RunHistory {
+    const history = new RunHistory();
+    history.entries.push(...steps.map(replayedEntry));
+    return history;
+  }
 
   /** A new loop continues this run: it gets its own allowance of steps without effect. */
   resume(): void {
@@ -37,11 +47,27 @@ export class RunHistory {
     this.entries.push({ ...stepEntry(step), outcome: "failed" });
   }
 
-  /** A step of the browser itself. HistoryEntry has no such kind: it reads as a click on the browser. */
-  browser(name: string, outcome: HistoryEntry["outcome"]): void {
+  /**
+   * A step of the browser itself. HistoryEntry has no such kind: it reads as a click on the browser.
+   * `left` = the address a back step went away from.
+   */
+  browser(name: string, outcome: HistoryEntry["outcome"], left?: string): void {
     this.entries.push({ kind: "click", role: "browser", name, outcome });
-    if (outcome === "state changed") this.moves += 1;
+    if (outcome === "state changed") {
+      this.moves += 1;
+      if (left !== undefined) this.left.add(left);
+    }
     this.lastFill = undefined;
+  }
+
+  /** The run went back from this address before, as from a wrong page. */
+  hasLeft(url: string): boolean {
+    return this.left.has(url);
+  }
+
+  /** Every step, oldest first. */
+  all(): readonly HistoryEntry[] {
+    return this.entries;
   }
 
   /** The last steps, oldest first. */
@@ -145,4 +171,20 @@ function stepEntry(args: {
 /** Per origin, not per state: filling a field often changes the state (a button appears). */
 function stepKey(observation: Observation, candidate: Candidate): string {
   return `${observation.state.origin}|${candidate.role}|${candidate.locator}`;
+}
+
+function replayedEntry({ action }: Transition): HistoryEntry {
+  if (!("target" in action)) {
+    const name = action.kind === "goto" ? `Opened ${action.url}` : "Back";
+    return { kind: "click", role: "browser", name, outcome: "state changed" };
+  }
+  const { kind, target, value, literal } = action;
+  return {
+    kind,
+    role: target.role,
+    name: target.name,
+    ...(value === undefined ? {} : { placeholder: value }),
+    ...(literal === undefined || kind === "press" ? {} : { text: literal }),
+    outcome: "state changed",
+  };
 }

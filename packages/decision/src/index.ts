@@ -7,6 +7,7 @@ export { MemoryDecisionRecorder } from "./MemoryDecisionRecorder.js";
 export type { PlaceholderTextFiller, TextFill } from "./TextFill.js";
 export { LlmDecisionModel, type LlmDecisionOptions } from "./llm/LlmDecisionModel.js";
 export { LlmPlanner, type LlmPlannerOptions } from "./llm/LlmPlanner.js";
+export { statusLabels } from "./llm/historyText.js";
 export { PLAN_MARKER } from "./llm/planPrompt.js";
 export { CascadeGrounder, type CascadeGrounderOptions } from "./grounding/CascadeGrounder.js";
 export { shareWord } from "./grounding/matchByName.js";

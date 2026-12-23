@@ -22,7 +22,8 @@ export type RecoveryPolicyOptions = {
 };
 
 export type RecoveryDecision =
-  | { kind: "retry"; start: LoopStart; target: string }
+  /** `index`: how many steps of the trail still count; the rest was the dead end. */
+  | { kind: "retry"; start: LoopStart; target: string; index: number }
   | { kind: "skip"; why: string };
 
 /**
@@ -73,7 +74,7 @@ export class RecoveryPolicy {
       await this.learnDeadEnd(trail, target);
       this.attempts += 1;
       const start: LoopStart = { observation, acted: true, maxSteps: remaining, ...this.carry };
-      return { kind: "retry", start, target: target.url ?? "planned route" };
+      return { kind: "retry", start, target: target.url ?? "planned route", index: target.index };
     }
     return skip(
       choice.blockedBy
