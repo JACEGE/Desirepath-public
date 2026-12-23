@@ -6,5 +6,6 @@ export * from "./history.js";
 export * from "./interfaces.js";
 export * from "./plan.js";
 export * from "./route.js";
+export * from "./script.js";
 export * from "./state.js";
 export * from "./transition.js";

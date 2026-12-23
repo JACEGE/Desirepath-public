@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Widgets Fixture</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        margin: 0;
+        padding: 16px;
+      }
+      .list,
+      .menu {
+        display: none;
+      }
+      .open .list,
+      .tools:hover .menu {
+        display: block;
+      }
+      .day {
+        display: inline-block;
+        width: 28px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Trip</h1>
+    <!-- A dropdown without any native control; its options react to mousedown. -->
+    <div class="country" id="country">
+      <div class="value" onclick="this.parentElement.classList.toggle('open')">Pick a country</div>
+      <div class="list"></div>
+    </div>
+    <!-- A date field that cannot be typed into. -->
+    <input id="date" aria-label="Departure date" readonly onclick="openCalendar()" />
+    <div id="calendar" role="dialog" aria-label="Calendar" hidden>
+      <button onclick="turn(1)" aria-label="Next month">&gt;</button>
+      <span id="month"></span>
+      <div id="days"></div>
+    </div>
+    <!-- The entry only exists for the pointer. -->
+    <div class="tools">
+      Tools
+      <div class="menu"><button onclick="note('exported')">Export list</button></div>
+    </div>
+    <!-- Suggestions only come key by key. -->
+    <input id="city" aria-label="City" onkeyup="suggest(this)" />
+    <div id="hints"></div>
+    <label><input type="checkbox" id="terms" /> Accept terms</label>
+    <input
+      id="email"
+      aria-label="Email"
+      oninput="echo.textContent = 'Hello ' + value.toUpperCase()"
+    />
+    <p id="echo"></p>
+    <input id="secret" type="password" aria-label="Password" />
+    <form
+      onsubmit="
+        event.preventDefault();
+        note('paid');
+      "
+    >
+      <div id="box" style="width: 120px">
+        <button style="width: 100%"><span>Buy now</span></button>
+      </div>
+      <input aria-label="Voucher" />
+    </form>
+    <canvas id="canvas" width="80" height="30" onclick="note('canvas')"></canvas>
+    <iframe id="seats" src="widgets-frame.html" title="Seats" width="400" height="160"></iframe>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const echo = byId("echo");
+      window.__done = [];
+      // Every result is also shown, so that the page's text changes.
+      function note(what) {
+        window.__done.push(what);
+        document.body.insertAdjacentHTML("beforeend", "<p>Result: " + what + "</p>");
+      }
+      for (const name of ["Austria", "Germany", "Spain"]) {
+        const option = document.createElement("div");
+        option.textContent = name;
+        option.addEventListener("mousedown", () => {
+          document.querySelector(".value").textContent = name;
+          byId("country").classList.remove("open");
+          note(name);
+        });
+        document.querySelector(".list").append(option);
+      }
+      let month = 0;
+      const MONTHS = ["January", "February", "March"];
+      function openCalendar() {
+        byId("calendar").hidden = false;
+        turn(0);
+      }
+      function turn(by) {
+        month += by;
+        byId("month").textContent = MONTHS[month] + " 2027";
+        byId("days").replaceChildren(
+          ...Array.from({ length: 28 }, (_, i) => {
+            const day = document.createElement("span");
+            day.className = "day";
+            day.textContent = i + 1;
+            day.addEventListener("click", () => {
+              byId("date").value = MONTHS[month] + " " + (i + 1);
+              byId("calendar").hidden = true;
+              note(byId("date").value);
+            });
+            return day;
+          }),
+        );
+      }
+      function suggest(field) {
+        const fits = field.value.length > 1 && "Berlin".startsWith(field.value);
+        byId("hints").innerHTML = fits
+          ? "<button onclick=\"note('Berlin')\">Berlin, Germany</button>"
+          : "";
+      }
+    </script>
+  </body>
+</html>

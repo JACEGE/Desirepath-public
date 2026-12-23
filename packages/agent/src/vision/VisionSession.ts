@@ -93,9 +93,14 @@ export class VisionSession {
     this.scanned = new Set();
   }
 
+  /** The page perception works on, so that the vision rung can look at it although the DOM was enough. */
+  remember(page: PageHandle): void {
+    this.page = page;
+  }
+
   /** Remembers the page and captures it; undefined when vision is unavailable or failed. */
   async capture(page: PageHandle, signal: AbortSignal): Promise<VisionFrame | undefined> {
-    this.page = page;
+    this.remember(page);
     return this.recapture(signal);
   }
 

@@ -31,7 +31,7 @@ export function buildStepParts(args: LoopWiring, options: { hybrid: boolean }) {
   return {
     observer: new StateObserver(page, perceiver, { urls: collect.urls, hybrid: options.hybrid }),
     actor: buildStepActor(page, config, { logger, clock: collect.clock }),
-    trace: new TraceRecorder({ store, goal, logger }),
+    trace: new TraceRecorder({ store, goal, logger, gap: collect.gap }),
     dataset: new DatasetRecorder(page, {
       enabled: config.collectVisionData,
       dir: config.datasetDir,

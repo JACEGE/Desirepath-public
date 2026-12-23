@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { statusSignature } from "./candidateKeys.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 
 const LOOKS = 3;
@@ -14,6 +15,11 @@ export function textChanged(from: Observation, to: Observation): boolean {
 /** Another address, other controls or other text: the run is somewhere new. */
 export function pageChanged(from: Observation, to: Observation): boolean {
   return from.url !== to.url || from.state.hash !== to.state.hash || textChanged(from, to);
+}
+
+/** The page changed, or what its fields and boxes hold. */
+export function visiblyChanged(from: Observation, to: Observation): boolean {
+  return pageChanged(from, to) || statusSignature(from) !== statusSignature(to);
 }
 
 /** Looks again for a moment: the first observation that differs, or undefined when none does. */

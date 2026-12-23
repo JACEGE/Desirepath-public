@@ -1,4 +1,4 @@
-import type { Perceiver, Planner, StepGrounder } from "@desirepath/core";
+import type { Perceiver, Planner, Scripter, StepGrounder } from "@desirepath/core";
 import type {
   DecisionRecorder,
   GoalJudge,
@@ -19,6 +19,8 @@ export type AgentDeps = {
    */
   planner?: Planner;
   grounder?: StepGrounder;
+  /** Writes a short script for a planned step that does not work, before the cascade is asked. */
+  scripter?: Scripter;
   /** Decision rungs in order (e.g. [{name:"llm", model: new LlmDecisionModel(...)}]). */
   rungs: readonly Rung[];
   /** Fills form fields; required as soon as a goal needs typing. */

@@ -2,12 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { SqliteGraphStore } from "@desirepath/memory";
 import { VisionPerceiver } from "@desirepath/vision";
-import type { DecisionModel, DecisionRequest } from "@desirepath/core";
+import type { Candidate, DecisionModel, DecisionRequest } from "@desirepath/core";
 import { Agent } from "./Agent.js";
 import { type Harness, startHarness } from "./testing/harness.js";
 import { throwingDeps } from "./testing/throwingDeps.js";
 import { canvasDeps, canvasDetector, decoyDetector } from "./testing/canvasVision.js";
-import { VisionSession } from "./vision/index.js";
+import { FallbackPerceiver, VisionSession } from "./vision/index.js";
 import { VisionDecisionModel } from "./vision/VisionDecisionModel.js";
 
 let h: Harness;
@@ -80,4 +80,32 @@ describe("vision marks always match the offered candidates", () => {
     expect(deps.llm.doGenerateCalls).toHaveLength(6);
     store.close();
   }, 30_000);
+
+  it("looks at a page whose controls the DOM lists when the text rungs found none that fits", async () => {
+    const session = sessionFor(canvasDetector);
+    const dom: Candidate = {
+      id: "c0",
+      role: "button",
+      name: "Menu",
+      actions: ["click"],
+      box: { x: 0, y: 0, w: 10, h: 10 },
+      source: "dom",
+      locator: "button",
+    };
+    const signal = new AbortController().signal;
+    const perceiver = new FallbackPerceiver({ perceive: async () => [dom] }, session);
+    const candidates = await perceiver.perceive(await open(), signal);
+    expect(candidates).toEqual([dom]);
+    const inner: DecisionModel = {
+      decide: async (req) =>
+        req.screenshot
+          ? { kind: "choice", candidateId: "v1", confidence: 1, decidedBy: "vision" }
+          : { kind: "none", reason: "no screenshot" },
+    };
+    const result = await new VisionDecisionModel(session, inner).decide(
+      { goal: { text: GOAL } as never, state: {} as never, candidates },
+      signal,
+    );
+    expect(result).toMatchObject({ kind: "choice", candidate: { id: "v1", source: "vision" } });
+  });
 });

@@ -35,6 +35,7 @@ export class FallbackPerceiver implements Perceiver {
   async perceive(page: PageHandle, signal: AbortSignal): Promise<Candidate[]> {
     const candidates = await this.dom.perceive(page, signal);
     if (candidates.length > 0) {
+      this.session.remember(page);
       this.session.discard();
       return candidates;
     }

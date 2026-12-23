@@ -12,7 +12,13 @@ export class TraceRecorder {
   private readonly trace: Transition[] = [];
 
   constructor(
-    private readonly options: { store: SqliteGraphStore; goal: string; logger: Logger },
+    private readonly options: {
+      store: SqliteGraphStore;
+      goal: string;
+      logger: Logger;
+      /** Shared by all recorders of a run: it did something the graph has no edge for. */
+      gap?: { open: boolean };
+    },
   ) {}
 
   get transitions(): readonly Transition[] {
@@ -29,11 +35,20 @@ export class TraceRecorder {
     }
   }
 
+  /**
+   * A step no replay could repeat. It stays out of the graph, and the run's goal is not marked as
+   * reached: a replay would leave the step out and still claim success.
+   */
+  skip(step: Transition): void {
+    this.trace.push(step);
+    if (this.options.gap) this.options.gap.open = true;
+  }
+
   /** Returns the loop-erased route that completed the goal (empty if nothing was recorded). */
   async finish(success: boolean): Promise<Transition[]> {
     const route = eraseLoops(this.trace);
     const last = route.at(-1);
-    if (!success || !last) return route;
+    if (!success || !last || this.options.gap?.open) return route;
     const required: StateFingerprint[] = route.filter((t) => t.requires).map((t) => t.to);
     try {
       await this.options.store.markGoalReached(this.options.goal, last.to, required);

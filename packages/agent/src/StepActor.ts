@@ -1,10 +1,10 @@
-import type { Page } from "playwright";
+import type { Frame, Page } from "playwright";
 import { SideEffectMonitor } from "@desirepath/perception";
 import { frameOf } from "./frameOf.js";
 import { refuseHumanCheck } from "./humanCheck.js";
 import type { Logger } from "@desirepath/decision";
 import type { Candidate } from "@desirepath/core";
-import type { Executor, ExecStep } from "./Executor.js";
+import type { Executor, ExecResult, ExecStep } from "./Executor.js";
 import type { StepClock } from "./StepClock.js";
 import { NetworkWatch } from "./NetworkWatch.js";
 import { markContent, waitForContent } from "./routeSettle.js";
@@ -44,10 +44,21 @@ export class StepActor {
   ) {}
 
   async act(args: { exec: ExecStep; role: string }, signal: AbortSignal): Promise<ActOutcome> {
-    const { page, executor, timeouts, logger } = this.options;
+    const { page, executor, timeouts } = this.options;
+    const frame = await frameOf(page, args.exec);
+    await refuseHumanCheck(page, args.exec, frame);
+    const work = () => executor.execute(args.exec, { signal, timeoutMs: timeouts.actionMs });
+    return this.perform({ work, frame, formState: changesFormState(args.exec, args.role) }, signal);
+  }
+
+  /** The same around any other way of acting. `frame` = the child frame it acts in. */
+  async perform(
+    args: { work: () => Promise<ExecResult>; frame: Frame | undefined; formState: boolean },
+    signal: AbortSignal,
+  ): Promise<ActOutcome> {
+    const { page, timeouts, logger } = this.options;
+    const { frame: actedIn } = args;
     const started = performance.now();
-    const actedIn = await frameOf(page, args.exec);
-    await refuseHumanCheck(page, args.exec, actedIn);
     const monitor = new SideEffectMonitor();
     const monitoring = await monitor.start(page).then(
       () => true,
@@ -60,7 +71,7 @@ export class StepActor {
     const urlBefore = page.url();
     const network = new NetworkWatch();
     network.start(page);
-    const result = await executor.execute(args.exec, { signal, timeoutMs: timeouts.actionMs });
+    const result = await args.work();
     const options = this.options.settle ?? DEFAULT_SETTLE;
     const limits = { signal, timeoutMs: timeouts.settleMs };
     await waitForSettle({ page, options, network }, limits)
@@ -74,7 +85,7 @@ export class StepActor {
     return {
       ok: true,
       durationMs: Math.round(performance.now() - started),
-      sideEffect: (report?.sideEffect ?? false) || changesFormState(args.exec, args.role),
+      sideEffect: (report?.sideEffect ?? false) || args.formState,
     };
   }
 }

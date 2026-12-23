@@ -2,6 +2,7 @@ import { silentLogger } from "@desirepath/decision";
 import { buildPlanLoop } from "./buildPlanLoop.js";
 import { buildStepLoop } from "./buildStepLoop.js";
 import type { LoopWiring } from "./buildStepParts.js";
+import { buildScriptTurn } from "./script/buildScriptTurn.js";
 import { PlannedLoop } from "./PlannedLoop.js";
 import type { StepLoop } from "./StepLoop.js";
 
@@ -16,6 +17,7 @@ export function buildLoop(args: LoopWiring & { escalated: boolean }): Pick<StepL
   return new PlannedLoop({
     plan: buildPlanLoop({ ...args, planner, grounder }),
     cascade: buildStepLoop(args),
+    script: deps.scripter && buildScriptTurn({ ...args, scripter: deps.scripter }),
     maxSteps: config.maxSteps,
     fallbackSteps: config.planFallbackSteps,
     logger: deps.logger ?? silentLogger,

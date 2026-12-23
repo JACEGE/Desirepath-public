@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Seats</title>
+  </head>
+  <body>
+    <div id="seat" onclick="list.hidden = false">Choose seat</div>
+    <ul id="list" hidden>
+      <li>Window</li>
+      <li>Aisle</li>
+    </ul>
+    <script>
+      const list = document.getElementById("list");
+      list.addEventListener("click", (event) => {
+        document.getElementById("seat").textContent = "Seat: " + event.target.textContent;
+        list.hidden = true;
+      });
+    </script>
+  </body>
+</html>

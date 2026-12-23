@@ -74,6 +74,18 @@ export async function stopAtHumanCheck(page: Page, observation: Observation): Pr
 
 const POINT = /^xy=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/;
 
+function refuse(): never {
+  throw new HumanCheckError("its control is not operated");
+}
+
+/** Throws when a control of this name, or in this frame, belongs to a human check. */
+export function refuseCheckControl(page: Page, frame: Frame | undefined, name: string): void {
+  if (CHECK_CONTROL.test(name)) refuse();
+  for (let f: Frame | null = frame ?? null; f; f = f.parentFrame()) {
+    if (f !== page.mainFrame() && CHECK_URL.test(f.url())) refuse();
+  }
+}
+
 /** Throws when a step would operate a human check, e.g. tick "I'm not a robot". */
 export async function refuseHumanCheck(
   page: Page,
@@ -81,13 +93,7 @@ export async function refuseHumanCheck(
   frame: Frame | undefined,
 ): Promise<void> {
   if (!("locator" in exec)) return;
-  const refuse = () => {
-    throw new HumanCheckError("its control is not operated");
-  };
-  if (exec.locator.startsWith("role=") && CHECK_CONTROL.test(exec.locator)) refuse();
-  for (let f: Frame | null = frame ?? null; f; f = f.parentFrame()) {
-    if (f !== page.mainFrame() && CHECK_URL.test(f.url())) refuse();
-  }
+  refuseCheckControl(page, frame, exec.locator.startsWith("role=") ? exec.locator : "");
   const point = POINT.exec(exec.locator);
   if (!point) return;
   const [x, y] = [Number(point[1]), Number(point[2])];

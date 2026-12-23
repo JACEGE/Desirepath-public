@@ -6,12 +6,12 @@ import type { GoalChecker } from "./GoalChecker.js";
 import { LoopGuard } from "./LoopGuard.js";
 import { PlanAhead, type Planned } from "./PlanAhead.js";
 import { planRequest } from "./planRequest.js";
-import type { ElementStep } from "./PlanStepLocator.js";
-import type { PlanStepRunner } from "./PlanStepRunner.js";
+import type { PlanStepArgs, PlanStepResult, PlanStepRunner } from "./PlanStepRunner.js";
 import { planCandidates } from "./planTarget.js";
 import type { LoopOutcome } from "./RunResult.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { LoopStart } from "./StepLoop.js";
+import { StuckSteps } from "./StuckSteps.js";
 import type { TraceRecorder } from "./TraceRecorder.js";
 
 /** Plans in a row that changed nothing before the plan phase gives up. */
@@ -34,8 +34,15 @@ export type PlanLoopParts = {
   logger: Logger;
 };
 
-/** A plan phase's result; `trace` lets the cascade continue the same run. */
-export type PlanOutcome = LoopOutcome & { trace: TraceRecorder };
+/**
+ * A plan phase's result; `trace` lets the cascade continue the same run. `trouble` = the step it is
+ * stuck on; absent when it ended for a reason no single step can fix.
+ */
+export type PlanOutcome = LoopOutcome & {
+  final: Observation;
+  trace: TraceRecorder;
+  trouble?: string;
+};
 
 type PlanRun = {
   goal: Goal;
@@ -50,14 +57,22 @@ type PlanRun = {
   careful: boolean;
   /** Asked for while a step's element is still being looked for. */
   ahead: PlanAhead;
+  failed: StuckSteps;
 };
 
-type End = { success: boolean; stuck: boolean; reason: string };
+type MissingStep = Parameters<NonNullable<PlanStepArgs["onMissing"]>>[1];
+
+type End = { success: boolean; stuck: boolean; reason: string; trouble?: string };
 
 const REACHED: End = { success: true, stuck: false, reason: "goal reached" };
 const OUT_OF_STEPS: End = { success: false, stuck: false, reason: "max steps reached" };
 const DENIED: End = { success: false, stuck: false, reason: "irreversible action denied" };
-const stuck = (reason: string): End => ({ success: false, stuck: true, reason });
+const stuck = (reason: string, trouble?: string): End => ({
+  success: false,
+  stuck: true,
+  reason,
+  ...(trouble === undefined ? {} : { trouble }),
+});
 
 /**
  * plan -> (ground -> act)* -> plan again, until done, stuck or out of steps. May run several times
@@ -78,6 +93,7 @@ export class PlanLoop {
       llmCalls: 0,
       careful: false,
       ahead: new PlanAhead(),
+      failed: new StuckSteps(),
     };
     await this.parts.dataset.capture(0);
     const end = await this.drive(run, signal).finally(() => run.ahead.drop());
@@ -112,7 +128,7 @@ export class PlanLoop {
       fruitless = followed.progress ? 0 : fruitless + 1;
       run.careful = fruitless > 0;
       if (fruitless >= MAX_FRUITLESS_PLANS) {
-        return stuck(`no progress with ${MAX_FRUITLESS_PLANS} plans in a row`);
+        return stuck(`no progress with ${MAX_FRUITLESS_PLANS} plans in a row`, run.failed.trouble);
       }
     }
   }
@@ -125,13 +141,14 @@ export class PlanLoop {
     }
     if (run.steps >= run.maxSteps) return OUT_OF_STEPS;
     if (!plan.done && plan.steps.length === 0 && run.careful) {
-      return stuck(`the planner sees no way forward: ${plan.reason}`);
+      const why = `the planner sees no way forward: ${plan.reason}`;
+      return stuck(why, run.failed.trouble ?? why);
     }
     return undefined;
   }
 
   /** `missing` = a step that is about to be given up, not in the history yet. */
-  private async plan(run: PlanRun, signal: AbortSignal, missing?: ElementStep): Promise<Planned> {
+  private async plan(run: PlanRun, signal: AbortSignal, missing?: MissingStep): Promise<Planned> {
     const request = {
       careful: run.careful,
       unlisted: await this.parts.observer.hasBlindSpots(run.observation),
@@ -165,26 +182,39 @@ export class PlanLoop {
       if (run.steps >= run.maxSteps) break;
       const { goal, observation: current, guard } = run;
       const acted = run.actedBefore || run.steps > 0;
-      const onMissing = (observation: Observation, missing: ElementStep): void => {
-        const then = { ...run, observation, careful: !progress };
-        run.llmCalls += 1;
-        run.ahead.start(observation, signal, (s) => this.plan(then, s, missing));
-      };
+      const onMissing = this.planAhead(run, !progress, signal);
       const args = { goal, step, planned, current, guard, acted, stepNo: run.steps + 1, onMissing };
       const result = await this.parts.runner.run(args, signal);
       if (result.kind === "denied") return { progress, end: DENIED };
+      const why = failureOf(result);
+      const page = result.observation ?? run.observation;
+      const again = why !== undefined && run.failed.note(step, page, why);
+      run.observation = page;
       if (result.kind === "replan") {
-        this.parts.logger.warn("leaving the plan", { why: result.why });
-        run.observation = result.observation ?? run.observation;
-        break;
+        this.parts.logger.warn("leaving the plan", { why });
+      } else {
+        run.steps += 1;
+        progress ||= result.progress;
+        if (await this.isDone(run, signal)) return { progress, end: REACHED };
       }
-      run.steps += 1;
-      run.observation = result.observation;
-      progress ||= result.progress;
-      if (await this.isDone(run, signal)) return { progress, end: REACHED };
-      if (!result.follow) break;
+      if (why !== undefined) return again ? { progress, end: stuckAgain(run) } : { progress };
     }
     return { progress };
+  }
+
+  /** Uses the time a missing element is looked for again to ask for the next plan. */
+  private planAhead(
+    run: PlanRun,
+    careful: boolean,
+    signal: AbortSignal,
+  ): NonNullable<PlanStepArgs["onMissing"]> {
+    return (observation, missing) => {
+      // Missing a second time ends the phase, unless it turns up after all.
+      if (run.failed.hasFailed(missing, observation)) return;
+      const then = { ...run, observation, careful };
+      run.llmCalls += 1;
+      run.ahead.start(observation, signal, (s) => this.plan(then, s, missing));
+    };
   }
 
   private async isDone(run: PlanRun, signal: AbortSignal): Promise<boolean> {
@@ -193,6 +223,15 @@ export class PlanLoop {
   }
 }
 
-function missingEntry(step: ElementStep): HistoryEntry {
+/** Why the plan cannot go on after this step, if it cannot. */
+function failureOf(result: Exclude<PlanStepResult, { kind: "denied" }>): string | undefined {
+  if (result.kind === "replan") return result.why;
+  return result.follow ? undefined : "had no visible effect";
+}
+
+const stuckAgain = (run: PlanRun): End =>
+  stuck(`the same step failed twice: ${run.failed.trouble}`, run.failed.trouble);
+
+function missingEntry(step: MissingStep): HistoryEntry {
   return { kind: step.kind, role: "element", name: step.target, outcome: "failed" };
 }
