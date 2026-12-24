@@ -33,9 +33,11 @@ the page, which were not there before. For a sort order: the first three values 
 
 /** For a `done` that others check: fewer words to read and to write. */
 const BARE_DONE: DoneRule = {
-  line: "done   (the only line, and only when the whole task is complete)",
+  line: "done   (as the only line: the whole task is complete now. As the LAST LINE after steps: it is once they are done)",
   proof: `Only a sort order the task asks for needs more than the word done: done | PART | "$5, $7, $9" with the first
-three values as listed, or "step 2" for the done step that sorted when the list is no longer open.`,
+three values as listed, or "step 2" for the done step that sorted when the list is no longer open.
+Close a plan with done when nothing is left to do or to look up after its steps. A plan that ends early,
+because its next step depends on content you have not seen, ends without done.`,
 };
 
 export function planSystem(req: Pick<PlanRequest, "variableNames" | "bareDone">): string {
@@ -86,7 +88,7 @@ Rules:
   form's own control. Do not open a page again that the done
   steps show you left as wrong.
 - After a step marked "failed" or "no visible change", do not plan it again: try a different way.
-- Answer done only when the URL, page text or done steps show the END state of the task. Being on a
+- Answer done instead of steps only when the URL, page text or done steps show the END state of the task. Being on a
   login page is not being logged in; search results are not the opened product; an open dialog that asks
   something is not finished.
 - Judge the result from the page's URL, title and text (sort order, listed items, messages). A sort

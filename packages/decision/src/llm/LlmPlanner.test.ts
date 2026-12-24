@@ -36,7 +36,7 @@ describe("LlmPlanner validation", () => {
     const lines = ["Let me see.", "click | Wrong", "Wait, that is not it:", "click | #1 Login"];
     expect((await plan(lines)).result.steps).toEqual([LOGIN]);
     const { result } = await plan(["click | #1 Login", "That is all, then it is", "done"]);
-    expect(result).toEqual({ done: false, reason: "", steps: [LOGIN] });
+    expect(result).toEqual({ done: false, reason: "", steps: [LOGIN], complete: true });
     expect((await plan(["The list is sorted now.", "done"])).result.done).toBe(true);
   });
 
@@ -144,7 +144,25 @@ describe("LlmPlanner validation", () => {
       proof: [],
     });
     const { result } = await plan(["click | #1 Login", "done"]);
-    expect(result).toEqual({ done: false, reason: "", steps: [LOGIN] });
+    expect(result).toEqual({ done: false, reason: "", steps: [LOGIN], complete: true });
+  });
+
+  it.each([
+    ["does not end with done", ["click | #1 Login"]],
+    ["says more after it", ["click | #1 Login", "done", "Wait - the list comes first."]],
+    ["goes on after it", ["click | #1 Login", "done", "click | Next"]],
+    ["holds a line nobody can read", ["click | #1 Login", "drag | #0 Item", "done"]],
+    ["needs an element nobody named", ["click | #1 Login", "click | ", "done"]],
+    ["is longer than a plan may be", [...Array<string>(16).fill("click | #1 Login"), "done"]],
+    ["gives up", ["click | #1 Login", "stuck | sold out", "done"]],
+  ])("does not call a plan complete that %s", async (_, lines) => {
+    expect((await plan(lines)).result.complete).toBeUndefined();
+  });
+
+  it("counts a needless click into a field for nothing", async () => {
+    const steps = Array<string>(14).fill("click | #1 Login");
+    const lines = ["click | #0 Item", "click | #0 Item", ...steps, "done"];
+    expect((await plan(lines)).result).toMatchObject({ complete: true });
   });
 
   it("reads one proof per part of the task", async () => {
@@ -162,7 +180,7 @@ describe("LlmPlanner validation", () => {
       { part: "tea", shownBy: "" },
     ]);
     const planned = await plan(["click | #1 Login", "done | log in | Log out"]);
-    expect(planned.result).toEqual({ done: false, reason: "", steps: [LOGIN] });
+    expect(planned.result).toEqual({ done: false, reason: "", steps: [LOGIN], complete: true });
   });
 
   it("tells why there is no way forward", async () => {

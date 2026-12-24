@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AheadCallSchema } from "../ahead/aheadCall.js";
 
 export const SYSTEMS = [
   "desirepath",
@@ -45,6 +46,7 @@ const RunFields = z.object({
   llmCallsAtFound: z.number().optional(),
   finalUrl: z.string(),
   finishedAt: z.string(),
+  ahead: z.array(AheadCallSchema).optional(),
 });
 
 export const RunRecordSchema = RunFields.refine((r) => r.run === 1 || !COLD_ONLY.has(r.system), {

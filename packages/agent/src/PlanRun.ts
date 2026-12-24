@@ -70,9 +70,11 @@ export type PlanRun = {
 };
 
 /** What came of a plan. `slip` = it was only written wrong; `objected` = a check spoke against it;
- * `free` = it only waited for a guess and may be followed by another plan. */
+ * `free` = it only waited for a guess and may be followed by another plan; `left` = lines not carried
+ * out, known when the plan was used up. */
 export type Followed = {
   progress: boolean;
+  left?: number;
   end?: End;
   slip?: boolean;
   objected?: boolean;
@@ -84,6 +86,9 @@ export const isSlip = (result: PlanStepResult): boolean =>
 
 export const isFree = (result: PlanStepResult): boolean =>
   result.kind === "replan" && result.free === true;
+
+/** Every line was carried out, and no check spoke against any of them. */
+export const isUsedUp = ({ left, objected }: Followed): boolean => left === 0 && !objected;
 
 /** A plan that was only written wrong needs no more thought once that is said. */
 export const needsCare = (fruitless: number, { slip }: Followed): boolean =>

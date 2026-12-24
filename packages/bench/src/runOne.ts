@@ -1,3 +1,5 @@
+import type { AheadCall } from "./ahead/aheadCall.js";
+import { AheadWatch } from "./ahead/AheadWatch.js";
 import { BudgetExceededError } from "./meter/BudgetExceededError.js";
 import type { CostLedger } from "./meter/CostLedger.js";
 import type { installMeteredFetch } from "./meter/installFetch.js";
@@ -60,6 +62,15 @@ function trackFirstFound(task: Task, page: RunContext["page"], shared: Shared) {
   return { found, stop: () => clearInterval(timer) };
 }
 
+async function safeAhead(watch: AheadWatch): Promise<AheadCall[] | undefined> {
+  try {
+    return await watch.calls();
+  } catch (e) {
+    process.stdout.write(`reading ahead was not measured: ${errorText(e)}\n`);
+    return undefined;
+  }
+}
+
 async function safeCheck(task: Task, page: RunContext["page"]): Promise<CheckResult> {
   try {
     return await task.check(page);
@@ -84,12 +95,14 @@ export async function runOne(spec: RunSpec, shared: Shared): Promise<RunRecord> 
       cdpUrl: browser.cdpUrl,
       stateDir: spec.stateDir,
     };
+    const watch = spec.system === "desirepath" ? new AheadWatch(browser.page) : undefined;
+    const desirepath = watch?.over(shared.desirepath) ?? shared.desirepath;
     shared.meter.begin();
     const tracker = task.trackFirst ? trackFirstFound(task, browser.page, shared) : undefined;
     const begun = performance.now();
     let outcome: AgentOutcome;
     try {
-      outcome = await dispatch(spec, ctx, shared);
+      outcome = await dispatch(spec, ctx, { ...shared, desirepath });
     } catch (e) {
       if (e instanceof BudgetExceededError) throw e;
       outcome = {
@@ -110,6 +123,7 @@ export async function runOne(spec: RunSpec, shared: Shared): Promise<RunRecord> 
       check,
       finalUrl: browser.page.url(),
       found: tracker?.found,
+      ahead: watch && (await safeAhead(watch)),
     });
   } finally {
     await browser.close();
@@ -123,6 +137,7 @@ function toRecord(a: {
   check: CheckResult;
   finalUrl: string;
   found?: { ms?: number; llmCalls?: number };
+  ahead?: AheadCall[] | undefined;
 }): RunRecord {
   const { spec, outcome, usage, check } = a;
   return {
@@ -155,5 +170,6 @@ function toRecord(a: {
       : { firstFoundMs: a.found.ms, llmCallsAtFound: a.found.llmCalls }),
     finalUrl: a.finalUrl,
     finishedAt: new Date().toISOString(),
+    ...(a.ahead ? { ahead: a.ahead } : {}),
   };
 }

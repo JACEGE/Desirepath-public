@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { StepCheckRequest, StepChecker } from "@desirepath/core";
+import type { StepCheckRequest, StepChecker, StepConcern } from "@desirepath/core";
 import { type Harness, startHarness } from "./testing/harness.js";
 import { runScripted } from "./testing/scriptAnswers.js";
 import type { Turn, Wanted } from "./testing/scriptedPlan.js";
@@ -11,15 +11,23 @@ beforeAll(async () => {
 afterAll(async () => h.close());
 
 const click = (target: string): Wanted => ({ kind: "click", target });
-type IsWrong = (target: string, pageText: string) => boolean;
+type IsWrong = (target: string, pageText: string, next: boolean) => boolean;
 
-async function run(args: { path: string; task: string; plans: Turn[]; isWrong: IsWrong }) {
+type Args = {
+  path: string;
+  task: string;
+  plans: Turn[];
+  isWrong: IsWrong;
+  concern?: StepConcern;
+};
+
+async function run(args: Args) {
   const requests: StepCheckRequest[] = [];
   const stepChecker: StepChecker = {
     check: async (req) => {
       requests.push(req);
-      const wrong = req.steps.filter((step) => args.isWrong(step.target, req.page.text));
-      return wrong.map((step) => ({ step, concern: "differs" }));
+      const wrong = req.steps.filter((step) => args.isWrong(step.target, req.page.text, req.next));
+      return wrong.map((step) => ({ step, concern: args.concern ?? "differs" }));
     },
   };
   const page = await h.newPage();
@@ -67,6 +75,46 @@ describe("choices on a page the planner had not seen", () => {
     const { asked, done } = await run({ path: "shirts.html", task, plans, isWrong });
     expect(done).toEqual(["Blue Small"]);
     expect(asked).toContainEqual({ next: false, targets: ["Large"] });
+  }, 30_000);
+});
+
+describe("what a step adds to the page", () => {
+  it("is a new page when it is a form: something else may have to be chosen first", async () => {
+    const amount: Wanted = { kind: "fill", target: "Amount", text: "80" };
+    const savings: Wanted = { kind: "select", target: "From", text: "Savings account" };
+    const { asked, done } = await run({
+      path: "bank.html",
+      task: "Transfer 80 euro from my savings account",
+      plans: [
+        [click("New transfer"), amount, click("Continue")],
+        [savings, amount, click("Continue")],
+        "done",
+      ],
+      isWrong: (target, _, next) => next && target === "Amount",
+      concern: "first",
+    });
+    expect(asked[0]).toEqual({ next: true, targets: ["Amount"] });
+    expect(done).toEqual(["80 from Savings account"]);
+  }, 30_000);
+
+  it("is no new page when it is one more entry of what was typed", async () => {
+    const add = (text: string): Wanted[] => [
+      { kind: "fill", target: "Todo", text },
+      { kind: "press", target: "Todo" },
+    ];
+    const items = ["buy milk", "walk the dog", "write report"];
+    const { asked, result } = await run({
+      path: "todo.html",
+      task: "Add buy milk, walk the dog and write report, then tick walk the dog",
+      plans: [[...items.flatMap(add), click("Toggle walk the dog 1")], "done"],
+      isWrong: () => false,
+    });
+    expect(result.steps).toBe(7);
+    expect(asked).toEqual([
+      { next: true, targets: ["Todo"] },
+      { next: false, targets: ["Todo"] },
+      { next: true, targets: ["Toggle walk the dog 1"] },
+    ]);
   }, 30_000);
 });
 

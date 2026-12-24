@@ -88,6 +88,9 @@ function parseLine(line: string): AnswerLine | undefined {
 const endsPlan = (line: AnswerLine | undefined, first: AnswerLine | undefined): boolean =>
   line?.kind === "done" && first !== undefined && first.kind !== "done";
 
+/** `closed` = the last line says that nothing is left to do after the steps before it. */
+export type PlanAnswer = { lines: AnswerLine[]; closed: boolean };
+
 /** Steps without a comment in between; `cut` = one that cannot be read ended them. */
 type Block = { comments: string[]; steps: AnswerLine[]; cut: boolean };
 
@@ -140,13 +143,16 @@ function join(before: Block, next: Block): Block {
  * after a comment, unless it corrects itself and starts again. A step that cannot be read cuts the plan,
  * because what follows may depend on it. A `done` after steps only says where the plan ends.
  */
-export function parsePlanLines(answer: string): AnswerLine[] {
+export function parsePlanLines(answer: string): PlanAnswer {
   const blocks = [emptyBlock()];
   let block = blocks[0] ?? emptyBlock();
   let first: AnswerLine | undefined;
+  let last: AnswerLine | undefined;
   for (const line of answer.split("\n").map((raw) => raw.trim())) {
+    if (line === "") continue;
     const parsed = parseLine(line);
-    if (line === "" || endsPlan(parsed, first)) continue;
+    last = parsed;
+    if (endsPlan(parsed, first)) continue;
     if (!parsed && !STEP.test(line)) {
       if (!isEmpty(block)) blocks.push((block = emptyBlock()));
       block.comments.push(line);
@@ -156,5 +162,6 @@ export function parsePlanLines(answer: string): AnswerLine[] {
     else if (!block.cut) block.steps.push(parsed);
     first = block.steps[0];
   }
-  return blocks.reduce(join).steps;
+  const { steps, cut } = blocks.reduce(join);
+  return { lines: steps, closed: !cut && endsPlan(last, steps[0]) };
 }

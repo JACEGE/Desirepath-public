@@ -1,0 +1,16 @@
+import { readFileSync } from "node:fs";
+import "../packages/research/register.mjs";
+
+const { renderAhead } = await import("../packages/bench/src/ahead/aheadReport.ts");
+const { RunRecordSchema } = await import("../packages/bench/src/store/record.ts");
+
+const files = process.argv.slice(2);
+if (files.length === 0) {
+  console.error("usage: node scripts/look-ahead.mjs packages/bench/results/<file>.jsonl ...");
+  process.exit(1);
+}
+for (const file of files) {
+  const lines = readFileSync(file, "utf8").split("\n").filter(Boolean);
+  const records = lines.map((line) => RunRecordSchema.parse(JSON.parse(line)));
+  console.log(`${file}\n\n${renderAhead(records)}\n`);
+}

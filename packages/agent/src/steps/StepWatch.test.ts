@@ -1,81 +1,26 @@
-import type {
-  Candidate,
-  PlanStep,
-  StepCheckRequest,
-  StepChecker,
-  StepObjection,
-} from "@desirepath/core";
-import { silentLogger } from "@desirepath/decision";
+import type { PlanStep } from "@desirepath/core";
 import { describe, expect, it, vi } from "vitest";
 import type { Observation } from "../StateObserver.js";
-import { Contradictions } from "./Contradictions.js";
-import { StepWatch } from "./StepWatch.js";
-
-const element = (id: string, role: string, name: string): Candidate => ({
-  id,
-  role,
-  name,
-  actions: ["click"],
-  source: "dom",
-  box: { x: 0, y: 0, w: 1, h: 1 },
-  locator: name,
-});
-const radio = element("c1", "radio", "By post");
-const link = element("c2", "link", "Prices");
-const stepOn = ({ id, name }: Candidate): PlanStep => ({
-  candidateId: id,
-  kind: "click",
-  target: name,
-});
-const BY_POST = stepOn(radio);
-const on = {
-  url: "http://x/",
-  state: { hash: "h" },
-  candidates: [radio, link],
-} as unknown as Observation;
-
-const tea = { ...element("c3", "button", "Add"), context: "Tea, 0" };
-const coffee = { ...element("c4", "button", "Add"), context: "Coffee, 0" };
-const menu: Observation = { ...on, url: "http://x/menu", candidates: [tea, coffee] };
-
-const seenOn = (candidate: Candidate, now = on) => ({ candidate, now });
-
-function watching() {
-  const open: ((found: StepObjection[]) => void)[] = [];
-  const asked: string[][] = [];
-  const checks: StepCheckRequest[] = [];
-  const checker: StepChecker = {
-    check: (request) => {
-      checks.push(request);
-      asked.push(request.steps.map((step) => step.target));
-      return new Promise((resolve) => open.push(resolve));
-    },
-  };
-  const logger = { ...silentLogger, info: vi.fn() };
-  const watch = new StepWatch({
-    checker,
-    request: () => ({
-      task: "Fetch it",
-      page: { url: on.url, title: "", text: "", digest: "" },
-      candidates: on.candidates,
-      variableNames: [],
-      history: [],
-    }),
-    contradictions: new Contradictions(),
-    logger,
-  });
-  watch.begin([BY_POST], on, []);
-  const answer = (found: StepObjection[]) => {
-    for (const resolve of open.splice(0)) resolve(found);
-  };
-  return { watch, logger, asked, checks, open, answer };
-}
+import {
+  BY_POST,
+  coffee,
+  element,
+  link,
+  menu,
+  on,
+  radio,
+  seenOn,
+  stepOn,
+  tea,
+  watching,
+} from "../testing/watchedSteps.js";
+import type { StepWatch } from "./StepWatch.js";
 
 describe("StepWatch", () => {
   it("lets a step nobody asked about go on while another one's answer is out", async () => {
-    const { watch, logger } = watching();
+    const { watch, noted } = watching();
     await expect(watch.allows(stepOn(link), seenOn(link), [])).resolves.toBe(true);
-    expect(logger.info).not.toHaveBeenCalled();
+    expect(noted).toEqual([]);
   });
 
   it("holds the step that was asked about until the answer is there", async () => {
@@ -93,12 +38,12 @@ describe("StepWatch", () => {
 
   it("waits only once for an answer that does not come", async () => {
     vi.useFakeTimers();
-    const { watch, logger } = watching();
+    const { watch, noted } = watching();
     const first = watch.allows(BY_POST, seenOn(radio), []);
     await vi.advanceTimersByTimeAsync(600);
     await expect(first).resolves.toBe(true);
     await expect(watch.allows(BY_POST, seenOn(radio), [])).resolves.toBe(true);
-    expect(logger.info).toHaveBeenCalledTimes(1);
+    expect(noted).toHaveLength(1);
     vi.useRealTimers();
   });
 
@@ -181,7 +126,7 @@ describe("a page the planner had not seen", () => {
 
   it("is waited for once per request when no answer comes", async () => {
     vi.useFakeTimers();
-    const { watch, logger } = arriving();
+    const { watch, noted } = arriving();
     for (const [step, candidate] of [
       [first, small],
       [second, large],
@@ -193,7 +138,7 @@ describe("a page the planner had not seen", () => {
       await vi.advanceTimersByTimeAsync(600);
       await expect(allowed).resolves.toBe(true);
     }
-    expect(logger.info).toHaveBeenCalledTimes(3);
+    expect(noted).toHaveLength(3);
     vi.useRealTimers();
   });
 });

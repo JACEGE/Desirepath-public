@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bank</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        padding: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Your bank</h1>
+    <p id="state">Good morning</p>
+    <button type="button" id="open">New transfer</button>
+    <div id="form"></div>
+    <script>
+      // The form opens below what is there; nothing goes away. What was sent goes to window.__steps.
+      const byId = (id) => document.getElementById(id);
+      const sent = (window.__steps = []);
+      byId("open").onclick = () => {
+        byId("form").innerHTML = `<label>From <select id="from">
+            <option>Current account</option><option>Savings account</option></select></label>
+          <label>Amount <input id="amount" /></label>
+          <button type="button" id="go">Continue</button>`;
+        byId("go").onclick = () => {
+          sent.push(`${byId("amount").value} from ${byId("from").value}`);
+          byId("state").textContent = `Sent ${sent.at(-1)}`;
+        };
+      };
+    </script>
+  </body>
+</html>

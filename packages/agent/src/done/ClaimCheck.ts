@@ -1,4 +1,10 @@
-import type { DoneProof, HistoryEntry, PartChecker, PlanRequest } from "@desirepath/core";
+import type {
+  DoneProof,
+  HistoryEntry,
+  PartChecker,
+  PartCheckRequest,
+  PlanRequest,
+} from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
 import type { RunHistory } from "../RunHistory.js";
 import type { Observation } from "../StateObserver.js";
@@ -8,6 +14,7 @@ import { type Doubts, contradictions, lastingEvidence, weighProof } from "./done
 import type { PageLog } from "./PageLog.js";
 import { type PartVerdict, contradictedParts, weighFindings } from "./partDoubts.js";
 import type { Seen } from "./partEvidence.js";
+import { PartsAhead } from "./PartsAhead.js";
 import { partProofs } from "./partProofs.js";
 import type { Shown } from "./shown.js";
 
@@ -38,7 +45,7 @@ export class ClaimCheck {
   private rejected = 0;
   /** Claims turned down since the last step. */
   private inARow = 0;
-  private checker: PartChecker | undefined;
+  private checker: PartsAhead | undefined;
 
   constructor(
     private readonly parts: {
@@ -52,7 +59,7 @@ export class ClaimCheck {
       logger: Logger;
     },
   ) {
-    this.checker = parts.checker;
+    this.checker = parts.checker && new PartsAhead(parts.checker);
   }
 
   /** What the planner has to know for its next answer. */
@@ -74,6 +81,11 @@ export class ClaimCheck {
   /** The honest end when the planner neither proves its claim nor knows what else to do. */
   get reason(): string {
     return `done was claimed but not proved: ${this.open.join("; ")}`;
+  }
+
+  /** Asks about the parts while the planner is still thinking: its claim then finds the answer. */
+  askAhead(now: Observation, done: readonly HistoryEntry[], signal: AbortSignal): void {
+    this.checker?.ask(this.question(now, done), signal).catch(() => undefined);
   }
 
   async weigh(claim: Claim, signal: AbortSignal): Promise<ClaimVerdict> {
@@ -155,14 +167,19 @@ export class ClaimCheck {
     return weighFindings(this.parts.task, findings, { proof: claim.proof, steps, seen });
   }
 
-  private async askParts(now: Observation, done: readonly HistoryEntry[], signal: AbortSignal) {
-    const { task, request, pages, contradictions } = this.parts;
+  private question(now: Observation, done: readonly HistoryEntry[]): PartCheckRequest {
+    const { task, request, pages } = this.parts;
     const { history: steps, page, candidates } = request(now, done);
     const start = pages.atStart && request(pages.atStart, []);
     const proofs = partProofs({ now: { page, candidates }, start, steps });
-    const asked = { task, parts: cutTask(task), steps, page, candidates, proofs };
-    const findings = (await this.checker?.check(asked, signal)) ?? [];
-    contradictions.noteParts(contradictedParts(findings, steps), done.length);
+    return { task, parts: cutTask(task), steps, page, candidates, proofs };
+  }
+
+  private async askParts(now: Observation, done: readonly HistoryEntry[], signal: AbortSignal) {
+    const question = this.question(now, done);
+    const { steps } = question;
+    const findings = (await this.checker?.check(question, signal)) ?? [];
+    this.parts.contradictions.noteParts(contradictedParts(findings, steps), done.length);
     return { findings, steps };
   }
 }

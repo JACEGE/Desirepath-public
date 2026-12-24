@@ -18,7 +18,9 @@ import {
   leadsOn,
   repeats,
   sameStep,
+  twinsOf,
 } from "./plannedSteps.js";
+import { onlyEchoes } from "./onlyEchoes.js";
 import { isSamePlace } from "./samePlace.js";
 import { type DoneStep, settles } from "./settled.js";
 import { type Check, partAbout } from "./stepCheck.js";
@@ -63,6 +65,8 @@ export class StepWatch {
   private seen = new Set<string>();
   private plan: readonly PlanStep[] = [];
   private plannedOn: Observation | undefined;
+  /** The page the steps were compared on last, whatever the run has typed into it since. */
+  private place: Observation | undefined;
   private readonly compared = new Comparisons();
   private objectingAnswers = 0;
   private hasMovedOn = false;
@@ -111,6 +115,7 @@ export class StepWatch {
     this.drop();
     this.plan = steps;
     this.plannedOn = on;
+    this.place = on;
     this.hasMovedOn = false;
     this.seen = new Set([pageKey(on)]);
     const choices = steps.filter((step) => isChoice(step, on.candidates));
@@ -125,6 +130,8 @@ export class StepWatch {
     if (!touchesPage(step) || this.seen.has(pageKey(on))) return;
     this.seen.add(pageKey(on));
     const [first] = foundBeforeLeaving([step], on.candidates);
+    if (first && this.place && this.wasOn(this.place, first, on)) return;
+    this.place = on;
     const next = this.ask({ on, history, steps: [first?.step ?? step], next: true });
     if (first && next) this.compared.note(first, on, next);
     if (first && changesSomething(first.step, first.candidate)) return;
@@ -172,20 +179,33 @@ export class StepWatch {
     history: readonly HistoryEntry[],
   ): void {
     const later = foundBeforeLeaving(steps, on.candidates).filter(
-      (found) => this.mustCompare(found, on) && !this.compared.stillValid(found, on),
+      (found) => this.mustCompare(found, on) && !this.compared.stillValid(found, on, this.typed),
     );
     const check = this.send({ on, history, steps: later.map(({ step }) => step), next: false });
     if (!check) return;
     for (const found of later) this.compared.note(found, on, partAbout(check, found.step));
   }
 
-  private mustCompare({ step, candidate }: FoundStep, on: Observation): boolean {
-    return isChoice(step, on.candidates) || (changesSomething(step, candidate) && !this.knows(on));
+  private get typed(): string[] {
+    return this.done.flatMap(({ kind, text }) => (kind === "fill" && text ? [text] : []));
   }
 
-  private knows(on: Observation): boolean {
+  /** The control was there when `place` was looked at, and since then only typed entries came to that page. */
+  private wasOn(place: Observation, { candidate }: FoundStep, now: Observation): boolean {
+    return twinsOf(candidate, place).length > 0 && onlyEchoes(place, now, this.typed);
+  }
+
+  private mustCompare(found: FoundStep, on: Observation): boolean {
+    const { step, candidate } = found;
+    return (
+      isChoice(step, on.candidates) || (changesSomething(step, candidate) && !this.knows(found, on))
+    );
+  }
+
+  private knows(found: FoundStep, on: Observation): boolean {
     const { plannedOn, hasMovedOn } = this;
-    if (!plannedOn || pageKey(plannedOn) !== pageKey(on)) return false;
+    if (!plannedOn) return false;
+    if (pageKey(plannedOn) !== pageKey(on)) return this.wasOn(plannedOn, found, on);
     return !hasMovedOn || isSamePlace(plannedOn, on);
   }
 
@@ -194,7 +214,7 @@ export class StepWatch {
     now: Observation,
     history: readonly HistoryEntry[],
   ): Check | undefined {
-    const known = this.compared.stillValid(found, now);
+    const known = this.compared.stillValid(found, now, this.typed);
     if (known) {
       if (!known.request.isLate && !this.checks.includes(known)) this.checks.push(known);
       return known;

@@ -43,6 +43,7 @@ export function createCollectors(args: {
   variables: Readonly<Record<string, string>>;
 }): RunCollectors {
   const contradictions = new Contradictions();
+  const start = new StartPage(args.page);
   return {
     urls: new StateUrlLog(),
     clock: new StepClock(),
@@ -53,8 +54,8 @@ export function createCollectors(args: {
     pages: new PageLog(),
     mask: placeholderMask(args.variables),
     content: new ContentWait(),
-    start: new StartPage(args.page),
-    secrets: new SecretAddresses(args.page, args.logger),
+    start,
+    secrets: new SecretAddresses(start, args.logger),
   };
 }
 
@@ -69,8 +70,7 @@ export async function beginRun(
   await content.wait(page, limits);
 }
 
-export async function endRun({ content, start, secrets }: RunCollectors): Promise<void> {
+export async function endRun({ content, start }: RunCollectors): Promise<void> {
   content.stop();
   await start.forget();
-  await secrets.forget();
 }

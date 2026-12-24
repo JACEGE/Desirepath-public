@@ -7,6 +7,7 @@ import {
   type PlanRun,
   isFree,
   isSlip,
+  isUsedUp,
   needsCare,
   needsThought,
   stuckAgain,
@@ -78,12 +79,26 @@ export class PlanLoop {
         run.careful = insists || needsThought(run.claim, plan);
         continue;
       }
-      const followed = await this.follow(run, plan, signal);
-      // A plan that did nothing leaves open what the claim was turned down for.
-      if (followed.progress) run.claim.workedOn();
-      const end = followed.end ?? this.afterPlan(run, followed);
+      const end = await this.carryOut(run, plan, signal);
       if (end) return end;
     }
+  }
+
+  /** Undefined = the planner has to go on from there. */
+  private async carryOut(
+    run: PlanRun,
+    plan: PlanResult,
+    signal: AbortSignal,
+  ): Promise<End | undefined> {
+    const followed = await this.follow(run, plan, signal);
+    // A plan that did nothing leaves open what the claim was turned down for.
+    if (followed.progress) run.claim.workedOn();
+    const end = followed.end ?? this.afterPlan(run, followed);
+    if (!end && plan.complete && isUsedUp(followed) && !this.parts.hasIsDone) {
+      // The planner will most likely say that it is done: whether that is so is asked meanwhile.
+      run.claim.askAhead(run.observation, run.guard.history.all(), signal);
+    }
+    return end;
   }
 
   /** Whether to plan again after a plan was followed, and how. */
@@ -173,6 +188,7 @@ export class PlanLoop {
     const { watch } = this.parts;
     watch.begin(plan.steps, planned, run.guard.history.recent());
     let progress = false;
+    let left = plan.steps.length;
     for (const [i, step] of plan.steps.slice(0, run.maxSteps - run.steps).entries()) {
       const onMissing = this.planAhead(run, !progress, signal);
       const result = await this.runStep(run, { step, planned, onMissing }, signal);
@@ -187,6 +203,7 @@ export class PlanLoop {
         this.parts.logger.warn("leaving the plan", { why });
       } else {
         run.steps += 1;
+        left -= 1;
         progress ||= result.progress;
         watch.acted(step, page, result.on);
         if (await this.isDone(run, signal)) return { progress, end: REACHED };
@@ -194,7 +211,7 @@ export class PlanLoop {
       if (again) return { progress, end: stuckAgain(run) };
       if (why !== undefined) return { progress, slip: isSlip(result), free: isFree(result) };
     }
-    return { progress, objected: await watch.passed() };
+    return { progress, objected: await watch.passed(), left };
   }
 
   private runStep(

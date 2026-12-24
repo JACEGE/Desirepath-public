@@ -1,6 +1,6 @@
 import type { Candidate, DoneProof, PlanResult, PlanStep } from "@desirepath/core";
 import { containsWords, sameWords, shareWord } from "../grounding/matchByName.js";
-import type { AnswerLine, ElementLine } from "./planLines.js";
+import type { AnswerLine, ElementLine, PlanAnswer } from "./planLines.js";
 
 export const MAX_PLAN_STEPS = 15;
 
@@ -102,21 +102,26 @@ function toStep(line: AnswerLine, shown: readonly Candidate[]): PlanStep | null 
  * Turns the model's answer into a plan that only refers to what exists. The plan is cut at the
  * first step that cannot be read, because later steps build on it. A variable that does not exist
  * stays in its step: whoever runs the step tells the next plan. Only a leading `done` is a verdict:
- * one after steps merely says where the plan ends.
+ * one after steps says that they complete the task, if none of them was cut off.
  */
 export function validatePlan(
-  lines: readonly AnswerLine[],
+  { lines, closed }: PlanAnswer,
   shown: readonly Candidate[],
 ): PlanResult {
+  const planned = lines.filter(
+    (line) => !(line.kind === "click" && isTextField(lookUp(line, shown))),
+  );
   const steps: PlanStep[] = [];
-  for (const line of lines.slice(0, MAX_PLAN_STEPS)) {
-    if (line.kind === "click" && isTextField(lookUp(line, shown))) continue;
+  for (const line of planned.slice(0, MAX_PLAN_STEPS)) {
     const step = toStep(line, shown);
     if (!step) break;
     steps.push(step);
   }
   const stuck = lines.find((line) => line.kind === "stuck");
   const reason = stuck?.name ?? "";
-  if (lines[0]?.kind !== "done") return { done: false, steps, reason };
+  if (lines[0]?.kind !== "done") {
+    const complete = closed && steps.length === planned.length;
+    return { done: false, steps, reason, ...(complete ? { complete } : {}) };
+  }
   return { done: true, proof: lines.flatMap(toProof), steps, reason };
 }

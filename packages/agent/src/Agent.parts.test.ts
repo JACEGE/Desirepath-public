@@ -1,6 +1,7 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
-import type { PartChecker, PartCheckRequest, PartFinding } from "@desirepath/core";
+import type { PartChecker, PartCheckRequest, PartFinding, Planner } from "@desirepath/core";
 import { SqliteGraphStore } from "@desirepath/memory";
 import { Agent } from "./Agent.js";
 import { type Harness, startHarness } from "./testing/harness.js";
@@ -79,5 +80,55 @@ describe("a planner whose done is checked part by part", () => {
     expect(result).toMatchObject({ success: false, steps: 2, llmCalls: 4 });
     expect(result.reason).toContain("has already started");
     expect(planner.requests.map((r) => r.careful)).toEqual([false, false, false, true]);
+  });
+});
+
+describe("a plan that says it completes the task", () => {
+  const STEPS = [click("Broken lamp"), click("Give to Kim"), click("Begin work")];
+
+  /** How many times the parts had been asked about when the planner began and when it had answered. */
+  async function run(turns: readonly Turn[]) {
+    const partChecker = wordChecker({
+      "Kim looks after the broken lamp": "Assignee: Kim",
+      "has already started": "State: Under way",
+    });
+    const scripted = scriptedPlanner(turns);
+    const asked: number[][] = [];
+    const planner: Planner = {
+      plan: async (request, signal) => {
+        const before = partChecker.requests.length;
+        const answer = await scripted.plan(request, signal);
+        await sleep(200);
+        asked.push([before, partChecker.requests.length]);
+        return answer;
+      },
+    };
+    const deps = { ...throwingDeps(), planner, partChecker, grounder: nameGrounder() };
+    const result = await new Agent(await open(), { dbPath: ":memory:" }, deps).run(TICKET);
+    return { result, asked, checks: partChecker.requests.length };
+  }
+
+  it("has its parts checked by the time the planner says that it is done, and only once", async () => {
+    const { result, asked, checks } = await run([{ complete: STEPS }, DONE]);
+    expect(result).toMatchObject({ success: true, steps: 3, llmCalls: 2 });
+    expect(asked).toEqual([
+      [0, 0],
+      [1, 1],
+    ]);
+    expect(checks).toBe(1);
+  });
+
+  it("does not end the run by itself: the planner looks at the page, too", async () => {
+    const { result } = await run([{ complete: STEPS.slice(0, 2) }, STEPS.slice(2), DONE]);
+    expect(result).toMatchObject({ success: true, steps: 3, llmCalls: 3 });
+  });
+
+  it("is checked after the planner's word when it did not say so", async () => {
+    const { result, asked } = await run([STEPS, DONE]);
+    expect(result).toMatchObject({ success: true, steps: 3, llmCalls: 2 });
+    expect(asked).toEqual([
+      [0, 0],
+      [0, 0],
+    ]);
   });
 });

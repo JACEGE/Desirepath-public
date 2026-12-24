@@ -1,6 +1,7 @@
-import type { CDPSession, ElementHandle, Page } from "playwright";
+import type { CDPSession, ElementHandle } from "playwright";
 import type { Logger } from "@desirepath/decision";
 import { SECRET_NAME } from "./secretForms.js";
+import type { StartPage } from "./StartPage.js";
 
 const DISTINCT_LENGTH = 6;
 const SAME_REQUEST_ELSEWHERE = 307;
@@ -11,48 +12,34 @@ type Paused = { requestId: string; request: { url: string } };
 const withoutSpacing = (text: string): string => text.replace(/[\s-]+/g, "");
 
 export class SecretAddresses {
-  private watching: CDPSession | undefined;
   private readonly typed: { name: string; value: string }[] = [];
 
   constructor(
-    private readonly page: Page,
+    private readonly start: Pick<StartPage, "session">,
     private readonly logger: Logger,
   ) {}
 
   get session(): CDPSession | undefined {
-    return this.watching;
+    return this.typed.length > 0 ? this.start.session : undefined;
   }
 
   async keepOut(field: ElementHandle, value: string): Promise<void> {
     const name = await field.evaluate(SECRET_NAME);
     const plain = withoutSpacing(value);
     if (typeof name !== "string" || plain === "") return;
+    const isFirst = this.typed.length === 0;
     this.typed.push({ name, value: plain });
-    await this.watch();
-  }
-
-  async forget(): Promise<void> {
-    await this.watching?.detach().catch(() => undefined);
-    this.watching = undefined;
-    this.typed.length = 0;
-  }
-
-  private async watch(): Promise<void> {
-    if (this.watching) return;
-    this.watching = await this.page
-      .context()
-      .newCDPSession(this.page)
-      .catch(() => undefined);
-    this.watching?.on("Fetch.requestPaused", (paused) => void this.pass(paused));
-    await this.watching?.send("Fetch.enable", DOCUMENTS);
+    if (!isFirst) return;
+    this.session?.on("Fetch.requestPaused", (paused) => void this.pass(paused));
+    await this.session?.send("Fetch.enable", DOCUMENTS);
   }
 
   private async pass({ requestId, request }: Paused): Promise<void> {
     const cleaned = this.withoutSecrets(request.url);
     const answer =
       cleaned === undefined
-        ? this.watching?.send("Fetch.continueRequest", { requestId })
-        : this.watching?.send("Fetch.fulfillRequest", {
+        ? this.session?.send("Fetch.continueRequest", { requestId })
+        : this.session?.send("Fetch.fulfillRequest", {
             requestId,
             responseCode: SAME_REQUEST_ELSEWHERE,
             responseHeaders: [{ name: "Location", value: cleaned }],

@@ -34,7 +34,8 @@ the button is pressed, once. Script lines and forms in frames do not wait.
 | 0.3 s and 0.6 s later      | password in the address, 10/10 | signed in, 10/10                    |
 | never                      | password in the address        | not signed in, the address is clean |
 
-A step costs nothing more until a secret is typed; after that every new document costs 1.3 ms. With real React 18 running the
+Nothing costs more until a secret is typed. Typing it takes 2 to 3 ms longer, pressing the button 1 to 2 ms, and every new
+document after that 1.3 ms. With real React 18 running the
 whole document, as Next.js does, a click takes 0.12 s when it is ready and 0.55 s when it comes 0.5 s later.
 
 **What two earlier versions got wrong.** Both worked inside the page. One pressed again until the page took the form, one held the

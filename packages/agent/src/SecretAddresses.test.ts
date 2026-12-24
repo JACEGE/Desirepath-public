@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
-import type { ElementHandle, Page } from "playwright";
+import type { CDPSession, ElementHandle, Page } from "playwright";
 import { DomPerceiver } from "@desirepath/perception";
 import { Executor, type ExecStep } from "./Executor.js";
 import { SecretAddresses } from "./SecretAddresses.js";
+import { StartPage } from "./StartPage.js";
 import { type Harness, startHarness } from "./testing/harness.js";
 
 const SECRET = "hunter 22!";
@@ -22,7 +23,9 @@ async function open(query: string, { field = PASSWORD, value = SECRET, ...more }
   const page = await h.newPage();
   const before = h.server.requests.length;
   const logger = { warn: vi.fn() };
-  const secrets = new SecretAddresses(page, logger);
+  const start = new StartPage(page);
+  await start.remember();
+  const secrets = new SecretAddresses(start, logger);
   const executor = new Executor(page, undefined, undefined, secrets);
   const act = (step: ExecStep, signal = new AbortController().signal) =>
     executor.execute(step, { signal, timeoutMs: more.timeoutMs ?? 5000 });
@@ -30,7 +33,7 @@ async function open(query: string, { field = PASSWORD, value = SECRET, ...more }
   expect(await act({ kind: "fill", locator: field, value })).toMatchObject({ ok: true });
   const sent = () => h.server.requests.slice(before).map((line) => decodeURIComponent(line));
   const isLeaked = () => sent().some((line) => line.replaceAll("+", " ").includes(value));
-  return { page, act, secrets, logger, sent, isLeaked };
+  return { page, act, start, logger, sent, isLeaked };
 }
 
 async function perceived(page: Page): Promise<ExecStep> {
@@ -146,17 +149,20 @@ describe("what is sent as before", () => {
     const send = vi.fn(async (method: string) => {
       if (method === "Fetch.continueRequest") throw new Error("the page was closed");
     });
-    const session = Object.assign(new EventEmitter(), { send });
-    const page = { context: () => ({ newCDPSession: async () => session }) } as unknown as Page;
+    const session = Object.assign(new EventEmitter(), { send }) as unknown as CDPSession;
     const field = { evaluate: async () => "password" } as unknown as ElementHandle;
-    await new SecretAddresses(page, { warn: vi.fn() }).keepOut(field, SECRET);
-    session.emit("Fetch.requestPaused", { requestId: "1", request: { url: "http://[bad" } });
+    const secrets = new SecretAddresses({ session }, { warn: vi.fn() });
+    await secrets.keepOut(field, SECRET);
+    await secrets.keepOut(field, "another one");
+    expect(send).toHaveBeenCalledTimes(1);
+    const paused = { requestId: "1", request: { url: "http://[bad" } };
+    (session as unknown as EventEmitter).emit("Fetch.requestPaused", paused);
     expect(send).toHaveBeenLastCalledWith("Fetch.continueRequest", { requestId: "1" });
   });
 
   it("everything, once the run is over", async () => {
-    const { page, secrets, sent } = await open("form=plain");
-    await secrets.forget();
+    const { page, start, sent } = await open("form=plain");
+    await start.forget();
     await page.locator("button").click();
     await expect.poll(() => sent().at(-1)).toMatch(/password=hunter/);
   }, 30_000);
@@ -208,6 +214,7 @@ describe("a form whose script comes late", () => {
       expect(done).toMatchObject({ ok: true });
       expect(done.durationMs).toBeLessThan(1400);
       expect([await heading(page), isLeaked()]).toEqual(["Welcome back", false]);
+      expect(await page.evaluate("'__desirepathPressed' in window")).toBe(false);
     },
     30_000,
   );

@@ -67,16 +67,15 @@ export class StepActor {
     const { frame: actedIn } = args;
     const started = performance.now();
     const monitor = new SideEffectMonitor();
-    const monitoring = await monitor.start(page).then(
+    const { content } = this.options;
+    const starting = monitor.start(page).then(
       () => true,
       (error: unknown) => {
         logger.warn("side-effect monitor failed to start", { error: String(error) });
         return false;
       },
     );
-    await markContent(page);
-    const { content } = this.options;
-    await content?.remember(page);
+    const [monitoring] = await Promise.all([starting, markContent(page), content?.remember(page)]);
     const urlBefore = page.url();
     const network = new NetworkWatch();
     network.start(page);

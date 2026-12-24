@@ -13,7 +13,11 @@ import type {
 export type Wanted = Omit<PlanStep, "candidateId">;
 
 /** "done" takes the whole task for one part and names every step that worked as its proof. */
-export type Turn = readonly Wanted[] | "done" | { proof: DoneProof[] };
+export type Turn =
+  | readonly Wanted[]
+  | "done"
+  | { proof: DoneProof[] }
+  | { complete: readonly Wanted[] };
 
 /** One scripted answer per planner call; the last one repeats. */
 export function scriptedPlanner(turns: readonly Turn[]): Planner & { requests: PlanRequest[] } {
@@ -28,11 +32,12 @@ export function scriptedPlanner(turns: readonly Turn[]): Planner & { requests: P
           turn === "done" ? [{ part: req.task, shownBy: workedSteps(req) }] : turn.proof;
         return { done: true, proof, steps: [], reason: "scripted" };
       }
-      const steps = turn.map((step) => ({
+      const complete = "complete" in turn;
+      const steps = (complete ? turn.complete : turn).map((step) => ({
         ...step,
         candidateId: req.candidates.find((c) => c.name === step.target)?.id ?? null,
       }));
-      return { done: false, steps, reason: "scripted" };
+      return { done: false, steps, complete, reason: "scripted" };
     },
   };
 }

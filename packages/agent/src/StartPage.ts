@@ -16,13 +16,17 @@ const MAX_NAME = 80;
  * adds an entry per step does.
  */
 export class StartPage {
-  private session: CDPSession | undefined;
+  private tab: CDPSession | undefined;
   private start: History | undefined;
 
   constructor(private readonly page: Page) {}
 
+  get session(): CDPSession | undefined {
+    return this.tab;
+  }
+
   async remember(): Promise<void> {
-    this.session = await this.page
+    this.tab = await this.page
       .context()
       .newCDPSession(this.page)
       .catch(() => undefined);
@@ -30,8 +34,8 @@ export class StartPage {
   }
 
   async forget(): Promise<void> {
-    await this.session?.detach().catch(() => undefined);
-    this.session = undefined;
+    await this.tab?.detach().catch(() => undefined);
+    this.tab = undefined;
   }
 
   /** Why the browser's back button must not be used now; undefined when it leads to a page of this run. */
@@ -45,7 +49,7 @@ export class StartPage {
 
   /** Undefined in a browser that does not tell (only Chromium does). */
   private async history(): Promise<History | undefined> {
-    const raw = await this.session?.send("Page.getNavigationHistory").catch(() => undefined);
+    const raw = await this.tab?.send("Page.getNavigationHistory").catch(() => undefined);
     return raw && HistorySchema.parse(raw);
   }
 }

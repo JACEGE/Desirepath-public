@@ -14,7 +14,16 @@ const CAP_MS = 1500;
 /** After the last load (or a URL change without any) this long is left for the page to render. */
 export const RENDER_GRACE_MS = 100;
 
-const MARK = "window.__desirepathText = document.body?.textContent";
+const MARK = `window.__desirepathText = document.body?.textContent;
+window.__desirepathShown = document.body?.innerText;`;
+
+/** Whether the page shows a line it did not show before. One that is only gone says nothing: a menu closes. */
+const SHOWS_MORE = `(() => {
+  const before = window.__desirepathShown;
+  if (before === undefined || !document.body) return false;
+  const isNew = (line) => line.trim() !== "" && !before.includes(line.trim());
+  return document.body.innerText.split("\\n").some(isNew);
+})()`;
 
 /** Resolves once the text differs from the marked one; a new document has no mark and counts. */
 const changedScript = `new Promise((resolve) => {
@@ -31,6 +40,11 @@ export async function markContent(page: Page): Promise<void> {
   await page.evaluate(MARK).catch(() => undefined);
 }
 
+/** Views that are all in the page and only shown or hidden: with nothing on its way, the new one is there. */
+async function isShown(page: Page, network: NetworkWatch): Promise<boolean> {
+  return !network.loading && (await page.evaluate(SHOWS_MORE).catch(() => false)) === true;
+}
+
 /**
  * Only when the action changed the URL or started loading something: waits for the first change of
  * the page's text or for those loads to finish, then settles again. Costs nothing otherwise.
@@ -42,9 +56,11 @@ export async function waitForContent(
   const { page, options, network, urlBefore } = args;
   network.freeze();
   if (!network.loading && page.url() === urlBefore) return;
-  // A rejected evaluate means the document was replaced: that is a change.
-  const changed = page.evaluate(changedScript).catch(() => true);
-  const first = Promise.race([changed, network.loaded(RENDER_GRACE_MS, CAP_MS)]);
-  await withLimits(first, limits, "route change");
+  if (!(await isShown(page, network))) {
+    // A rejected evaluate means the document was replaced: that is a change.
+    const changed = page.evaluate(changedScript).catch(() => true);
+    const first = Promise.race([changed, network.loaded(RENDER_GRACE_MS, CAP_MS)]);
+    await withLimits(first, limits, "route change");
+  }
   await waitForSettle({ page, options }, limits);
 }

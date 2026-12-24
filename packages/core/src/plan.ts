@@ -73,6 +73,8 @@ export type PlanResult = {
   proof?: DoneProof[];
   /** In order. Empty and not done = the planner sees no way forward. */
   steps: PlanStep[];
+  /** Nothing of the task is left once these steps are done, as far as the planner can foresee. */
+  complete?: boolean;
   reason: string;
 };
 

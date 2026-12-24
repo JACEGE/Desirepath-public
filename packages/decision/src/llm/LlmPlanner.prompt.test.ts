@@ -49,6 +49,9 @@ describe("LlmPlanner prompt", () => {
     const full = promptText((await plan(["done"])).model.doGenerateCalls[0]?.prompt ?? []);
     expect(full).toContain("done | PART | PROOF");
     expect(bare).not.toContain("done | PART | PROOF");
+    // Only what others check can end a run without asking the planner again.
+    expect(bare).toContain("As the LAST LINE after steps");
+    expect(full).not.toContain("LAST LINE");
     const doubts = ['nothing shows "Milk"'];
     const again = await plan(["done | Milk | step 1"], request({ bareDone: true, doubts }));
     expect(promptText(again.model.doGenerateCalls[0]?.prompt ?? [])).toContain(
