@@ -47,7 +47,8 @@
           draw(prices);
         },
         "#/order": () => {
-          main.innerHTML = '<h1>New lamp</h1><button id="send">Request it</button><p id="note"></p>';
+          main.innerHTML =
+            '<h1>New lamp</h1><button id="send">Request it</button><p id="note"></p>';
           on("send", () => {
             note.textContent = "Working";
             const fails = new URLSearchParams(location.search).has("fail");

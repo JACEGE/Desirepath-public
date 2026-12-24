@@ -21,11 +21,11 @@ The planner only answers `done`. Who proves it:
    did not come up).
 4. **Code decides** (`done/partDoubts.ts`):
 
-| Jev's answer | verdict |
-| --- | --- |
-| shown, or `nothing`, is 0.7 or more | the part is done |
+| Jev's answer                            | verdict                                                                                |
+| --------------------------------------- | -------------------------------------------------------------------------------------- |
+| shown, or `nothing`, is 0.7 or more     | the part is done                                                                       |
 | neither, but both together 0.25 or more | the planner is asked about this part; a proof that passes the checks of 011 settles it |
-| both together below 0.25 | the planner is asked, and its word is not enough: only new steps help |
+| both together below 0.25                | the planner is asked, and its word is not enough: only new steps help                  |
 
 `Shown` is the sum over all proofs. Half shown and half `nothing` is a doubt: that is how Jev answers for a wish that only
 tells what is the case now ("she has already started", "it is paid") and was passed over.
@@ -44,12 +44,12 @@ the prompt of 011 from then on, and the claim it made without proofs is not held
 "Accepted" = at once, or after the planner's second answer. For the recorded runs of the benchmark that is the answer Haiku
 really gave then; for the written ones the worst case, a planner that insists on the likeliest proof.
 
-| Final claims | n | accepted before | accepted now | of these at once |
-| --- | --- | --- | --- | --- |
-| recorded, correct | 70 | 50 | 70 | 62 (before: 26) |
-| recorded, wrong | 5 | 3 | 1 | 1 |
-| written in four languages, correct | 18 | 14 | 18 | 17 |
-| written in four languages, wrong | 34 | 25 | 7 | 1 |
+| Final claims                       | n   | accepted before | accepted now | of these at once |
+| ---------------------------------- | --- | --------------- | ------------ | ---------------- |
+| recorded, correct                  | 70  | 50              | 70           | 62 (before: 26)  |
+| recorded, wrong                    | 5   | 3               | 1            | 1                |
+| written in four languages, correct | 18  | 14              | 18           | 17               |
+| written in four languages, wrong   | 34  | 25              | 7            | 1                |
 
 One request took 0.17 s (median, 95 % below 0.23 s) and about 1800 tokens. The same question is answered up to
 0.15 differently each time (4 repetitions of 187 parts), hence the room between 0.58, the highest passed-over wish, and 0.7.
@@ -58,12 +58,12 @@ One request took 0.17 s (median, 95 % below 0.23 s) and about 1800 tokens. The s
 
 First version: the part alone, settled by shown + `nothing` >= 0.7. Counted: runs in which Jev left a part in doubt.
 
-| Runs | first version | sentence | sentence, either 0.7 |
-| --- | --- | --- | --- |
-| recorded, correct (70 + 59 + 10) | 11 + 9 + 1 | 2 + 4 + 0 | 4 + 5 + 0 |
-| "has already started" passed over, recorded (4) | 0 | 2 | 4 |
-| written, tuned on: correct (7), wrong (7) | 0, 7 | 0, 7 | 0, 7 |
-| written, held back: correct (7), wrong (7) | 1, 5 | 1, 4 | 1, 5 |
+| Runs                                            | first version | sentence  | sentence, either 0.7 |
+| ----------------------------------------------- | ------------- | --------- | -------------------- |
+| recorded, correct (70 + 59 + 10)                | 11 + 9 + 1    | 2 + 4 + 0 | 4 + 5 + 0            |
+| "has already started" passed over, recorded (4) | 0             | 2         | 4                    |
+| written, tuned on: correct (7), wrong (7)       | 0, 7          | 0, 7      | 0, 7                 |
+| written, held back: correct (7), wrong (7)      | 1, 5          | 1, 4      | 1, 5                 |
 
 Tried and left out:
 
