@@ -44,8 +44,8 @@ function describeEdges(transitions: readonly Transition[]): string {
     .join("\n  ");
 }
 
-// Run 1 detours through the decoy "Continue" link first: its notice shifts the frame down, so the
-// pay box is learned at a position and crop the clean page of run 2 does not have. A moved visual
+// Run 1 learns on a page whose notice shifts the frame down, so the pay box is learned at a position
+// and crop the clean page of run 2 does not have. A moved visual
 // control is only recognized by the text OCR reads in it (docs/decisions/009): with OCR run 2 finds
 // "Pay now" again (exactly the same text, and `confirm` is still asked) and needs 0 model calls;
 // without OCR the replayer hands off and the model looks at the live page again.
@@ -56,7 +56,7 @@ describe.skipIf(!existsSync(modelPath))("hybrid replay with the real UI-DETR", (
     ["cross-origin", false, 1],
     ["same-origin", false, 1],
   ] as const)(
-    "run 2 on a %s frame after a layout-shifting detour, OCR %s: %i model calls",
+    "run 2 on a %s frame that has moved, OCR %s: %i model calls",
     async (kind, ocr, modelCalls) => {
       const element = "pay button";
       const reader = ocr && hasRealOcr ? async () => realOcr : undefined;
@@ -69,9 +69,12 @@ describe.skipIf(!existsSync(modelPath))("hybrid replay with the real UI-DETR", (
         await page.frameLocator("#pay-frame").locator("#host").waitFor({ state: "attached" });
         return page;
       };
-      const script = [...CHECKOUT_SCRIPT, { role: "link", name: "Continue" }];
-      const learn = checkoutDeps(undefined as never, script, session(), element);
-      const first = await new Agent(await open(), config, {
+      const learn = checkoutDeps(undefined as never, CHECKOUT_SCRIPT, session(), element);
+      const shifted = await open();
+      await shifted.evaluate(
+        `Object.assign(document.getElementById("notice"), { hidden: false, className: "shipping" })`,
+      );
+      const first = await new Agent(shifted, config, {
         ...learn.deps,
         store,
         isDone: paid,

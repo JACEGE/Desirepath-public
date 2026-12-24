@@ -74,12 +74,22 @@ export class RunOrchestrator {
     } catch (error) {
       if (signal.aborted || error instanceof HumanCheckError) throw error;
       this.parts.logger.warn("replay failed, using the cascade", { error: String(error) });
-      return { status: "handoff", steps: 0, transitions: [], outdated: [], reason: String(error) };
+      return {
+        status: "handoff",
+        steps: 0,
+        transitions: [],
+        outdated: [],
+        refuted: [],
+        reason: String(error),
+      };
     }
   }
 }
 
-type HandoffNow = Pick<ReplayOutcome, "steps" | "transitions" | "reason" | "outdated"> & {
+type HandoffNow = Pick<
+  ReplayOutcome,
+  "steps" | "transitions" | "reason" | "outdated" | "refuted"
+> & {
   status: "handoff";
   observation?: undefined;
 };
@@ -91,6 +101,7 @@ function replayResult(replay: ReplayOutcome | HandoffNow): RunOutcome {
     llmCalls: 0,
     transitions: replay.transitions,
     outdated: replay.outdated,
+    refuted: replay.refuted,
     reason: replay.status === "handoff" ? `no replay: ${replay.reason}` : replay.reason,
   };
 }
@@ -104,6 +115,7 @@ function combine(previous: RunOutcome, next: LoopOutcome): RunOutcome {
     transitions: [...previous.transitions, ...next.transitions],
     path: [...(previous.path ?? []), ...next.transitions],
     outdated: previous.outdated,
+    refuted: previous.refuted,
     goalState: next.final?.state,
     evidence: next.evidence,
     doubtful: next.doubtful,

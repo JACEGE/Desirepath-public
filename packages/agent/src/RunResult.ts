@@ -50,6 +50,8 @@ export type RunOutcome = {
   path?: Transition[];
   /** Known routes this run tried that did not lead to the goal. */
   outdated?: GoalRoute[];
+  /** Those of them that were followed to their end: they do not prove the goal. */
+  refuted?: GoalRoute[];
   /** The site asked for proof of a human (CAPTCHA); the run stopped there. */
   humanCheck?: true;
 };

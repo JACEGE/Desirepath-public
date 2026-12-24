@@ -1,7 +1,14 @@
-import type { Candidate, HistoryEntry, Transition } from "@desirepath/core";
+import {
+  type ActionTarget,
+  type Candidate,
+  type HistoryEntry,
+  type Transition,
+  sameState,
+} from "@desirepath/core";
 import type { ResolvedAction } from "./ActionResolver.js";
 import type { Observation } from "./StateObserver.js";
 import { statusSignature } from "./candidateKeys.js";
+import { pixelsChanged } from "./pageChange.js";
 import { stateAfter } from "./stateAfter.js";
 
 /** The planner proves its claims with these, so a long run needs more than the last few. */
@@ -162,14 +169,6 @@ export class RunHistory {
   }
 }
 
-/**
- * Vision pages: a click can change pixels outside every detected box (selection ring, a drawn
- * shape), which region signatures cannot see. Compared only when both sides have a frame.
- */
-function pixelsChanged(from: Observation, to: Observation): boolean {
-  return from.frame !== undefined && to.frame !== undefined && from.frame !== to.frame;
-}
-
 function outcomeOf(step: {
   from: Observation;
   to: Observation;
@@ -204,16 +203,22 @@ function stepEntry(args: {
 }): Omit<HistoryEntry, "outcome"> {
   const { kind, candidate, resolved, label } = args;
   // Vision targets are only known by position; their region signature would just confuse a model.
-  const at = candidate.source === "vision" ? /^xy=(\d+),(\d+)$/.exec(candidate.locator) : null;
+  const at = candidate.source === "vision" ? pointOf(candidate.locator) : undefined;
   return {
     kind,
     role: candidate.role,
     name: at ? "" : candidate.name,
     ...(candidate.context === undefined ? {} : { context: candidate.context }),
-    ...(at ? { at: `x=${at[1]},y=${at[2]}` } : {}),
+    ...(at ? { at } : {}),
     ...(at && label ? { label } : {}),
     ...(resolved ? valueOf(resolved) : {}),
   };
+}
+
+/** Where a vision target is, as models are told. */
+function pointOf(locator: string): string | undefined {
+  const at = /^xy=(\d+),(\d+)$/.exec(locator);
+  return at ? `x=${at[1]},y=${at[2]}` : undefined;
 }
 
 /** Per origin, not per state: filling a field often changes the state (a button appears). */
@@ -221,7 +226,7 @@ function stepKey(observation: Observation, candidate: Candidate): string {
   return `${observation.state.origin}|${candidate.role}|${candidate.locator}`;
 }
 
-function replayedEntry({ action }: Transition): HistoryEntry {
+function replayedEntry({ action, from, to, sideEffect }: Transition): HistoryEntry {
   if (action.kind === "wait") {
     const name = action.text ?? "";
     return { kind: "wait", role: "browser", name, outcome: "state changed" };
@@ -234,9 +239,16 @@ function replayedEntry({ action }: Transition): HistoryEntry {
   return {
     kind,
     role: target.role,
-    name: target.name,
+    ...namedAs(target),
     ...(value === undefined ? {} : { placeholder: value }),
     ...(literal === undefined || kind === "press" ? {} : { text: literal }),
-    outcome: "state changed",
+    outcome: sideEffect || !sameState(from, to) ? "state changed" : "no visible change",
   };
+}
+
+function namedAs(target: ActionTarget): Pick<HistoryEntry, "name" | "at" | "label"> {
+  const at = pointOf(target.locator);
+  if (at === undefined) return { name: target.name };
+  const label = target.visibleText ?? target.label;
+  return { name: "", at, ...(label === undefined ? {} : { label }) };
 }

@@ -56,6 +56,8 @@ export function buildReplayer(args: {
       config,
       task: args.task,
       pages: collect.pages,
+      checker: deps.partChecker,
+      logger,
     }),
     maxReplans: config.maxReplans,
     logger,

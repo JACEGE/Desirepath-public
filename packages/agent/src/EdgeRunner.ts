@@ -2,14 +2,15 @@ import type { Action, Candidate, Transition } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
 import type { ExecStep } from "./Executor.js";
 import type { Observation } from "./StateObserver.js";
-import type { StepActor } from "./StepActor.js";
 import type { PageWait } from "./PageWait.js";
+import { type StepActor, changesFormState } from "./StepActor.js";
 import { ClickGate } from "./ClickGate.js";
 import { needsLiveLook } from "./irreversibleGate.js";
 import { elementExec, findCandidate, isVisualTarget, placeholderValue } from "./replayTarget.js";
 
 export type EdgeRun =
-  | { kind: "done"; durationMs: number }
+  /** `effect` = it sent or stored something, whatever the page shows. */
+  | { kind: "done"; durationMs: number; effect: boolean }
   | { kind: "missing" }
   | { kind: "failed"; error: string }
   | { kind: "unresolvable"; why: string }
@@ -44,10 +45,12 @@ export class EdgeRunner {
     if (!("exec" in prepared)) return prepared;
     const { exec, candidate } = prepared;
     if (candidate && !(await this.allowed(args.edge, candidate))) return { kind: "denied" };
-    const outcome = await this.options.actor.act({ exec, role: candidate?.role ?? "" }, signal);
-    return outcome.ok
-      ? { kind: "done", durationMs: outcome.durationMs }
-      : { kind: "failed", error: outcome.error };
+    const role = candidate?.role ?? "";
+    const outcome = await this.options.actor.act({ exec, role }, signal);
+    if (!outcome.ok) return { kind: "failed", error: outcome.error };
+    // For inputs the flag is always set, so it does not tell whether anything happened.
+    const effect = outcome.sideEffect && !changesFormState(exec, role);
+    return { kind: "done", durationMs: outcome.durationMs, effect };
   }
 
   private async wait(
@@ -60,7 +63,7 @@ export class EdgeRunner {
       why = "it did not come",
       durationMs,
     } = await this.options.wait.until(text, from, signal);
-    return came ? { kind: "done", durationMs } : { kind: "failed", error: why };
+    return came ? { kind: "done", durationMs, effect: false } : { kind: "failed", error: why };
   }
 
   /** See StepActor.answer. */

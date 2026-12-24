@@ -33,9 +33,7 @@ export function weighFindings(
   // Values tell more about an order than words do.
   const orders = clausesOf(task).filter(asksForOrder);
   const verdict = weighOrders(orders, claimed);
-  const isOrder = ({ part }: PartFinding) =>
-    asksForOrder(part) && orders.some((wish) => wish.includes(part));
-  const plain = findings.filter((f) => !isOrder(f));
+  const plain = withoutOrders(orders, findings);
   const open = plain.filter((f) => !isSettled(f));
   for (const { part, shown, idle, best } of plain.filter(isSettled)) {
     if (best?.kind !== "page" || shown <= idle) continue;
@@ -48,6 +46,24 @@ export function weighFindings(
     else verdict.missing.push(doubtAbout(finding, claimed.steps));
   }
   return verdict;
+}
+
+const withoutOrders = (orders: readonly string[], findings: readonly PartFinding[]) =>
+  findings.filter(
+    ({ part }) => !(asksForOrder(part) && orders.some((wish) => wish.includes(part))),
+  );
+
+/**
+ * Whether the findings alone settle every part; nobody is there to ask about a doubt. `inOrder` = the
+ * values of the order the task asks for were compared already.
+ */
+export function allSettled(
+  task: string,
+  findings: readonly PartFinding[],
+  inOrder: boolean,
+): boolean {
+  const orders = inOrder ? clausesOf(task).filter(asksForOrder) : [];
+  return findings.length > 0 && withoutOrders(orders, findings).every(isSettled);
 }
 
 function weighOrders(orders: readonly string[], { proof, seen }: Claimed): PartVerdict {

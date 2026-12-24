@@ -1,8 +1,9 @@
 import { type Goal, type Transition, transitionKey } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
 import type { GoalRoute, NavigationGraph, PlannedRoute, RoutePlanner } from "@desirepath/memory";
-import { arrive } from "./arrival.js";
+import { arrive, changedInPlace, mayShowInPixels } from "./arrival.js";
 import type { EdgeRun, EdgeRunner } from "./EdgeRunner.js";
+import { leftMark } from "./pageChange.js";
 import { isVisualEdge } from "./replayTarget.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { RunStore } from "./privacy/PrivateStore.js";
@@ -18,7 +19,23 @@ export type ReplayOutcome = {
   replans: number;
   /** Routes that were tried and did not lead to the goal. */
   outdated: GoalRoute[];
+  /** Routes that were followed to their end and did not prove the goal. */
+  refuted: GoalRoute[];
 };
+
+/** What a replay has to show for itself at the end of its route. */
+export type Replayed = {
+  observation: Observation;
+  evidence: readonly string[];
+  steps: readonly Transition[];
+  /** Controls only pixels show belong to the way, so the page's text cannot tell everything. */
+  pixels: boolean;
+  /** The same page with those controls and what is written on them. */
+  look: () => Promise<Observation>;
+};
+
+/** `unchecked` = nobody could tell this time. */
+export type ReplayVerdict = "proved" | "unproved" | "unchecked";
 
 export type ReplayerOptions = {
   graph: NavigationGraph;
@@ -26,8 +43,8 @@ export type ReplayerOptions = {
   store: Pick<RunStore, "recordOutcome" | "upsertTransition">;
   observer: Pick<StateObserver, "observe" | "enrich">;
   runner: EdgeRunner;
-  /** Whether the final page shows what proved the goal when the route was learned. */
-  proves: (observation: Observation, evidence: readonly string[]) => Promise<boolean>;
+  /** Whether the goal is really reached at the end of a route. */
+  proves: (replayed: Replayed, signal: AbortSignal) => Promise<ReplayVerdict>;
   maxReplans: number;
   logger: Logger;
 };
@@ -78,7 +95,7 @@ export class Replayer {
       const { goalRoute } = way;
       run.tried.add(goalRoute);
       const followed = await this.follow(way, run, signal);
-      if (followed.kind === "arrived") return this.conclude(run, goalRoute);
+      if (followed.kind === "arrived") return this.conclude(run, goalRoute, signal);
       if (followed.kind !== "deviated") return outcomeOf(run, followed.kind, followed.why);
       run.replans += 1;
       way = await this.replan(goal, run, { goalRoute, left: followed.left });
@@ -103,20 +120,35 @@ export class Replayer {
     return run.replans > this.o.maxReplans ? "too many re-plans" : undefined;
   }
 
-  private async conclude(run: RunState, route: GoalRoute): Promise<ReplayOutcome> {
-    return (await this.o.proves(run.observation, route.evidence))
-      ? outcomeOf(run, "success", "goal reached (replay)")
-      : outcomeOf(run, "handoff", "the known route no longer shows the goal is reached");
+  private async conclude(
+    run: RunState,
+    route: GoalRoute,
+    signal: AbortSignal,
+  ): Promise<ReplayOutcome> {
+    const pixels = this.passesPixels(run);
+    const { observation, done: steps } = run;
+    const { evidence } = route;
+    const look = () => this.o.observer.enrich(observation, signal);
+    const verdict = await this.o.proves({ observation, evidence, steps, pixels, look }, signal);
+    if (verdict === "proved") return outcomeOf(run, "success", "goal reached (replay)");
+    const why = "the known route no longer shows the goal is reached";
+    const refuted = verdict === "unproved" ? [route] : [];
+    return { ...outcomeOf(run, "handoff", why), refuted };
+  }
+
+  /** Counts clicks the route leaves out, too: it may be one that was stored without a step it needs. */
+  private passesPixels({ observation, done }: RunState): boolean {
+    const states = [...done.map((step) => step.from), observation.state];
+    return states.some((state) => this.o.graph.outgoing(state).some(isVisualEdge));
   }
 
   private async follow(way: Way, run: RunState, signal: AbortSignal): Promise<Followed> {
     for (const [i, edge] of way.steps.entries()) {
-      // A visual edge needs the detector's boxes; pure DOM edges never do.
-      if (isVisualEdge(edge)) {
+      // A visual edge needs the detector's boxes, a drawing the pixels it had before.
+      if (mayShowInPixels(edge)) {
         run.observation = await this.o.observer.enrich(run.observation, signal);
       }
-      const { observation: before } = run;
-      const result = await this.o.runner.run({ edge, observation: before }, signal);
+      const result = await this.o.runner.run({ edge, observation: run.observation }, signal);
       if (result.kind === "unresolvable") return { kind: "handoff", why: result.why };
       if (result.kind === "denied") return { kind: "denied", why: "irreversible action denied" };
       if (result.kind !== "done") {
@@ -126,14 +158,17 @@ export class Replayer {
       }
       run.steps += 1;
       run.bound ||= i >= way.free;
-      const next = way.steps[i + 1];
-      const state = next ? edge.to : way.goalRoute.state;
-      const { observation, ok } = await arrive(
-        { observer: this.o.observer, actor: this.o.runner },
-        { before, edge, state, next },
+      const { ok, idle } = await this.arriveAt(
+        { way, edge, next: way.steps[i + 1] },
+        { run, effect: result.effect },
         signal,
       );
-      run.observation = observation;
+      if (idle) {
+        await this.fail(edge, run, result);
+        // Without a side effect it is left out when the run's way is stored.
+        run.done.push({ ...edge, sideEffect: false, decidedBy: "graph" });
+        return { kind: "handoff", why: "a step of the known route had no effect this time" };
+      }
       if (!ok) {
         await this.fail(edge, run, result);
         await this.learn(edge, run, result.durationMs);
@@ -143,6 +178,37 @@ export class Replayer {
       run.done.push({ ...edge, decidedBy: "graph" });
     }
     return { kind: "arrived" };
+  }
+
+  /** Looks at the page after a step until it is as recorded, and keeps what it saw. */
+  private async arriveAt(
+    { way, edge, next }: { way: Way; edge: Transition; next: Transition | undefined },
+    { run, effect }: { run: RunState; effect: boolean },
+    signal: AbortSignal,
+  ): Promise<{ ok: boolean; idle: boolean }> {
+    const state = next ? edge.to : way.goalRoute.state;
+    const mustShow = changedInPlace(edge) && !effect;
+    const observer =
+      mustShow && mayShowInPixels(edge) ? this.seeing(run.observation) : this.o.observer;
+    const expected = { before: run.observation, edge, state, next, mustShow };
+    const { observation, ok, idle } = await arrive(
+      { observer, actor: this.o.runner },
+      expected,
+      signal,
+    );
+    run.observation = observation;
+    return { ok, idle };
+  }
+
+  /** Looks at the pixels, too, as long as nothing else shows an effect. */
+  private seeing(before: Observation): Pick<StateObserver, "observe"> {
+    const { observer } = this.o;
+    return {
+      observe: async (signal) => {
+        const now = await observer.observe(signal);
+        return leftMark(before, now) ? now : observer.enrich(now, signal);
+      },
+    };
   }
 
   private async fail(edge: Transition, run: RunState, result: EdgeRun): Promise<void> {
@@ -185,5 +251,6 @@ function outcomeOf(run: RunState, status: ReplayOutcome["status"], reason: strin
     reason,
     replans: run.replans,
     outdated: status === "handoff" ? [...run.tried] : [],
+    refuted: [],
   };
 }

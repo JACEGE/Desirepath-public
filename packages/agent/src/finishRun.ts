@@ -64,9 +64,11 @@ export async function finishRun(outcome: RunOutcome, ctx: FinishContext): Promis
 
 /**
  * What may be replayed next time: the steps of a run whose success nothing speaks against. A known
- * route this run had to depart from is dropped as soon as the goal was reached another way.
+ * route this run had to depart from is dropped as soon as the goal was reached another way, one that
+ * did not prove the goal at once.
  */
 async function updateRoutes(outcome: RunOutcome, ctx: FinishContext): Promise<void> {
+  for (const route of outcome.refuted ?? []) await ctx.store.forgetGoalRoute(ctx.goal, route);
   if (!outcome.success || !outcome.path) return;
   for (const route of outcome.outdated ?? []) await ctx.store.forgetGoalRoute(ctx.goal, route);
   if (outcome.doubtful || ctx.gap.open) return;

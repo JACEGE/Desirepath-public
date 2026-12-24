@@ -10,7 +10,7 @@ import {
 import { NavigationGraph, RoutePlanner, SqliteGraphStore } from "@desirepath/memory";
 import { silentLogger } from "@desirepath/decision";
 import { EdgeRunner } from "./EdgeRunner.js";
-import { Replayer } from "./Replayer.js";
+import { type ReplayVerdict, Replayer } from "./Replayer.js";
 import type { Observation } from "./StateObserver.js";
 import type { StepActor } from "./StepActor.js";
 
@@ -40,8 +40,11 @@ const edge = (from: string, name: string, to: string, ms = 100): Transition => (
   decidedBy: "llm",
 });
 
-/** A tiny fake web: (state, clicked button) -> state. Unknown clicks fail like a missing element. */
-function fakeWorld(start: string, moves: Record<string, string>) {
+/**
+ * A tiny fake web: (state, clicked button) -> state. Unknown clicks fail like a missing element.
+ * `sends` = a click sends something, which the page may not show.
+ */
+function fakeWorld(start: string, moves: Record<string, string>, sends = true) {
   let at = start;
   const visible = (): Candidate[] =>
     Object.keys(moves)
@@ -61,7 +64,7 @@ function fakeWorld(start: string, moves: Record<string, string>) {
       const name = /name:'(.*)'/.exec("locator" in exec ? exec.locator : "")?.[1] ?? "";
       clicked.push(name);
       at = moves[`${at}|${name}`] ?? at;
-      return { ok: true, durationMs: 5, sideEffect: false };
+      return { ok: true, durationMs: 5, sideEffect: sends };
     },
     answer: async () => "none",
   };
@@ -72,7 +75,11 @@ function fakeWorld(start: string, moves: Record<string, string>) {
 async function setup(
   edges: Transition[],
   world: ReturnType<typeof fakeWorld>,
-  { route = edges, free = Infinity }: { route?: Transition[]; free?: number } = {},
+  {
+    route = edges,
+    free = Infinity,
+    verdict = "proved",
+  }: { route?: Transition[]; free?: number; verdict?: ReplayVerdict } = {},
 ) {
   const store = new SqliteGraphStore(":memory:");
   for (const e of edges) await store.upsertTransition(e);
@@ -95,7 +102,7 @@ async function setup(
       wait: { until: () => Promise.reject(new Error("no route here waits")) },
       logger: silentLogger,
     }),
-    proves: async () => true,
+    proves: async () => verdict,
     maxReplans: 3,
     logger: silentLogger,
   });
@@ -154,5 +161,40 @@ describe("Replayer", () => {
     expect(out).toMatchObject({ status: "handoff", reason: "route step failed" });
     expect(out.outdated).toHaveLength(1);
     expect(world.clicked).toEqual(["f"]);
+  });
+
+  it("stops at a step that had an effect when it was learned and has none now", async () => {
+    const edges = [{ ...edge("S0", "f", "S0"), sideEffect: true }, edge("S0", "a", "G")];
+    const world = fakeWorld("S0", { "S0|f": "S0", "S0|a": "G" }, false);
+    const { store, replayer } = await setup(edges, world, { free: 0 });
+    const out = await replayer.run(toGoal("go"), signal);
+    expect(out).toMatchObject({ status: "handoff", steps: 1, refuted: [] });
+    expect(out.reason).toContain("no effect");
+    expect(world.clicked).toEqual(["f"]);
+    // Neither the next route nor the planner takes it for a step that worked.
+    expect(out.transitions).toMatchObject([{ sideEffect: false }]);
+    expect((await store.outgoing(fp("S0")))[0]?.stats.failures).toBe(1);
+  });
+
+  it("sees the effect of a listed button on a drawing", async () => {
+    const edges = [{ ...edge("S0", "f", "S0"), sideEffect: true }, edge("S0", "a", "G")];
+    const world = fakeWorld("S0", { "S0|f": "S0", "S0|a": "G" }, false);
+    const enrich = async (o: Observation) => ({ ...o, frame: `${world.clicked.length} clicks` });
+    const drawn = { ...world, observer: { ...world.observer, enrich } };
+    const { replayer } = await setup(edges, drawn, { free: 0 });
+    const out = await replayer.run(toGoal("go"), signal);
+    expect(out).toMatchObject({ status: "success", steps: 2 });
+    expect(world.clicked).toEqual(["f", "a"]);
+  });
+
+  it.each([
+    ["unproved", 1],
+    ["unchecked", 0],
+  ] as const)("hands over at the end of a route when the goal is %s", async (verdict, refuted) => {
+    const world = fakeWorld("S0", { "S0|a": "G" });
+    const { replayer } = await setup([edge("S0", "a", "G")], world, { verdict });
+    const out = await replayer.run(toGoal("go"), signal);
+    expect(out).toMatchObject({ status: "handoff", steps: 1 });
+    expect(out.refuted).toHaveLength(refuted);
   });
 });
