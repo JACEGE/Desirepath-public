@@ -123,6 +123,17 @@ describe("form.html", () => {
   });
 });
 
+describe("a select with options that are not offered now", () => {
+  it("lists them apart, without the empty prompt", async () => {
+    await page.setContent(`<label>Size <select>
+      <option value="" disabled selected>Choose</option><option>S</option>
+      <option disabled>M (sold out)</option>
+      <optgroup label="Kids" disabled><option>128</option></optgroup></select></label>`);
+    const [size] = await perceive("sizes");
+    expect(size?.options).toMatchObject({ offered: ["S"], unavailable: ["M (sold out)", "128"] });
+  });
+});
+
 describe("list-filter.html", () => {
   const head = [
     "button:Cart (0)",

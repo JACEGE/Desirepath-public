@@ -25,14 +25,18 @@ function optionText(o) {
   var text = o.label.replace(/\s+/g, ' ').trim();
   return text.length > ${MAX_OPTION} ? text.slice(0, ${MAX_OPTION}).replace(/\s\S*$/, '') : text;
 }
+function isOff(o) { return o.disabled || (o.parentElement.tagName === 'OPTGROUP' && o.parentElement.disabled); }
 function optionsOf(el) {
   if (el.tagName !== 'SELECT') return undefined;
-  var usable = Array.prototype.filter.call(el.options, function (o) { return !o.disabled && optionText(o); });
+  var usable = Array.prototype.filter.call(el.options, function (o) { return !isOff(o) && optionText(o); });
+  // Without a value it is only the "please choose".
+  var off = Array.prototype.filter.call(el.options, function (o) { return isOff(o) && o.value && optionText(o); });
   var chosen = el.selectedOptions[0];
   return {
     chosen: chosen && { text: optionText(chosen), value: chosen.value },
     offered: usable.slice(0, ${MAX_OPTIONS}).map(optionText),
-    more: Math.max(0, usable.length - ${MAX_OPTIONS})
+    more: Math.max(0, usable.length - ${MAX_OPTIONS}),
+    unavailable: off.length ? off.slice(0, ${MAX_OPTIONS}).map(optionText) : undefined
   };
 }
 `;

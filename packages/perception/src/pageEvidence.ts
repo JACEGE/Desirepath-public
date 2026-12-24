@@ -30,6 +30,7 @@ function combine(main: DocumentEvidence, documents: readonly DocumentEvidence[])
     .map((d) => d.alerts)
     .filter(Boolean)
     .join(" ");
+  const unavailable = documents.flatMap((d) => d.unavailable ?? []);
   const dialog = documents.find((d) => d.dialog)?.dialog;
   return {
     url: main.url,
@@ -38,6 +39,7 @@ function combine(main: DocumentEvidence, documents: readonly DocumentEvidence[])
     digest: documents.map((d) => d.digest).join("."),
     ...(alerts === "" ? {} : { alerts }),
     ...(dialog === undefined ? {} : { dialog }),
+    ...(unavailable.length === 0 ? {} : { unavailable }),
     ...(main.status === undefined ? {} : { status: main.status }),
   };
 }

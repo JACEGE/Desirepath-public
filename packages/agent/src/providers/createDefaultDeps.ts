@@ -1,10 +1,11 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
-import type { PartChecker, Ranker } from "@desirepath/core";
+import type { PartChecker, Ranker, StepChecker } from "@desirepath/core";
 import {
   CascadeGrounder,
   JevClient,
   JevPartChecker,
   JevRanker,
+  JevStepChecker,
   LlmDecisionModel,
   LlmPlanner,
   LlmScripter,
@@ -47,6 +48,7 @@ export type DefaultDeps = {
     | "planner"
     | "grounder"
     | "partChecker"
+    | "stepChecker"
     | "scripter"
     | "rungs"
     | "recoveryRungs"
@@ -74,9 +76,13 @@ function countingRanker(inner: Ranker, usage: ProviderUsage): Ranker {
   };
 }
 
-function countingChecker(inner: PartChecker, usage: ProviderUsage): PartChecker {
+/** Counts the requests of either checker. */
+function countingChecker<Req, Res>(
+  inner: { check: (req: Req, signal: AbortSignal) => Promise<Res> },
+  usage: ProviderUsage,
+) {
   return {
-    check: (req, signal) => {
+    check: (req: Req, signal: AbortSignal) => {
       usage.jevCalls += 1;
       return inner.check(req, signal);
     },
@@ -86,7 +92,7 @@ function countingChecker(inner: PartChecker, usage: ProviderUsage): PartChecker 
 /**
  * Real providers. After graph replay (which the Agent always runs) comes the plan phase: an
  * LlmPlanner with the decision model, and a CascadeGrounder that asks Jev when TYPESAFE_API_KEY is
- * set, as does the check of a "done" (JevPartChecker). When that is stuck on a step, an LlmScripter (same model) writes a short script for it, and
+ * set; Jev then also compares the planned steps with the task and checks a "done". When that is stuck on a step, an LlmScripter (same model) writes a short script for it, and
  * when that does not help either, the cascade rungs in this order:
  * 1. ranker: JevRanker via RankerDecisionModel, only when TYPESAFE_API_KEY is set;
  * 2. llm: Anthropic (default claude-haiku-5-5) via @ai-sdk/anthropic;
@@ -107,6 +113,7 @@ export function createDefaultDeps(options: DefaultDepsOptions): DefaultDeps {
   const rungs: AgentDeps["rungs"][number][] = [];
   let ranker: Ranker | undefined;
   let partChecker: PartChecker | undefined;
+  let stepChecker: StepChecker | undefined;
   const typesafeKey = env["TYPESAFE_API_KEY"];
   if (typesafeKey) {
     const client = new JevClient({
@@ -116,6 +123,7 @@ export function createDefaultDeps(options: DefaultDepsOptions): DefaultDeps {
     });
     ranker = countingRanker(new JevRanker({ client, logger }), usage);
     partChecker = countingChecker(new JevPartChecker({ client }), usage);
+    stepChecker = countingChecker(new JevStepChecker({ client }), usage);
     rungs.push({ name: "ranker", model: new RankerDecisionModel(ranker) });
   }
   const vision = new VisionSession({
@@ -139,6 +147,7 @@ export function createDefaultDeps(options: DefaultDepsOptions): DefaultDeps {
       planner: new LlmPlanner({ model: anthropic(models.decision) }),
       grounder: new CascadeGrounder({ ranker, logger }),
       ...(partChecker ? { partChecker } : {}),
+      ...(stepChecker ? { stepChecker } : {}),
       scripter: new LlmScripter({ model: anthropic(models.decision) }),
       rungs: allRungs,
       ...(recoveryRungs ? { recoveryRungs } : {}),

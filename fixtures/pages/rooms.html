@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Practice rooms</title>
+  </head>
+  <body>
+    <!-- Log in, then an account and a room to choose; the large room is taken at the first house. -->
+    <main id="view"></main>
+    <script>
+      const view = document.getElementById("view");
+      const log = (window.__steps = []);
+      const on = (id, run) => document.getElementById(id).addEventListener("click", run);
+      function login() {
+        view.innerHTML = `<h1>Practice rooms</h1><label>User <input id="user" /></label>
+          <button id="in">Log in</button>`;
+        on("in", home);
+      }
+      function home() {
+        location.hash = "home";
+        view.innerHTML = `<h1 id="who">Account: Private</h1>
+          <label>Account <select id="account"><option>Private</option><option>Choir</option></select></label>
+          <a href="#help">Help</a> <button id="new">New booking</button>`;
+        document.getElementById("account").addEventListener("change", (e) => {
+          document.getElementById("who").textContent = `Account: ${e.target.value}`;
+        });
+        on("new", () => {
+          log.push(`new booking for ${document.getElementById("account").value}`);
+          rooms();
+        });
+      }
+      function rooms() {
+        location.hash = "rooms";
+        view.innerHTML = `<h1>Which room?</h1>
+          <label><input type="radio" name="room" value="small" /> Small room</label>
+          <label><input type="radio" name="room" value="cellar" /> Cellar</label>
+          <label><input type="radio" name="room" value="large" disabled /> Large room</label>
+          <p>Large room: taken on this day</p>
+          <button id="book">Reserve</button>`;
+        on("book", () => {
+          log.push(`reserved ${document.querySelector("input:checked")?.value}`);
+          view.innerHTML = "<h1>Thank you</h1>";
+        });
+      }
+      if (location.search === "?rooms") rooms();
+      else login();
+    </script>
+  </body>
+</html>

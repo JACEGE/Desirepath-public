@@ -1,6 +1,14 @@
-import type { Candidate, PlanRequest, SelectOptions } from "@desirepath/core";
+import type {
+  Candidate,
+  PageEvidence,
+  PlanRequest,
+  SelectOptions,
+  StepConcern,
+  StepObjection,
+} from "@desirepath/core";
 import { omittedNote } from "../selection/omittedNote.js";
 import { describeStatus, historyText } from "./historyText.js";
+import { stepText } from "./stepText.js";
 import { variablesLine } from "./variablesLine.js";
 
 /** Marker phrase the scripted test models key on. Keep it stable. */
@@ -63,6 +71,9 @@ Rules:
 - Do only what the task asks and stop there: no extra Finish, Pay, Order or Send click it did not ask for.
 - Elements marked filled or checked are already set; a select says what is chosen now. Take OPTION from its
   options; when it has more than it lists, use the words the task gives.
+- What is listed as disabled, sold out or fully booked cannot be had here. If the task wants it, take the
+  alternative the task gives, going back to change an earlier choice if needed. Never silently take
+  something else: when the task gives no alternative, answer stuck.
 - Use press where no button submits: adding list items is fill, press, fill, press.
 - An element that "takes" a format needs its value written that way.
 - Copy text from the task exactly, including upper and lower case.
@@ -105,18 +116,31 @@ function doubtsText({ doubts, bareDone }: PlanRequest): string {
   return `You answered done, but:\n${lines}\nPlan the steps for what is missing. Only if it is done, answer done again with better proof. For words of the task that ask for nothing, copy them: done | <those words> | nothing to do\n`;
 }
 
+const OBJECTIONS: Record<StepConcern, string> = {
+  differs: "seems to differ from the task: it takes another item, account, option or value",
+  first:
+    "seems to come too early: something else on this page has to be switched, chosen or opened first, because it shows the wrong item or account",
+};
+
+function objectionsText(objections: readonly StepObjection[] | undefined): string {
+  if (!objections?.length) return "";
+  const lines = objections.map((o) => `- step ${untag(stepText(o.step))} ${OBJECTIONS[o.concern]}`);
+  return `A check of your last plan says:\n${lines.join("\n")}\nCompare with the task and this page, undo what was wrong, and plan on from here. Keep such a step only if it is right after all.\n`;
+}
+
 /** Options written out per page; of further selects only their number. */
 const MAX_OPTIONS_SHOWN = 90;
 
 /** What a select shows and offers; its options are left out once `room` is used up. */
-function describeOptions({ chosen, offered, more }: SelectOptions, room: number): string {
+function describeOptions(options: SelectOptions, room: number): string {
+  const { chosen, offered, more, unavailable } = options;
   const now = chosen ? ` | chosen: ${chosen.text}` : " | nothing chosen";
   if (offered.length > room) return `${now} | ${offered.length + more} options`;
-  return `${now} | options: ${offered.join("; ")}${more > 0 ? `; ${more} more` : ""}`;
+  return `${now} | options: ${offered.join("; ")}${more > 0 ? `; ${more} more` : ""}${unavailable ? ` | disabled: ${unavailable.join("; ")}` : ""}`;
 }
 
 /** One line per element; the options of selects share a limit. */
-function describeElements(shown: readonly Candidate[]): string[] {
+export function describeElements(shown: readonly Candidate[]): string[] {
   let room = MAX_OPTIONS_SHOWN;
   return shown.map((c, index) => {
     const options = c.options ? describeOptions(c.options, room) : "";
@@ -133,20 +157,24 @@ function describeElement(c: Candidate, index: number): string {
   return `#${index} ${c.name} (${c.role})${context}${other && ` | ${other}`}${takes}${c.options ? "" : describeStatus(c)}`;
 }
 
+/** What the page says besides its elements, one kind per line. */
+export function describePage(page: PageEvidence): string[] {
+  return [
+    `URL: ${page.url.slice(0, MAX_URL)}`,
+    `Title: ${page.title}`,
+    `Text: ${page.text.slice(0, MAX_TEXT)}`,
+    ...(page.dialog ? [`Open dialog: ${page.dialog.text}`] : []),
+    ...(page.unavailable ? [`Disabled, cannot be chosen now: ${page.unavailable.join("; ")}`] : []),
+  ];
+}
+
 export function planUserText(args: {
   req: PlanRequest;
   shown: readonly Candidate[];
   omitted: number;
 }): string {
   const { task, page, variableNames, history, unlisted } = args.req;
-  const content = [
-    `URL: ${page.url.slice(0, MAX_URL)}`,
-    `Title: ${page.title}`,
-    `Text: ${page.text.slice(0, MAX_TEXT)}`,
-    ...(page.dialog ? [`Open dialog: ${page.dialog.text}`] : []),
-    "Elements:",
-    ...describeElements(args.shown),
-  ].join("\n");
+  const content = [...describePage(page), "Elements:", ...describeElements(args.shown)].join("\n");
   const hidden = variableNames.some((name) => `${task}\n${content}`.includes(`%${name}%`));
-  return `Task: ${task}\n${variablesLine(variableNames)}${hidden ? HIDDEN : ""}${historyText(history)}${doubtsText(args.req)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
+  return `Task: ${task}\n${variablesLine(variableNames)}${hidden ? HIDDEN : ""}${historyText(history)}${doubtsText(args.req)}${objectionsText(args.req.objections)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
 }

@@ -63,3 +63,19 @@ export type LoopOutcome = Omit<RunOutcome, "goalState"> & {
 };
 
 export type RunResult = RunOutcome & { recoveries: number; metrics: RunMetrics };
+
+/** How a plan phase ends; `trouble` as in PlanOutcome. */
+export type End = Pick<LoopOutcome, "success" | "stuck" | "reason" | "evidence" | "doubtful"> & {
+  trouble?: string;
+};
+
+export const REACHED: End = { success: true, stuck: false, reason: "goal reached" };
+export const OUT_OF_STEPS: End = { success: false, stuck: false, reason: "max steps reached" };
+export const unproven = (reason: string): End => ({ success: false, stuck: false, reason });
+export const DENIED: End = { success: false, stuck: false, reason: "irreversible action denied" };
+export const stuck = (reason: string, trouble?: string): End => ({
+  success: false,
+  stuck: true,
+  reason,
+  ...(trouble === undefined ? {} : { trouble }),
+});

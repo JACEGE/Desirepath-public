@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Candidate } from "./candidate.js";
 import { DecidedBySchema, type Goal } from "./decision.js";
 import type { HistoryEntry } from "./history.js";
+import type { StepObjection } from "./stepCheck.js";
 
 /** What the page says besides its controls. Untrusted page content; never holds input values. */
 export const PageEvidenceSchema = z.object({
@@ -15,6 +16,8 @@ export const PageEvidenceSchema = z.object({
   alerts: z.string().optional(),
   /** A dialog that is open on the page: what it says, and how many buttons it offers. */
   dialog: z.object({ text: z.string(), buttons: z.number() }).optional(),
+  /** Choices the page shows but does not offer now ("Room 12 (radio)"). */
+  unavailable: z.array(z.string()).optional(),
   /** HTTP status of the document, when the browser knows it. */
   status: z.number().optional(),
 });
@@ -54,6 +57,8 @@ export type PlanRequest = {
   bareDone?: boolean;
   /** Why the planner's last "done" was not believed. */
   doubts?: readonly string[];
+  /** Steps of the planner's last plan that seem wrong. */
+  objections?: readonly StepObjection[];
 };
 
 /** Words of the page or of a done step that show one part of the task is done; empty = none found. */

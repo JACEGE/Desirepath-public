@@ -34,8 +34,17 @@ export type PlanStepLocatorParts = {
   logger: Logger;
 };
 
+const DISABLED = "is disabled on this page";
+
 /** How often a page that keeps changing is searched for a step's element. */
 const MAX_SEARCHES = 3;
+
+/** The page shows this choice, but does not offer it now. */
+function isDisabled(step: PlanStep, { candidates, page }: Observation): boolean {
+  const wanted = step.target.toLowerCase();
+  if (candidates.some((c) => c.name.toLowerCase() === wanted)) return false;
+  return (page?.unavailable ?? []).some((shown) => shown.toLowerCase().startsWith(`${wanted} (`));
+}
 
 /** Finds the element a planned step means: in the DOM, by its caption in the pixels, or a moment later. */
 export class PlanStepLocator {
@@ -51,7 +60,7 @@ export class PlanStepLocator {
       if (seen?.target) return seen;
       current = seen?.current ?? current;
       if (isAmbiguous(args.step, current.candidates)) return { current, target };
-      why = await this.coveredBy(args);
+      why = await this.obstacle(args, current);
       if (search === 1) args.onMissing?.(current, args.step, why);
       const changed = await waitForChange(this.parts.observer, current, signal);
       if (!changed) return { current, target, why };
@@ -60,7 +69,11 @@ export class PlanStepLocator {
   }
 
   /** Controls under a dialog are not listed: a model asking for one has to know that it is there. */
-  private coveredBy({ step, planned }: Search): Promise<string | undefined> {
+  private async obstacle(
+    { step, planned }: Search,
+    current: Observation,
+  ): Promise<string | undefined> {
+    if (isDisabled(step, current)) return DISABLED;
     const meant = planned.candidates.find((c) => c.id === step.candidateId);
     const { kind, target } = step;
     return this.parts.observer.coveredBy({ kind, name: target, locator: meant?.locator });
@@ -79,6 +92,8 @@ export class PlanStepLocator {
 
   private async locate(args: Search, signal: AbortSignal): Promise<Target | null> {
     const { step, planned, current, guard } = args;
+    // The ranker would take whatever else comes near it.
+    if (isDisabled(step, current)) return null;
     const identified = relocate(step, planned, current);
     const all = planCandidates(current, this.parts.denials);
     if (step.kind !== "press") return this.ground(args, { candidates: all, identified }, signal);

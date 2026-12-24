@@ -33,7 +33,7 @@ describe("native selects", () => {
     });
     const prompt = promptText(model.doGenerateCalls[0]?.prompt ?? []);
     expect(prompt).toContain(
-      "#0 Shipping (combobox) | select | chosen: Standard (3-5 days) | options: Standard (3-5 days); Express (1 day)\n",
+      "#0 Shipping (combobox) | select | chosen: Standard (3-5 days) | options: Standard (3-5 days); Express (1 day) | disabled: Pigeon\n",
     );
     expect(prompt).toContain(
       "chosen: Choose a contact | options: Choose a contact; %mail%; office@shop.example\n",

@@ -1,4 +1,4 @@
-import type { Action, Candidate, Goal, PlanStep } from "@desirepath/core";
+import type { Action, Candidate, Goal, HistoryEntry, PlanStep } from "@desirepath/core";
 import { type ResolvedAction, elementIdOf, elementTarget } from "./ActionResolver.js";
 import { type ActParts, actAndRecord } from "./actAndRecord.js";
 import type { ClickGate } from "./ClickGate.js";
@@ -33,9 +33,11 @@ export type PlanStepArgs = {
   acted: boolean;
   /** The step's element is not there yet: the time spent looking again can be used. */
   onMissing?: Search["onMissing"];
+  /** Asked once the step's element is found, before anything is done to it; false = plan again. */
+  allows: (candidate: Candidate) => Promise<boolean>;
 };
 
-export const MISSING = "is not on the page";
+const MISSING = "is not on the page";
 
 const onElement = (step: PlanStep): step is ElementStep =>
   step.kind !== "back" && step.kind !== "open";
@@ -50,7 +52,22 @@ export type PlanStepResult =
   /** `follow` = the plan still fits: go on with its next step. */
   | { kind: "acted"; observation: Observation; progress: boolean; follow: boolean }
   | Replan
+  /** Not done, because the plan does not seem to fit the task. */
+  | { kind: "objected"; observation: Observation }
   | { kind: "denied" };
+
+/** Why the plan cannot go on after this step, if it cannot. */
+export function failureOf(
+  result: Exclude<PlanStepResult, { kind: "denied" | "objected" }>,
+): string | undefined {
+  if (result.kind === "replan") return result.why;
+  return result.follow ? undefined : "had no visible effect";
+}
+
+/** A step that is about to be given up, for the plan made meanwhile. */
+export function missingEntry(step: ElementStep, why = MISSING): HistoryEntry {
+  return { kind: step.kind, role: "element", name: step.target, outcome: "failed", why };
+}
 
 /** One planned step: locate, resolve the value, gate, act, observe, record. */
 export class PlanStepRunner {
@@ -82,6 +99,7 @@ export class PlanStepRunner {
       return this.refuse(args, entry, "had no effect on this page before");
     }
     if (!resolved) return this.refuse(args, entry, "has no usable value");
+    if (!(await args.allows(candidate))) return { kind: "objected", observation: current };
     const { action } = resolved;
     const verdict = await this.parts.gate.check({ action, candidate, phase: "step" });
     if (verdict !== "ok") return { kind: "denied" };

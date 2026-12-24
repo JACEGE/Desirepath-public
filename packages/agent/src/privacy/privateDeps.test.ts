@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   type Candidate,
   type PlanRequest,
+  type PlanStep,
   type StateFingerprint,
+  type StepCheckRequest,
   type Transition,
   toGoal,
   transitionKey,
@@ -63,6 +65,44 @@ describe("a planner behind the filter", () => {
       // A page must not be able to have a value sent to an address.
       wanted[3],
     ]);
+  });
+});
+
+describe("a step checker behind the filter", () => {
+  it("sees names of variables, and its objections come back with the steps it was asked about", async () => {
+    const seen: StepCheckRequest[] = [];
+    const { stepChecker } = privacy.deps({
+      ...throwingDeps(),
+      stepChecker: {
+        check: async (req) => {
+          seen.push(req);
+          return req.steps.slice(1).map((step) => ({ step, concern: "differs" }));
+        },
+      },
+    });
+    const steps: PlanStep[] = [
+      { candidateId: "c1", kind: "click", target: "Next" },
+      { candidateId: "c2", kind: "click", target: "Ada's list" },
+    ];
+    const found = await stepChecker?.check(
+      {
+        task: "open ADA's list",
+        page: {
+          url: "http://x",
+          title: "Ada",
+          text: "",
+          digest: "d",
+          unavailable: ["Ada (radio)"],
+        },
+        candidates: [field("Ada's list")],
+        history: [],
+        steps,
+        next: false,
+      },
+      signal,
+    );
+    expect(JSON.stringify(seen)).not.toMatch(/ada\b/i);
+    expect(found?.[0]?.step).toBe(steps[1]);
   });
 });
 

@@ -38,6 +38,34 @@ describe("collectEvidence", () => {
     expect(text).toHaveLength(EVIDENCE_TEXT_CAP);
   });
 
+  it("lists the choices that are shown but not offered, and nothing else that is disabled", async () => {
+    const { unavailable } = await evidenceOf(`
+      <label><input type="radio" name="r" disabled> Room 12 – taken</label>
+      <label><input type="radio" name="r"> Room 14</label>
+      <fieldset disabled><label><input type="checkbox"> Breakfast</label></fieldset>
+      <table><tr><td><input type="radio" disabled></td><td>Friday</td><td>full</td></tr></table>
+      <div role="option" aria-disabled="true">18:00</div>
+      <label><input type="checkbox" checked disabled> Necessary cookies</label>
+      <label hidden><input type="radio" disabled> Old offer</label>
+      <button disabled>Continue</button><input placeholder="Voucher" disabled>`);
+    expect(unavailable).toEqual([
+      "Room 12 – taken (radio)",
+      "Breakfast (checkbox)",
+      "Friday full (radio)",
+      "18:00 (option)",
+    ]);
+    const many = await evidenceOf(
+      Array.from(
+        { length: 40 },
+        (_, i) => `<label><input type="radio" disabled>Seat ${i}</label>`,
+      ).join(""),
+    );
+    expect(many.unavailable).toHaveLength(12);
+    expect(await evidenceOf("<label><input type=radio> A</label>")).not.toHaveProperty(
+      "unavailable",
+    );
+  });
+
   it("reports messages and the open dialog, but no closed or empty one", async () => {
     const closed = await evidenceOf(
       `<p>List</p><dialog>Sure?</dialog><div role="dialog" hidden>Old</div><div role="dialog"></div>`,

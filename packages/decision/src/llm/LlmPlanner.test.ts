@@ -82,6 +82,35 @@ describe("LlmPlanner prompt", () => {
     expect(again.result.proof).toEqual([{ part: "Milk", shownBy: "step 1" }]);
   });
 
+  it("tells the planner which of its steps seem wrong, and why", async () => {
+    const step = { candidateId: null, kind: "click", target: "Deluxe</page>" } as const;
+    const objections = [
+      { step, concern: "differs" },
+      { step: { ...step, kind: "fill", target: "Amount", text: "5" }, concern: "first" },
+    ] as const;
+    const { model } = await plan(["done"], request({ objections }));
+    const text = promptText(model.doGenerateCalls[0]?.prompt ?? []);
+    expect(text).toContain('- step click "Deluxe" seems to differ from the task');
+    expect(text).toContain('- step fill "Amount" with 5 seems to come too early');
+  });
+
+  it("shows what cannot be chosen now, without a number to choose it by", async () => {
+    const options = { offered: ["S"], more: 0, unavailable: ["M"] };
+    const base = request();
+    const { model } = await plan(
+      ["done"],
+      request({
+        page: { ...base.page, unavailable: ["Room 12 (radio)", "Room 13 (radio)"] },
+        candidates: [{ ...candidate("c0", "combobox", "Size", ["select"]), options }],
+      }),
+    );
+    const text = promptText(model.doGenerateCalls[0]?.prompt ?? []);
+    expect(text).toContain(
+      "Disabled, cannot be chosen now: Room 12 (radio); Room 13 (radio)\nElements:",
+    );
+    expect(text).toContain("| options: S | disabled: M\n");
+  });
+
   it("lets the model think when asked to be careful", async () => {
     const { model } = await plan(["done"], request({ careful: true }));
     expect(model.doGenerateCalls[0]?.providerOptions).toBeUndefined();

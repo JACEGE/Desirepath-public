@@ -9,6 +9,8 @@ export { LlmDecisionModel, type LlmDecisionOptions } from "./llm/LlmDecisionMode
 export { LlmPlanner, type LlmPlannerOptions } from "./llm/LlmPlanner.js";
 export { statusLabels } from "./llm/historyText.js";
 export { PLAN_MARKER } from "./llm/planPrompt.js";
+export { stepText } from "./llm/stepText.js";
+export { isChoice } from "./steps/choices.js";
 export { CascadeGrounder, type CascadeGrounderOptions } from "./grounding/CascadeGrounder.js";
 export { containsWords, shareWord } from "./grounding/matchByName.js";
 export { LlmGoalJudge, type GoalJudge, type GoalVerdict } from "./llm/LlmGoalJudge.js";

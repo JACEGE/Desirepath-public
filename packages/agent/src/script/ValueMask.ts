@@ -144,13 +144,18 @@ export class ValueMask {
 
   /** What a select shows: chosen by its code ("DE"), the option's text says the same as the value. */
   options(options: SelectOptions): SelectOptions {
-    const { chosen, offered, more } = options;
-    const shown = offered.map((text) => this.text(text));
-    if (!chosen) return { offered: shown, more };
+    const { chosen, offered, unavailable, more } = options;
+    const hide = (texts: string[]) => texts.map((text) => this.text(text));
+    const shown = {
+      offered: hide(offered),
+      more,
+      ...(unavailable && { unavailable: hide(unavailable) }),
+    };
+    if (!chosen) return shown;
     const code = chosen.value.trim().toLowerCase();
     const whole = this.known.find((k) => k.value.trim().toLowerCase() === code);
     const text = whole ? this.show(whole.name) : this.text(chosen.text);
-    return { chosen: { text, value: "" }, offered: shown, more };
+    return { ...shown, chosen: { text, value: "" } };
   }
 
   holds(text: string): boolean {

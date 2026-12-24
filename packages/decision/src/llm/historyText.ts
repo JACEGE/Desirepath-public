@@ -31,19 +31,19 @@ function typedText(e: HistoryEntry): string {
   return e.text === undefined ? "" : ` with ${JSON.stringify(e.text)}`;
 }
 
-export function describeEntry(e: HistoryEntry, index: number): string {
+export function describeEntry(e: HistoryEntry): string {
   const typed = typedText(e);
   const target = e.at
     ? `${e.label ? `${JSON.stringify(e.label)} ` : "element "}at ${e.at}`
     : `${e.role} ${JSON.stringify(e.name)}${e.context ? ` in ${JSON.stringify(e.context)}` : ""}`;
   const what = e.kind === "click" ? `clicked ${target}` : `${VERBS[e.kind]} ${target}${typed}`;
-  return `${index + 1}. ${what} -> ${e.now ? `now ${e.now}` : e.outcome}${e.why === undefined ? "" : `: ${e.why}`}`;
+  return `${what} -> ${e.now ? `now ${e.now}` : e.outcome}${e.why === undefined ? "" : `: ${e.why}`}`;
 }
 
 /** "Steps done so far:" block (empty string without history). */
 export function historyText(history: readonly HistoryEntry[] | undefined): string {
   if (!history || history.length === 0) return "";
-  const lines = history.map(describeEntry);
+  const lines = history.map((entry, index) => `${index + 1}. ${describeEntry(entry)}`);
   return `Steps done so far (oldest first; do not repeat a step that already worked):\n${lines.join("\n")}\n`;
 }
 

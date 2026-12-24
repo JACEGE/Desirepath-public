@@ -1,0 +1,146 @@
+import type {
+  Candidate,
+  HistoryEntry,
+  PlanRequest,
+  PlanStep,
+  StepCheckRequest,
+  StepChecker,
+  StepObjection,
+} from "@desirepath/core";
+import { type Logger, isChoice, stepText } from "@desirepath/decision";
+import type { Observation } from "../StateObserver.js";
+import { changesSomething, repeats, sameStep } from "./plannedSteps.js";
+
+/** The longest a step waits for the checker; what comes later is not waited for. */
+const MAX_WAIT_MS = 600;
+/** Objections raised in one attempt at most. */
+const MAX_OBJECTIONS = 4;
+
+export type StepWatchParts = {
+  /** Without one every step is fine. */
+  checker: StepChecker | undefined;
+  /** What a model is shown of a page. */
+  request: (observation: Observation, history: readonly HistoryEntry[]) => PlanRequest;
+  logger: Logger;
+};
+
+type Check = { answer: Promise<void>; found?: readonly StepObjection[] };
+
+const pageKey = (on: Observation): string => `${on.url}|${on.state.hash}`;
+
+/**
+ * Has the steps of a plan compared with the task while the plan is already carried out. Only a step
+ * that changes something waits for the answer. The planner hears of an objection and decides: a
+ * step it plans again after thinking about it is done, and no step is objected to twice.
+ */
+export class StepWatch {
+  private checks: Check[] = [];
+  private stop = new AbortController();
+  /** Pages the planner saw or a check was made on. */
+  private seen = new Set<string>();
+  private readonly raised: PlanStep[] = [];
+  private open: readonly StepObjection[] = [];
+  private insisted = false;
+
+  constructor(private readonly parts: StepWatchParts) {}
+
+  /** What the next plan has to answer. */
+  get objections(): readonly StepObjection[] {
+    return this.open;
+  }
+
+  /** The new plan keeps a step that was objected to: true = the planner should think about it once. */
+  insists(steps: readonly PlanStep[]): boolean {
+    const again = !this.insisted && this.open.some((o) => repeats(steps, o));
+    this.insisted = again;
+    if (!again) this.open = [];
+    return again;
+  }
+
+  /** A fresh plan: what it chooses on the page it was made for. */
+  begin(steps: readonly PlanStep[], on: Observation, history: readonly HistoryEntry[]): void {
+    this.drop();
+    this.seen = new Set([pageKey(on)]);
+    const choices = steps.filter((step) => isChoice(step, on.candidates));
+    this.ask({ on, history, steps: choices, next: false });
+  }
+
+  /** The next step, on a page the planner had not seen when it planned it. */
+  arrive(step: PlanStep, on: Observation, history: readonly HistoryEntry[]): void {
+    if (step.kind === "back" || step.kind === "open" || this.seen.has(pageKey(on))) return;
+    this.seen.add(pageKey(on));
+    this.ask({ on, history, steps: [step], next: true });
+  }
+
+  /** Whether the plan may go on with this step; false = there are objections to answer first. */
+  async allows(step: PlanStep, candidate: Candidate): Promise<boolean> {
+    if (changesSomething(step, candidate)) await this.wait();
+    return !this.collect();
+  }
+
+  /** The plan is used up: hears the last answers about it. */
+  async passed(): Promise<void> {
+    await this.wait();
+    this.collect();
+  }
+
+  /** Forgets what was asked about a plan that is not followed any more. */
+  drop(): void {
+    this.stop.abort();
+    this.stop = new AbortController();
+    this.checks = [];
+  }
+
+  private ask(args: {
+    on: Observation;
+    history: readonly HistoryEntry[];
+    steps: readonly PlanStep[];
+    next: boolean;
+  }): void {
+    const { checker, request, logger } = this.parts;
+    const steps = args.steps.filter((step) => !this.raised.some((r) => sameStep(r, step)));
+    if (!checker || steps.length === 0 || this.raised.length >= MAX_OBJECTIONS) return;
+    const { task, page, candidates, history } = request(args.on, args.history);
+    const asked: StepCheckRequest = { task, page, candidates, history, steps, next: args.next };
+    const { signal } = this.stop;
+    const check: Check = { answer: Promise.resolve() };
+    check.answer = checker.check(asked, signal).then(
+      (found) => {
+        check.found = found;
+      },
+      (error: unknown) => {
+        check.found = [];
+        if (!signal.aborted) logger.warn("step check failed", { error: String(error) });
+      },
+    );
+    this.checks.push(check);
+  }
+
+  private async wait(): Promise<void> {
+    const waiting = this.checks.filter((check) => !check.found);
+    if (waiting.length === 0) return;
+    const from = performance.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, MAX_WAIT_MS);
+    });
+    await Promise.race([Promise.all(waiting.map((check) => check.answer)), late]);
+    clearTimeout(timer);
+    // Too late once is too late for the steps after it, too.
+    this.checks = this.checks.filter((check) => check.found);
+    const ms = Math.round(performance.now() - from);
+    this.parts.logger.info?.("waited for the step check", { ms });
+  }
+
+  private collect(): boolean {
+    const found = this.checks.flatMap((check) => check.found ?? []);
+    this.checks = this.checks.filter((check) => !check.found);
+    if (found.length === 0) return false;
+    this.drop();
+    this.open = found;
+    this.raised.push(...found.map((o) => o.step));
+    const what = found.map((o) => `${stepText(o.step)}: ${o.concern}`).join("; ");
+    this.parts.logger.warn("planned steps seem wrong", { what });
+    return true;
+  }
+}

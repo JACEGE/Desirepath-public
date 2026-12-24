@@ -7,9 +7,11 @@ import { maskDeep } from "./privacy/maskDeep.js";
 import { placeholderMask } from "./privacy/privateDeps.js";
 import { planRequest } from "./planRequest.js";
 import { planCandidates } from "./planTarget.js";
-import { PlanLoop, type PlanLoopParts } from "./PlanLoop.js";
+import { PlanLoop } from "./PlanLoop.js";
+import type { PlanLoopParts } from "./PlanRun.js";
 import { PlanStepLocator } from "./PlanStepLocator.js";
 import { PlanStepRunner } from "./PlanStepRunner.js";
+import { StepWatch } from "./steps/StepWatch.js";
 
 /** Wires the plan phase from config + injected dependencies. */
 export function buildPlanLoop(
@@ -59,6 +61,7 @@ export function buildPlanLoop(
         checker: deps.partChecker,
         logger,
       }),
+    watch: new StepWatch({ checker: deps.stepChecker, request, logger }),
     maxSteps: config.maxSteps,
   });
 }

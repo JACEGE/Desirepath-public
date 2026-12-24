@@ -9,4 +9,5 @@ export * from "./plan.js";
 export * from "./route.js";
 export * from "./script.js";
 export * from "./state.js";
+export * from "./stepCheck.js";
 export * from "./transition.js";

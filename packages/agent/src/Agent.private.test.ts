@@ -58,8 +58,8 @@ async function visibleShare(png: string, areas: Area[]): Promise<number[]> {
 /** The page writes the name in capitals; the proof is compared, stored and replayed masked. */
 const SAVED = "done | Save the profile | Signed in as %firstName%";
 const PLANS = [
-  "fill | First name | $firstName\nfill | Email | $email\nfill | Password | $password\nfill | Card | %card%\nclick | Keep profile",
-  "click | %firstName%'s list\nclick | the wishes overview",
+  "fill | First name | $firstName\nfill | Email | $email\nfill | Password | $password\nfill | Card | %card%\nclick | Keep profile\nclick | %firstName%'s list",
+  "click | the wishes overview",
   "click | Paint the fence",
   "click | Paint the fence",
   `${SAVED}
@@ -70,6 +70,7 @@ const ANSWERS: Answers = {
   plan: (_text, call) => PLANS[Math.min(call, PLANS.length - 1)],
   rank: (text) => (text.includes("wishes overview") ? "Things I want" : "nothing"),
   parts: () => "Signed in as",
+  check: () => "fits",
   script: () => "stuck | not in the page",
   decide: (text) => {
     const nick = /- (\S+) \| textbox \| \\"Nickname\\" \| actions: fill(?! \| filled)/.exec(text);
@@ -126,6 +127,7 @@ describe("the values of the variables", () => {
     expect(await t.page.locator("#listed").innerText()).toBe("The cave is open.");
     const kinds = new Set(t.wire.sent.map((s) => s.kind));
     expect([...kinds].sort()).toEqual([
+      "check",
       "decide",
       "fill",
       "parts",
@@ -227,10 +229,7 @@ describe("a route learned with masked names", () => {
     const t = await start({ ocr: true });
     const run = async (page: Page, deps: AgentDeps) =>
       new Agent(page, { variables: PRIVATE }, { ...deps, store }).run("Open the list");
-    const plans = [
-      `${PLANS[0]}\nclick | %firstName%'s list`,
-      `${SAVED}\ndone | Open the list | Three entries.`,
-    ];
+    const plans = [PLANS[0], `${SAVED}\ndone | Open the list | Three entries.`];
     const wire = recordedWire({ ...ANSWERS, plan: (_t, call) => plans[call] }, async () => {});
     const noLog = { warn: () => undefined };
     const first = await run(t.page, wiredDeps(t.page, wire.fetch, { logger: noLog, ocr: true }));

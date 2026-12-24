@@ -16,7 +16,7 @@ const MARKERS = {
   vision: VISION_MARKER,
   script: SCRIPT_MARKER,
 } as const;
-export type Kind = keyof typeof MARKERS | "rank" | "parts";
+export type Kind = keyof typeof MARKERS | "rank" | "check" | "parts";
 
 /** What left the machine: the whole body without its pictures, and the pictures (base64 PNG). */
 export type Sent = { kind: Kind; text: string; pictures: string[] };
@@ -57,7 +57,7 @@ function claudeReply(answer: unknown, tool: string | undefined): Response {
 }
 
 const jevKind = ({ questions }: z.infer<typeof BodySchema>): Kind | undefined =>
-  questions && (questions["pick"] ? "rank" : "parts");
+  questions && (questions["pick"] ? "rank" : questions["s0"] ? "check" : "parts");
 
 function jevReply(
   questions: Record<string, z.infer<typeof QuestionSchema>>,
@@ -66,7 +66,8 @@ function jevReply(
 ): Response {
   const [words, none] = kind === "rank" ? [`"${answer}"`, "__none__"] : [answer, "none"];
   const answers = Object.entries(questions).map(([key, { criteria }]) => {
-    const choice = Object.entries(criteria).find(([, says]) => says.includes(words))?.[0] ?? none;
+    const said = Object.entries(criteria).find(([, says]) => says.includes(words))?.[0] ?? none;
+    const choice = kind === "check" ? answer : said;
     const probabilities = { [choice]: 0.95 };
     return [key, { type: "choice", choice, confidence: 0.95, probabilities }];
   });

@@ -6,6 +6,7 @@ import type {
   PlanStep,
   Scripter,
   ScriptLine,
+  StepChecker,
   StepGrounder,
 } from "@desirepath/core";
 import type {
@@ -48,6 +49,18 @@ const privateGrounder = (mask: ValueMask, inner: StepGrounder): StepGrounder => 
 
 const privatePartChecker = (mask: ValueMask, inner: PartChecker): PartChecker => ({
   check: (req, signal) => inner.check(maskDeep(mask, req), signal),
+});
+
+/** Answers with the steps it was given: by their place, since they went out masked. */
+const privateStepChecker = (mask: ValueMask, inner: StepChecker): StepChecker => ({
+  check: async (req, signal) => {
+    const masked = maskDeep(mask, req);
+    const found = await inner.check(masked, signal);
+    return found.flatMap(({ step, concern }) => {
+      const real = req.steps[masked.steps.indexOf(step)];
+      return real ? [{ step: real, concern }] : [];
+    });
+  },
 });
 
 /** Selectors stay as written: they never hold what the page was shown to say. */
@@ -149,6 +162,7 @@ export function privateDeps(deps: AgentDeps, variables: Variables): AgentDeps {
     planner: maybe(deps.planner, (d) => privatePlanner(mask, d)),
     grounder: maybe(deps.grounder, (d) => privateGrounder(mask, d)),
     partChecker: maybe(deps.partChecker, (d) => privatePartChecker(mask, d)),
+    stepChecker: maybe(deps.stepChecker, (d) => privateStepChecker(mask, d)),
     scripter: maybe(deps.scripter, (d) => privateScripter(variables, d)),
     rungs: privateRungs(mask, deps.rungs),
     recoveryRungs: maybe(deps.recoveryRungs, (d) => privateRungs(mask, d)),

@@ -1,3 +1,7 @@
+import { COLLECT_FRAGMENT } from "./collectFragment.js";
+import { TOGGLE_FRAGMENT } from "./toggleFragment.js";
+import { UNAVAILABLE_FRAGMENT } from "./unavailableFragment.js";
+
 export const EVIDENCE_TEXT_CAP = 3000;
 const DIALOG_TEXT_CAP = 300;
 
@@ -7,6 +11,7 @@ const DIALOG_TEXT_CAP = 300;
  * <main> first, both capped; `dialog` is the last open one; `digest` hashes all of it in document order, digits kept.
  */
 const SCRIPT = String.raw`(function () {
+  __FRAGMENTS__
   var SKIP = 'script,style,noscript,template,input,textarea,select,[contenteditable]:not([contenteditable="false"])';
   var alerts = [], main = [], rest = [], all = [], buckets = new Map();
   function shown(el) { return el.checkVisibility() || getComputedStyle(el).display === 'contents'; }
@@ -58,13 +63,13 @@ const SCRIPT = String.raw`(function () {
       text: said.join(' ').slice(0, __DIALOG__),
       buttons: top.querySelectorAll('button,[role=button],input[type=button],input[type=submit]').length
     } : undefined,
+    unavailable: unavailableChoices(),
     alerts: alerts.join(' ').slice(0, __CAP__),
     text: main.concat(rest).join(' ').slice(0, __CAP__),
     digest: (a >>> 0).toString(16) + '-' + (b >>> 0).toString(16)
   };
 })()`;
 
-export const EVIDENCE_SCRIPT = SCRIPT.replaceAll("__CAP__", String(EVIDENCE_TEXT_CAP)).replace(
-  "__DIALOG__",
-  String(DIALOG_TEXT_CAP),
-);
+export const EVIDENCE_SCRIPT = SCRIPT.replaceAll("__CAP__", String(EVIDENCE_TEXT_CAP))
+  .replace("__DIALOG__", String(DIALOG_TEXT_CAP))
+  .replace("__FRAGMENTS__", () => COLLECT_FRAGMENT + TOGGLE_FRAGMENT + UNAVAILABLE_FRAGMENT);

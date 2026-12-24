@@ -74,6 +74,8 @@ export const SelectOptionsSchema = z.object({
   offered: z.array(z.string()),
   /** Options left out of `offered`. */
   more: z.number().int().nonnegative(),
+  /** Options the page shows but does not offer now. */
+  unavailable: z.array(z.string()).optional(),
 });
 export type SelectOptions = z.infer<typeof SelectOptionsSchema>;
 

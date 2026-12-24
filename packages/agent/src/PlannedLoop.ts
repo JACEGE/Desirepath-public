@@ -1,7 +1,8 @@
 import type { Goal, Transition } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
 import { pageChanged } from "./pageChange.js";
-import type { PlanLoop, PlanOutcome } from "./PlanLoop.js";
+import type { PlanLoop } from "./PlanLoop.js";
+import type { PlanOutcome } from "./PlanRun.js";
 import { RunHistory } from "./RunHistory.js";
 import type { LoopOutcome } from "./RunResult.js";
 import type { ScriptOutcome, ScriptTurn } from "./script/ScriptTurn.js";
