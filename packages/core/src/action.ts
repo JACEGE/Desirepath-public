@@ -15,6 +15,8 @@ export const ActionSchema = z.union([
   ElementActionSchema,
   z.object({ kind: z.literal("goto"), url: z.string().min(1) }),
   z.object({ kind: z.literal("back") }),
+  /** Until the text or an element of that name is there; without one until the page is quiet. */
+  z.object({ kind: z.literal("wait"), text: z.string().optional() }),
 ]);
 export type Action = z.infer<typeof ActionSchema>;
 
@@ -28,6 +30,8 @@ export function actionKey(action: Action): string {
       return JSON.stringify(["goto", action.url]);
     case "back":
       return JSON.stringify(["back"]);
+    case "wait":
+      return JSON.stringify(["wait", ...(action.text === undefined ? [] : [action.text])]);
     default:
       return JSON.stringify([
         action.kind,

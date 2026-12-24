@@ -4,7 +4,7 @@ import { RuleBasedGoalNormalizer, SqliteGraphStore } from "@desirepath/memory";
 import type { AgentDeps } from "./AgentDeps.js";
 import { type AgentConfig, type AgentConfigInput, parseAgentConfig } from "./config.js";
 import type { RunOutcome, RunResult } from "./RunResult.js";
-import { createCollectors } from "./RunCollectors.js";
+import { beginRun, createCollectors, endRun } from "./RunCollectors.js";
 import { finishRun } from "./finishRun.js";
 import { buildReplayer } from "./buildReplayer.js";
 import { buildLoop } from "./buildLoop.js";
@@ -56,7 +56,7 @@ export class Agent {
     const deps = privacy.deps(this.deps);
     const store = privacy.store(this.store);
     const { variables } = config;
-    const collect = createCollectors({ confirm: deps.confirm, logger, variables });
+    const collect = createCollectors({ page, confirm: deps.confirm, logger, variables });
     const { urls, clock, gap } = collect;
     const wiring = { page, config, deps, store, goal, task: goalText, collect };
     const orchestrator = new RunOrchestrator({
@@ -72,9 +72,9 @@ export class Agent {
       );
     try {
       const outcome = await withLimits(
-        collect.content
-          .wait(page, { signal, timeoutMs: this.config.timeouts.settleMs })
-          .then(() => orchestrator.run(goal, signal, mode)),
+        beginRun(collect, page, { signal, timeoutMs: this.config.timeouts.settleMs }).then(() =>
+          orchestrator.run(goal, signal, mode),
+        ),
         { signal, timeoutMs: this.config.timeouts.runMs },
         "run",
       );
@@ -94,6 +94,8 @@ export class Agent {
         });
       }
       throw privacy.error(error);
+    } finally {
+      await endRun(collect);
     }
   }
 

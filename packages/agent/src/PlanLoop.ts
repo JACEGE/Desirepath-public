@@ -202,11 +202,7 @@ export class PlanLoop {
     const { watch, runner } = this.parts;
     watch.arrive(planned.step, current, guard.history.recent());
     const allows = (candidate: Candidate) => watch.allows(planned.step, candidate);
-    const acted = run.actedBefore || run.steps > 0;
-    return runner.run(
-      { ...planned, goal, current, guard, acted, stepNo: run.steps + 1, allows },
-      signal,
-    );
+    return runner.run({ ...planned, goal, current, guard, stepNo: run.steps + 1, allows }, signal);
   }
 
   /** Uses the time a missing element is looked for again to ask for the next plan. */

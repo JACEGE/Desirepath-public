@@ -1,4 +1,5 @@
 import { COLLECT_FRAGMENT } from "./collectFragment.js";
+import { COVER_FRAGMENT } from "./coverFragment.js";
 import { FIELD_FRAGMENT } from "./fieldFragment.js";
 import { NEARBY_FRAGMENT } from "./nearbyFragment.js";
 import { ID_ATTRIBUTE } from "./rawCandidate.js";
@@ -25,7 +26,7 @@ function xpathOf(el) {
 }
 deepElements(document).forEach(function (e) { e.removeAttribute('__ATTR__'); });
 var ROW = 'li,tr,article,[role=listitem],[role=row],[role=article],fieldset,section';
-var boxText = new Map();
+var isShort = new Map();
 var CONTEXT_MAX_BOX = 300;
 /** The card of one of several equal controls, whatever its markup: the largest box without another of them. */
 function cardOf(el, twins) {
@@ -36,24 +37,32 @@ function cardOf(el, twins) {
   }
   return box;
 }
-/** Text of a box minus the element's own name: what tells identical buttons apart. A box
- * with more text than a card has (a whole section) tells nothing, and is read once, not per element. */
-function textAround(box, name) {
-  if (!box) return undefined;
-  if (!boxText.has(box)) {
-    var raw = box.textContent || '';
-    boxText.set(box, raw.length > CONTEXT_MAX_BOX * 2 ? null : norm(contentText(box, box)));
+/** The text without the first place where the name stands as whole words. */
+function withoutName(text, name) {
+  var letter = /[\p{L}\p{N}]/u;
+  for (var at = text.indexOf(name); name && at >= 0; at = text.indexOf(name, at + 1)) {
+    var end = at + name.length;
+    if (!letter.test(text[at - 1] || '') && !letter.test(text[end] || '')) return text.slice(0, at) + ' ' + text.slice(end);
   }
-  var full = boxText.get(box);
-  if (!full || full.length > CONTEXT_MAX_BOX) return undefined;
-  var text = norm(full.replace(name, ' '));
+  return text;
+}
+/** Text of a box minus the element's own: what tells identical buttons apart. A name from elsewhere (a
+ * label) is taken out of the text. A box with more text than a card has (a whole section) tells nothing. */
+function textAround(box, r) {
+  if (!box) return undefined;
+  if (!isShort.has(box)) isShort.set(box, (box.textContent || '').length <= CONTEXT_MAX_BOX * 2);
+  if (!isShort.get(box)) return undefined;
+  var around = norm(contentText(box, box, r.el));
+  if (around.length > CONTEXT_MAX_BOX) return undefined;
+  var named = norm(contentText(r.el, r.el)).indexOf(r.name) >= 0;
+  var text = named ? around : norm(withoutName(around, r.name));
   return text ? text.slice(0, 80) : undefined;
 }
 function contextOf(r) {
   var twins = r.key ? elements[r.key] : [];
-  if (twins.length > 1) return textAround(cardOf(r.el, twins), r.name) || textAround(r.el.closest(ROW), r.name);
+  if (twins.length > 1) return textAround(cardOf(r.el, twins), r) || textAround(r.el.closest(ROW), r);
   // An unnamed checkbox is only told apart by the text of its row.
-  return !r.name && isToggle(r.el) ? textAround(r.el.closest(ROW), r.name) : undefined;
+  return !r.name && isToggle(r.el) ? textAround(r.el.closest(ROW), r) : undefined;
 }
 var LANDMARKS = [['[role=search]', 'search'], ['nav,[role=navigation]', 'navigation'], ['header,[role=banner]', 'banner'], ['form,[role=form]', 'form'], ['main,[role=main]', 'main']];
 var onTop = new Map();
@@ -122,5 +131,5 @@ return out;
  */
 export function buildPerceptionScript(serial = 0): string {
   const main = MAIN.replaceAll("__ATTR__", ID_ATTRIBUTE);
-  return `(function () {var SERIAL = ${serial};${SIGNATURE_FRAGMENT}${COLLECT_FRAGMENT}${FIELD_FRAGMENT}${SCRIPT_CLICK_FRAGMENT}${TOGGLE_FRAGMENT}${NEARBY_FRAGMENT}${REACHABILITY_FRAGMENT}${main}})()`;
+  return `(function () {var SERIAL = ${serial};${SIGNATURE_FRAGMENT}${COLLECT_FRAGMENT}${FIELD_FRAGMENT}${SCRIPT_CLICK_FRAGMENT}${TOGGLE_FRAGMENT}${NEARBY_FRAGMENT}${COVER_FRAGMENT}${REACHABILITY_FRAGMENT}${main}})()`;
 }

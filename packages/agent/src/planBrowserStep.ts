@@ -2,6 +2,7 @@ import type { Action, Goal } from "@desirepath/core";
 import { isWrongPage, openable } from "./address.js";
 import type { ActParts } from "./actAndRecord.js";
 import { pageChanged } from "./pageChange.js";
+import { pageText } from "./pageText.js";
 import type { RunHistory } from "./RunHistory.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { TraceRecorder } from "./TraceRecorder.js";
@@ -17,8 +18,8 @@ export type BrowserStep = {
 
 type BrowserAction = Extract<Action, { kind: "goto" | "back" }>;
 
-/** `to` = where the browser is now; `why` = the step did not work. */
-export type Moved = { to: Observation; progress: boolean; why?: string };
+/** `to` = where the browser is now; `why` = the step did not work; `slip` = saying why is enough. */
+export type Moved = { to: Observation; progress: boolean; why?: string; slip?: boolean };
 
 /** The browser's back button, away from a wrong page. */
 export function goBack(parts: ActParts, step: BrowserStep, signal: AbortSignal): Promise<Moved> {
@@ -44,6 +45,19 @@ export async function openAddress(
   return move(parts, step, { action: { kind: "goto", url }, name, wrong: isWrongPage }, signal);
 }
 
+const MAX_CONTROLS = 6;
+const MAX_NAMES = 150;
+
+/** What else can be done: the page's own buttons in view, one of which may lead to an earlier step. */
+function useThePage({ candidates }: Observation): string {
+  const names = candidates
+    .filter((c) => c.role === "button" && c.name !== "" && !c.status?.offscreen)
+    .slice(0, MAX_CONTROLS)
+    .map((c) => c.name);
+  const such = names.length === 0 ? "" : `, such as ${pageText(names.join(", "), MAX_NAMES)}`;
+  return `use a control of this page${such}`;
+}
+
 async function move(
   parts: ActParts,
   step: BrowserStep,
@@ -58,8 +72,11 @@ async function move(
   const { action, name } = does;
   const outcome = await parts.actor.act({ exec: action, role: "" }, signal);
   if (!outcome.ok) {
-    history.browser(name, "failed");
-    return { to: await parts.observer.observe(signal), progress: false, why: "it failed" };
+    // The browser refuses only a step back out of the run: the page is as it was, and has its own controls.
+    const why = outcome.why && `${outcome.why}; ${useThePage(from)}`;
+    history.browser(name, "failed", { why });
+    const to = await parts.observer.observe(signal);
+    return { to, progress: false, why: why ?? "it failed", slip: why !== undefined };
   }
   const to = await parts.observer.observe(signal);
   if (action.kind === "goto" && does.wrong?.(to, action.url)) {
@@ -70,7 +87,7 @@ async function move(
   }
   const progress = pageChanged(from, to);
   const left = action.kind === "back" ? from.url : undefined;
-  history.browser(name, progress ? "state changed" : "no visible change", left);
+  history.browser(name, progress ? "state changed" : "no visible change", { left });
   await parts.dataset.capture(step.stepNo);
   const resolved = { action, exec: action, usedLlm: false };
   await step.trace.record(toTransition({ goal, from, to, resolved, outcome, decidedBy: "llm" }));

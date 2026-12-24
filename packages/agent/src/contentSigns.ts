@@ -1,8 +1,8 @@
 /**
- * In-page: signs that the page's content is not there yet. Conservative: each one is either said by
+ * In-page fragment: signs that the page's content is not there yet. Conservative: each one is either said by
  * the page itself (busy) or a page that shows nothing but its frame of navigation.
  */
-const SIGNS = String.raw`
+export const CONTENT_SIGNS = String.raw`
 var FRAME = 'nav,header,footer,aside,[role=navigation],[role=banner],[role=contentinfo],[role=complementary],[role=search]';
 var LAYER = 'dialog,[role=dialog],[role=alertdialog]';
 var MAIN = 'main,[role=main]';
@@ -46,11 +46,11 @@ function turns(el) {
     return a.playState === 'running' && a.effect && a.effect.getTiming().iterations === Infinity;
   });
 }
+function isSaidBusy(el) { return visible(el) && inView(el); }
+function isDrawnBusy(el) { return visible(el) && inView(el) && !shows(el, '') && turns(el); }
 function isBusy() {
-  var said = Array.from(document.querySelectorAll(SAID_BUSY)).some(function (el) { return visible(el) && inView(el); });
-  return said || Array.from(document.querySelectorAll(DRAWN_BUSY)).some(function (el) {
-    return visible(el) && inView(el) && !shows(el, '') && turns(el);
-  });
+  return Array.from(document.querySelectorAll(SAID_BUSY)).some(isSaidBusy) ||
+    Array.from(document.querySelectorAll(DRAWN_BUSY)).some(isDrawnBusy);
 }
 function mainParts() { return Array.from(document.querySelectorAll(MAIN)).filter(function (el) { return visible(el); }); }
 function routeOf() { return location.pathname + (/^#!?\//.test(location.hash) ? location.hash : ''); }
@@ -82,30 +82,3 @@ function isMissing() {
   return !!before && onlyLost(before);
 }
 `;
-
-/** Remembers what the page shows before an action. A new document does not have it. */
-export const REMEMBER_CONTENT = `(() => {${SIGNS}
-  if (!document.body) return;
-  window.__desirepathBefore = {
-    route: routeOf(),
-    text: document.body.innerText,
-    seen: new WeakSet(document.querySelectorAll(MEDIA)),
-    content: shows(document.body, FRAME),
-  };
-})()`;
-
-const LOOK_MS = 100;
-
-/** Resolves to "there" at once, to "came" when the content turned up, or to "late" after `capMs`. */
-export const awaitContent = (capMs: number): string => `(() => {${SIGNS}
-  if (!isMissing()) return "there";
-  const started = performance.now();
-  return new Promise((resolve) => {
-    const timer = setInterval(() => {
-      const late = performance.now() - started >= ${capMs};
-      if (!late && isMissing()) return;
-      clearInterval(timer);
-      resolve(late ? "late" : "came");
-    }, ${LOOK_MS});
-  });
-})()`;

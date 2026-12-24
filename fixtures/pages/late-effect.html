@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Late Effect Fixture</title>
+    <style>
+      .spinner {
+        display: none;
+        width: 20px;
+        height: 20px;
+        animation: turn 1s linear infinite;
+      }
+      @keyframes turn {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Stock</h1>
+      <div id="box"><button id="go">Get the stock</button></div>
+      <button id="other">Nothing</button>
+      <i class="spinner"></i>
+      <p id="out"></p>
+    </main>
+    <script>
+      /*
+       * A button whose result comes ?ms= later (default 4000; "never"). ?how= says what the page shows
+       * meanwhile: spinner, quiet (nothing; the result comes from /slow), saving (the button says so),
+       * replaced (another button in its place says so). ?noise= is what the page asks for all the time:
+       * poll, longpoll or stream.
+       */
+      const query = new URLSearchParams(location.search);
+      const how = query.get("how");
+      const ms = query.get("ms") ?? "4000";
+      const spinner = document.querySelector(".spinner");
+      const box = document.getElementById("box");
+      const go = document.getElementById("go");
+      const later = () =>
+        how === "quiet"
+          ? fetch("/slow")
+          : new Promise((resolve) => ms !== "never" && setTimeout(resolve, Number(ms)));
+      go.onclick = async () => {
+        window.clicks = (window.clicks ?? 0) + 1;
+        if (how === "spinner") spinner.style.display = "inline-block";
+        if (how === "saving") {
+          go.disabled = true;
+          go.textContent = "Wird gespeichert \u2026";
+        }
+        if (how === "replaced") box.innerHTML = "<button disabled>Saving...</button>";
+        await later();
+        spinner.style.display = "none";
+        box.replaceChildren(go);
+        go.disabled = false;
+        go.textContent = "Get the stock";
+        document.getElementById("out").textContent = "There are 12 pieces";
+      };
+      const noise = query.get("noise");
+      if (noise === "poll") setInterval(() => fetch("/poll?" + Math.random()), 60);
+      if (noise === "longpoll") {
+        (async () => {
+          for (;;) await fetch("/longpoll");
+        })();
+      }
+      if (noise === "stream") new EventSource("/stream");
+    </script>
+  </body>
+</html>

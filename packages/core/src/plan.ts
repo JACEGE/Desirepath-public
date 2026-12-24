@@ -23,20 +23,20 @@ export const PageEvidenceSchema = z.object({
 });
 export type PageEvidence = z.infer<typeof PageEvidenceSchema>;
 
-/** One intended action. At most one of `variable` and `text` is set, and only for fill/select. */
+/** One intended action. At most one of `variable` and `text` is set, and only for fill/select/wait. */
 export const PlanStepSchema = z.object({
   /** Candidate on the current page; null = expected on a later page, found by `target` there. */
   candidateId: z.string().nullable(),
   /**
    * `back` = the browser's back button, away from a wrong page; its target is only a description.
-   * `open` = go to the address in `target`.
+   * `open` = go to the address in `target`. `wait` = until `text` is there, without one until the page is quiet.
    */
-  kind: z.enum(["click", "fill", "select", "press", "back", "open"]),
+  kind: z.enum(["click", "fill", "select", "press", "back", "open", "wait"]),
   /** Visible name or short description of the element ("Checkout button"). */
   target: z.string().min(1),
   /** NAME of a variable, perhaps one a model made up; a value is never shown to a model. */
   variable: z.string().optional(),
-  /** Literal text to type or option to choose. */
+  /** Literal text to type, option to choose, or what to wait for. */
   text: z.string().optional(),
 });
 export type PlanStep = z.infer<typeof PlanStepSchema>;

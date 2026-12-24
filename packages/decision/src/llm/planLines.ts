@@ -3,20 +3,26 @@ import { z } from "zod";
 /** The kinds that act on an element of the page. */
 const ELEMENT_KINDS = ["click", "fill", "select", "press"] as const;
 
+const ElementLineSchema = z.object({
+  kind: z.enum(ELEMENT_KINDS),
+  /** Number of a listed element. */
+  index: z.number().int().nonnegative().optional(),
+  name: z.string(),
+  /** As the list shows them, when a line of it was copied without its number. */
+  role: z.string().optional(),
+  context: z.string().optional(),
+  value: z.string().optional(),
+});
+
 /**
  * One line of the planner's answer. The answer is plain lines, not JSON: output tokens are the
  * latency of a call, and a line needs a third of the tokens of the same step as an object.
  */
 const AnswerLineSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.enum(ELEMENT_KINDS),
-    /** Number of a listed element. */
-    index: z.number().int().nonnegative().optional(),
-    name: z.string(),
-    value: z.string().optional(),
-  }),
+  ElementLineSchema,
   z.object({ kind: z.literal("open"), name: z.string() }),
   z.object({ kind: z.literal("back"), name: z.string() }),
+  z.object({ kind: z.literal("wait"), name: z.string() }),
   z.object({ kind: z.literal("done"), name: z.string(), value: z.string().optional() }),
   z.object({ kind: z.literal("stuck"), name: z.string() }),
 ]);
@@ -30,20 +36,30 @@ const NUMBERED = /^(#?)(\d+)\b\s*(.*)$/;
 /** Around a name the model copied with the quotes of the list. */
 const QUOTED = /^"(.*)"$/;
 
-/** The role the list shows behind a name, or alone for an element without one. */
-const ROLE_SUFFIX =
-  /(?:^| )\((button|link|tab|menuitem|checkbox|radio|switch|option|textbox|searchbox|combobox|listbox|spinbutton|slider|generic)\)$/;
+const ROLES =
+  "button|link|tab|menuitem|checkbox|radio|switch|option|textbox|searchbox|combobox|listbox|spinbutton|slider|generic";
+/** A line of the list without its number: name, role, card text, state. The name may be missing. */
+const LISTED = new RegExp(
+  String.raw`^(.*?)(?:^| )\((${ROLES})\)(?: in "((?:[^"\\]|\\.)*)"?)?(?: \|.*)?$`,
+);
 
-function cleanName(text: string): string {
-  const name = text.replace(ROLE_SUFFIX, "");
-  return QUOTED.exec(name)?.[1] ?? name;
+type Named = Pick<z.infer<typeof ElementLineSchema>, "name" | "role" | "context">;
+
+function readName(text: string): Named {
+  const [, listed, role, context] = LISTED.exec(text) ?? [];
+  const name = listed ?? text;
+  return {
+    name: QUOTED.exec(name)?.[1] ?? name,
+    ...(role === undefined ? {} : { role }),
+    ...(context === undefined ? {} : { context: context.replace(/\\(.)/g, "$1") }),
+  };
 }
 
 /** Without the # the digits may belong to the name ("2 items"), so it is kept whole. */
-function parseElement(text: string): { name: string; index?: number } {
+function parseElement(text: string): Named & { index?: number } {
   const [, hash, index, named = ""] = NUMBERED.exec(text) ?? [];
-  if (index === undefined) return { name: cleanName(text) };
-  return { name: cleanName(hash ? named : text), index: Number(index) };
+  if (index === undefined) return readName(text);
+  return { ...readName(hash ? named : text), index: Number(index) };
 }
 
 function parseLine(line: string): AnswerLine | undefined {
@@ -88,6 +104,7 @@ function sameStep(a: AnswerLine, b: AnswerLine): boolean {
     [
       line.kind,
       line.name.toLowerCase() || ("index" in line ? line.index : ""),
+      "context" in line ? line.context : "",
       "value" in line ? line.value : "",
     ].join("|");
   return key(a) === key(b);

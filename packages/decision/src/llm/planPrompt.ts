@@ -51,7 +51,8 @@ fill | ELEMENT | VALUE
 select | ELEMENT | OPTION
 press | ELEMENT   (Enter in a text field, on the same field as the fill)
 open | ADDRESS   (go to an address of this site)
-back | PAGE   (the browser's back button; PAGE = name of the wrong page you leave)
+back | PAGE   (the browser's back button, to leave a whole page; PAGE = name of the wrong page you leave)
+wait | TEXT   (until this text or element is there; only for something that is still on its way)
 ${done.line}
 stuck | WHY   (the only line, when nothing shown leads to the task; at most 10 words)
 
@@ -81,7 +82,8 @@ Rules:
 - open: only when no listed element leads there and the task or the page shows the address, or it plainly
   follows from this site's other addresses. It reloads the page, so unsaved input is lost. Never for an
   action such as logging out, deleting or adding.
-- back: only to leave a page that does not lead to the task. Do not open a page again that the done
+- back: only to leave a page that does not lead to the task. For an earlier step of a form click the
+  form's own control. Do not open a page again that the done
   steps show you left as wrong.
 - After a step marked "failed" or "no visible change", do not plan it again: try a different way.
 - Answer done only when the URL, page text or done steps show the END state of the task. Being on a

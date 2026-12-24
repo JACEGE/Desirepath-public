@@ -129,7 +129,7 @@ export class Replayer {
       const next = way.steps[i + 1];
       const state = next ? edge.to : way.goalRoute.state;
       const { observation, ok } = await arrive(
-        this.o.observer,
+        { observer: this.o.observer, actor: this.o.runner },
         { before, edge, state, next },
         signal,
       );

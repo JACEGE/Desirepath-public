@@ -51,15 +51,6 @@ describe("what the planner learns about its steps", () => {
     expect(left?.outcome).toBe("state changed");
   });
 
-  it("does not go back before the run did anything", async () => {
-    const deps = planDeps([{ kind: "back", target: "start" }], []);
-    const page = await open("spa-tabs.html");
-    const result = await new Agent(page, memory, { ...deps, rungs: [] }).run("x");
-
-    expect(result).toMatchObject({ success: false, steps: 0 });
-    expect(page.url()).toContain("spa-tabs.html");
-  });
-
   it("may click a sort header twice when the first click changed the rows", async () => {
     const sort: Wanted = { kind: "click", target: "Last Name" };
     const proof = [{ part: "sort by last name", shownBy: "Bach, Doe, Smith" }];

@@ -6,6 +6,7 @@ import type { AgentConfig } from "./config.js";
 import { buildPerceiver } from "./buildPerceiver.js";
 import { replayProof } from "./done/replayProof.js";
 import { EdgeRunner } from "./EdgeRunner.js";
+import { PageWait } from "./PageWait.js";
 import { Replayer } from "./Replayer.js";
 import { StateObserver } from "./StateObserver.js";
 import type { RunCollectors } from "./RunCollectors.js";
@@ -35,16 +36,20 @@ export function buildReplayer(args: {
   const maxQuietMs = Math.min(config.settle.maxQuietMs, REPLAY_MAX_QUIET_MS);
   const settling = { ...config, settle: { ...config.settle, maxQuietMs } };
   const actor = buildStepActor(page, settling, { logger, ...collect });
+  const { mask, content } = collect;
+  const observer = new StateObserver(page, perceiver, {
+    urls: collect.urls,
+    pages: collect.pages,
+    mask,
+  });
+  const wait = new PageWait({ page, observer, content, mask });
+  const { variables } = config;
   return new Replayer({
     graph,
     planner: new RoutePlanner(graph),
     store,
-    observer: new StateObserver(page, perceiver, {
-      urls: collect.urls,
-      pages: collect.pages,
-      mask: collect.mask,
-    }),
-    runner: new EdgeRunner({ actor, variables: config.variables, gate: collect.gate, logger }),
+    observer,
+    runner: new EdgeRunner({ actor, variables, gate: collect.gate, wait, logger }),
     proves: replayProof({
       page,
       isDone: deps.isDone,

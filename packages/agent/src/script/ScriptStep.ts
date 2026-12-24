@@ -2,6 +2,7 @@ import type { ElementHandle, Page } from "playwright";
 import type { Candidate, ScriptAct, ScriptText } from "@desirepath/core";
 import { type ActParts, type GatedStep, actAndRecord } from "../actAndRecord.js";
 import type { ClickGate } from "../ClickGate.js";
+import { observeEffect } from "../effect.js";
 import { visiblyChanged } from "../pageChange.js";
 import type { Observation } from "../StateObserver.js";
 import type { StepActor } from "../StepActor.js";
@@ -15,7 +16,7 @@ import type { ValueMask } from "./ValueMask.js";
 
 export type ScriptStepParts = Omit<ActParts, "actor"> & {
   page: Page;
-  actor: Pick<StepActor, "perform">;
+  actor: Pick<StepActor, "perform" | "answer">;
   gate: ClickGate;
   variables: Readonly<Record<string, string>>;
   mask: ValueMask;
@@ -89,7 +90,10 @@ export class ScriptStep {
       trace,
       stepNo,
     } as const;
-    const actor = { act: () => this.act(args, judged, signal) };
+    const actor = {
+      act: () => this.act(args, judged, signal),
+      answer: (s: AbortSignal) => this.parts.actor.answer(s),
+    };
     const acted = await actAndRecord({ ...this.parts, actor }, step, signal);
     if (!acted.ok) throw new ScriptError(acted.error);
     return acted;
@@ -106,7 +110,8 @@ export class ScriptStep {
     const { from } = judged;
     const outcome = await this.act(args, judged, signal);
     if (!outcome.ok) throw new ScriptError(outcome.error);
-    const to = await this.parts.observer.observe(signal);
+    const effect = { from, kind: kind ?? "press", busy: false } as const;
+    const { to } = await observeEffect(this.parts, effect, signal);
     const progress = visiblyChanged(from, to);
     const control = this.shown(judged);
     const { role, name } = control;

@@ -1,4 +1,4 @@
-import type { Transition } from "@desirepath/core";
+import { type Transition, sameState } from "@desirepath/core";
 import { keyedByFill } from "./keyedByFill.js";
 import type { Logger } from "@desirepath/decision";
 import type { RunStore } from "./privacy/PrivateStore.js";
@@ -24,9 +24,26 @@ export class TraceRecorder {
   }
 
   async record(step: Transition): Promise<void> {
+    if (step.action.kind === "wait") await this.keepCause();
     if (!this.options.store.canHold(step)) return this.skip(step);
     const transition = keyedByFill(step, this.trace.at(-1));
     this.trace.push(transition);
+    await this.store(transition);
+  }
+
+  /**
+   * What a wait brought was the work of the step before it. One that seemed to do nothing would be left
+   * out of the route like any idle loop.
+   */
+  private async keepCause(): Promise<void> {
+    const cause = this.trace.at(-1);
+    if (!cause || cause.sideEffect || !sameState(cause.from, cause.to)) return;
+    const kept = { ...cause, sideEffect: true };
+    this.trace[this.trace.length - 1] = kept;
+    await this.store({ ...kept, stats: { ...kept.stats, hits: 0 } });
+  }
+
+  private async store(transition: Transition): Promise<void> {
     try {
       await this.options.store.upsertTransition(transition);
     } catch (error) {

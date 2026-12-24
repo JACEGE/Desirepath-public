@@ -24,11 +24,8 @@ const tab = (name: string) => ({ role: "tab", name });
 function names(result: RunResult): string[] {
   return result.transitions.map((t) => {
     const a = t.action;
-    return a.kind === "goto"
-      ? `goto ${new URL(a.url).hash}`
-      : a.kind === "back"
-        ? "back"
-        : a.target.name;
+    if (a.kind === "goto") return `goto ${new URL(a.url).hash}`;
+    return "target" in a ? a.target.name : a.kind;
   });
 }
 

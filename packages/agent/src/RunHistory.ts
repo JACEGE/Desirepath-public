@@ -9,6 +9,8 @@ const SHOWN_STEPS = 20;
 /** Consecutive steps without any visible effect before the run gives up. */
 export const MAX_STALLED_STEPS = 3;
 
+const STILL_AT_WORK = "the page is still at work on it";
+
 function isValueAction(kind: string): boolean {
   return kind === "fill" || kind === "select";
 }
@@ -54,15 +56,32 @@ export class RunHistory {
 
   /**
    * A step of the browser itself. HistoryEntry has no such kind: it reads as a click on the browser.
-   * `left` = the address a back step went away from.
+   * `left` = the address a back step went away from; `why` = the reason it failed.
    */
-  browser(name: string, outcome: HistoryEntry["outcome"], left?: string): void {
-    this.entries.push({ kind: "click", role: "browser", name, outcome });
+  browser(
+    name: string,
+    outcome: HistoryEntry["outcome"],
+    { left, why }: { left?: string | undefined; why?: string | undefined } = {},
+  ): void {
+    const reason = why === undefined ? {} : { why };
+    this.entries.push({ kind: "click", role: "browser", name, outcome, ...reason });
     if (outcome === "state changed") {
       this.moves += 1;
       if (left !== undefined) this.left.add(left);
     }
     this.lastFill = undefined;
+  }
+
+  /** A wait: for what, and whether it came. `progress` = the page changed meanwhile. */
+  waited(
+    text: string | undefined,
+    came: boolean,
+    { progress, why }: { progress: boolean; why?: string | undefined },
+  ): void {
+    const done = progress ? "state changed" : "no visible change";
+    const reason = why === undefined ? {} : { why };
+    const outcome = came ? done : "failed";
+    this.entries.push({ kind: "wait", role: "browser", name: text ?? "", outcome, ...reason });
   }
 
   /** The run went back from this address before, as from a wrong page. */
@@ -109,6 +128,8 @@ export class RunHistory {
     label?: string;
     /** The page's text changed, although no control may show it. */
     contentChanged?: boolean;
+    /** The page was still at work on the step. */
+    busy?: boolean;
   }): boolean {
     const { from, to, candidate, resolved } = args;
     const kind = resolved.action.kind;
@@ -121,10 +142,10 @@ export class RunHistory {
       pixelsChanged(from, to) ||
       args.contentChanged === true;
     this.lastFill = kind === "fill" ? stepKey(from, candidate) : undefined;
-    if (kind !== "goto" && kind !== "back") {
+    if (kind !== "goto" && kind !== "back" && kind !== "wait") {
       this.entries.push({
         ...stepEntry({ kind, candidate, resolved, label: args.label }),
-        ...outcomeOf({ from, to, candidate, kind, progress }),
+        ...outcomeOf({ from, to, candidate, kind, progress, busy: args.busy === true }),
       });
       this.noteMove({ kind, progress, key: stepKey(from, candidate), hash: to.state.hash });
     }
@@ -155,8 +176,11 @@ function outcomeOf(step: {
   candidate: Candidate;
   kind: HistoryEntry["kind"];
   progress: boolean;
-}): Pick<HistoryEntry, "outcome" | "now"> {
-  if (!step.progress) return { outcome: "no visible change" };
+  busy: boolean;
+}): Pick<HistoryEntry, "outcome" | "now" | "why"> {
+  if (!step.progress) {
+    return { outcome: "no visible change", ...(step.busy ? { why: STILL_AT_WORK } : {}) };
+  }
   const left = step.kind === "click" ? stateAfter(step.from, step.to, step.candidate) : {};
   return { outcome: "state changed", ...left };
 }
@@ -198,6 +222,10 @@ function stepKey(observation: Observation, candidate: Candidate): string {
 }
 
 function replayedEntry({ action }: Transition): HistoryEntry {
+  if (action.kind === "wait") {
+    const name = action.text ?? "";
+    return { kind: "wait", role: "browser", name, outcome: "state changed" };
+  }
   if (!("target" in action)) {
     const name = action.kind === "goto" ? `Opened ${action.url}` : "Back";
     return { kind: "click", role: "browser", name, outcome: "state changed" };

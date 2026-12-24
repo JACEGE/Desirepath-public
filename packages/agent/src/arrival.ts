@@ -5,9 +5,11 @@ import {
   type Transition,
   sameState,
 } from "@desirepath/core";
+import { observeEffect } from "./effect.js";
 import { pageChanged } from "./pageChange.js";
 import { findCandidate, isVisualEdge } from "./replayTarget.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
+import type { StepActor } from "./StepActor.js";
 
 /** How long a page may take to become what was recorded: a model call would take about as long. */
 const PATIENCE_MS = 2000;
@@ -28,15 +30,17 @@ export type Expected = {
  * control the next step needs, provided the page moved at all if it did then.
  */
 export async function arrive(
-  observer: Pick<StateObserver, "observe">,
+  parts: { observer: Pick<StateObserver, "observe">; actor: Pick<StepActor, "answer"> },
   expected: Expected,
   signal: AbortSignal,
 ): Promise<{ observation: Observation; ok: boolean }> {
+  const { before, edge } = expected;
+  const step = { from: before, kind: edge.action.kind, busy: false };
+  let { to: observation } = await observeEffect(parts, step, signal);
   const deadline = performance.now() + PATIENCE_MS;
-  let observation = await observer.observe(signal);
   while (!isReady(observation, expected) && performance.now() < deadline) {
     await sleep(PAUSE_MS, undefined, { signal });
-    observation = await observer.observe(signal);
+    observation = await parts.observer.observe(signal);
   }
   const ok = isReady(observation, expected) || sameState(observation.state, expected.state);
   return { observation, ok };

@@ -65,7 +65,9 @@ function actionsOf(el, role) {
   if (role === 'combobox') return el.tagName === 'INPUT' ? ['fill'] : ['click'];
   return ['click'];
 }
-function contentText(node, root) {
+/** The text of 'root' as read aloud; 'skip' = an element of it to leave out. */
+function contentText(node, root, skip) {
+  if (node === skip) return '';
   if (node.nodeType === 3) return node.data;
   if (node.nodeType !== 1) return '';
   if (node !== root) {
@@ -78,7 +80,7 @@ function contentText(node, root) {
   }
   var out = '';
   var slotted = node.tagName === 'SLOT' ? node.assignedNodes() : [];
-  (slotted.length ? slotted : Array.from(node.childNodes)).forEach(function (c) { out += contentText(c, root); });
+  (slotted.length ? slotted : Array.from(node.childNodes)).forEach(function (c) { out += contentText(c, root, skip); });
   if (node !== root && getComputedStyle(node).display !== 'inline') out = ' ' + out + ' ';
   return out;
 }

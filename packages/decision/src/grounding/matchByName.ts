@@ -20,6 +20,12 @@ export function containsWords(text: string, wanted: string): boolean {
   return contains(words(text), words(wanted));
 }
 
+/** Whether two texts are the same but for case and signs; texts of signs alone ("⋯") must be equal. */
+export function sameWords(a: string, b: string): boolean {
+  const [one, other] = [words(a).join(" "), words(b).join(" ")];
+  return one === other && (one !== "" || a.trim() === b.trim());
+}
+
 /** Whether the two texts have any word in common that says something. */
 export function shareWord(a: string, b: string): boolean {
   const known = new Set(words(a).filter((w) => !GENERIC_WORDS.has(w)));

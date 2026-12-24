@@ -1,8 +1,9 @@
-import type { Candidate, Transition } from "@desirepath/core";
+import type { Action, Candidate, Transition } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
 import type { ExecStep } from "./Executor.js";
 import type { Observation } from "./StateObserver.js";
 import type { StepActor } from "./StepActor.js";
+import type { PageWait } from "./PageWait.js";
 import { ClickGate } from "./ClickGate.js";
 import { needsLiveLook } from "./irreversibleGate.js";
 import { elementExec, findCandidate, isVisualTarget, placeholderValue } from "./replayTarget.js";
@@ -15,10 +16,11 @@ export type EdgeRun =
   | { kind: "denied" };
 
 export type EdgeRunnerOptions = {
-  actor: Pick<StepActor, "act">;
+  actor: Pick<StepActor, "act" | "answer">;
   variables: Readonly<Record<string, string>>;
   /** The run's irreversible-click gate (shared with the decision loop); denies every risky click when absent. */
   gate?: ClickGate;
+  wait: Pick<PageWait, "until">;
   logger: Logger;
 };
 
@@ -36,7 +38,9 @@ export class EdgeRunner {
     args: { edge: Transition; observation: Observation },
     signal: AbortSignal,
   ): Promise<EdgeRun> {
-    const prepared = this.prepare(args.edge, args.observation);
+    const { action } = args.edge;
+    if (action.kind === "wait") return this.wait(action.text, args.observation, signal);
+    const prepared = this.prepare({ action }, args.observation);
     if (!("exec" in prepared)) return prepared;
     const { exec, candidate } = prepared;
     if (candidate && !(await this.allowed(args.edge, candidate))) return { kind: "denied" };
@@ -46,8 +50,28 @@ export class EdgeRunner {
       : { kind: "failed", error: outcome.error };
   }
 
-  private prepare(edge: Transition, observation: Observation): Prepared {
-    const { action } = edge;
+  private async wait(
+    text: string | undefined,
+    from: Observation,
+    signal: AbortSignal,
+  ): Promise<EdgeRun> {
+    const {
+      came,
+      why = "it did not come",
+      durationMs,
+    } = await this.options.wait.until(text, from, signal);
+    return came ? { kind: "done", durationMs } : { kind: "failed", error: why };
+  }
+
+  /** See StepActor.answer. */
+  answer(signal: AbortSignal): Promise<"none" | "came" | "late"> {
+    return this.options.actor.answer(signal);
+  }
+
+  private prepare(
+    { action }: { action: Exclude<Action, { kind: "wait" }> },
+    observation: Observation,
+  ): Prepared {
     if (action.kind === "goto") return { exec: { kind: "goto", url: action.url } };
     if (action.kind === "back") return { exec: { kind: "back" } };
     const live = needsLiveLook(action);

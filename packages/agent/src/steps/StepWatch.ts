@@ -26,6 +26,10 @@ export type StepWatchParts = {
 
 type Check = { answer: Promise<void>; found?: readonly StepObjection[] };
 
+/** Not the browser's own buttons, and not waiting. */
+const touchesPage = ({ kind }: PlanStep): boolean =>
+  kind !== "back" && kind !== "open" && kind !== "wait";
+
 const pageKey = (on: Observation): string => `${on.url}|${on.state.hash}`;
 
 /**
@@ -67,7 +71,7 @@ export class StepWatch {
 
   /** The next step, on a page the planner had not seen when it planned it. */
   arrive(step: PlanStep, on: Observation, history: readonly HistoryEntry[]): void {
-    if (step.kind === "back" || step.kind === "open" || this.seen.has(pageKey(on))) return;
+    if (!touchesPage(step) || this.seen.has(pageKey(on))) return;
     this.seen.add(pageKey(on));
     this.ask({ on, history, steps: [step], next: true });
   }

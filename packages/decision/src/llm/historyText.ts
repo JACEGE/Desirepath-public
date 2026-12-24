@@ -23,6 +23,7 @@ const VERBS = {
   fill: "filled",
   select: "selected in",
   press: "pressed Enter in",
+  wait: "waited for",
 } as const;
 
 /** What a fill or select put in: the variable's placeholder, else the literal text. */
@@ -31,13 +32,25 @@ function typedText(e: HistoryEntry): string {
   return e.text === undefined ? "" : ` with ${JSON.stringify(e.text)}`;
 }
 
+/** How a wait ended; its name is what was waited for. */
+function describeWait(e: HistoryEntry): string {
+  const ended = {
+    "state changed": "it came",
+    "no visible change": "it was there",
+    failed: "failed",
+  };
+  return `waited for ${e.name === "" ? "the page to settle" : JSON.stringify(e.name)} -> ${ended[e.outcome]}`;
+}
+
 export function describeEntry(e: HistoryEntry): string {
+  const why = e.why === undefined ? "" : `: ${e.why}`;
+  if (e.kind === "wait") return `${describeWait(e)}${why}`;
   const typed = typedText(e);
   const target = e.at
     ? `${e.label ? `${JSON.stringify(e.label)} ` : "element "}at ${e.at}`
     : `${e.role} ${JSON.stringify(e.name)}${e.context ? ` in ${JSON.stringify(e.context)}` : ""}`;
   const what = e.kind === "click" ? `clicked ${target}` : `${VERBS[e.kind]} ${target}${typed}`;
-  return `${what} -> ${e.now ? `now ${e.now}` : e.outcome}${e.why === undefined ? "" : `: ${e.why}`}`;
+  return `${what} -> ${e.now ? `now ${e.now}` : e.outcome}${why}`;
 }
 
 /** "Steps done so far:" block (empty string without history). */

@@ -11,7 +11,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const BODY_GRACE_MS = 10;
 
 /** What can bring new content; images, styles, beacons and sockets cannot on their own. */
-const LOADING_TYPES = new Set(["script", "fetch", "xhr", "document"]);
+export const LOADING_TYPES: ReadonlySet<string> = new Set(["script", "fetch", "xhr", "document"]);
 const POLL_MS = 10;
 
 /**

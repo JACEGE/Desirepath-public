@@ -16,7 +16,7 @@ export function irreversibleStep(t: Transition): boolean {
     (irreversibleReason(action.target) ?? irreversibleLabel(action.target));
   if (named) return true;
   if (!t.sideEffect) return false;
-  if (action.kind === "fill" || action.kind === "select") return false;
+  if (action.kind === "fill" || action.kind === "select" || action.kind === "wait") return false;
   return !(action.kind === "click" && FORM_ROLES.has(action.target.role));
 }
 

@@ -3,6 +3,8 @@ import { type ResolvedAction, elementIdOf, elementTarget } from "./ActionResolve
 import { type ActParts, actAndRecord } from "./actAndRecord.js";
 import type { ClickGate } from "./ClickGate.js";
 import type { LoopGuard } from "./LoopGuard.js";
+import type { PageWait } from "./PageWait.js";
+import { waitForPage } from "./planWaitStep.js";
 import { type Moved, goBack, openAddress } from "./planBrowserStep.js";
 import type { ElementStep, PlanStepLocator, Search, Target } from "./PlanStepLocator.js";
 import { plannedValue, unknownVariable } from "./planValue.js";
@@ -15,6 +17,7 @@ export type PlanStepParts = Omit<ActParts, "observer"> & {
   observer: Pick<StateObserver, "observe" | "enrich" | "linkOrigins">;
   locator: Pick<PlanStepLocator, "find">;
   gate: ClickGate;
+  wait: Pick<PageWait, "until">;
   trace: TraceRecorder;
   variables: Readonly<Record<string, string>>;
   /** The goal as the user wrote it. */
@@ -29,8 +32,6 @@ export type PlanStepArgs = {
   current: Observation;
   guard: LoopGuard;
   stepNo: number;
-  /** The run already did something, so there is a page to go back to. */
-  acted: boolean;
   /** The step's element is not there yet: the time spent looking again can be used. */
   onMissing?: Search["onMissing"];
   /** Asked once the step's element is found, before anything is done to it; false = plan again. */
@@ -40,7 +41,7 @@ export type PlanStepArgs = {
 const MISSING = "is not on the page";
 
 const onElement = (step: PlanStep): step is ElementStep =>
-  step.kind !== "back" && step.kind !== "open";
+  step.kind !== "back" && step.kind !== "open" && step.kind !== "wait";
 
 /**
  * The page is not as planned (or the step does not work): ask the planner again. `slip` = the plan was
@@ -103,9 +104,8 @@ export class PlanStepRunner {
     const { action } = resolved;
     const verdict = await this.parts.gate.check({ action, candidate, phase: "step" });
     if (verdict !== "ok") return { kind: "denied" };
-    const visual = candidate.source === "vision";
     const acted = await actAndRecord(
-      visual ? { ...this.parts, observer: this.seeing() } : this.parts,
+      this.partsFor(candidate),
       {
         goal: args.goal,
         from: current,
@@ -115,7 +115,7 @@ export class PlanStepRunner {
         history: guard.history,
         trace: this.parts.trace,
         stepNo: args.stepNo,
-        ...(visual ? { label: textOf(candidate) } : {}),
+        ...labelOf(candidate),
       },
       signal,
     );
@@ -124,7 +124,7 @@ export class PlanStepRunner {
     }
     // Typing the same value again changes nothing visible; the next step may still need it.
     const follow = acted.progress || step.kind === "fill" || step.kind === "select";
-    if (!follow) guard.block(current, candidate);
+    if (!follow && !acted.busy) guard.block(current, candidate);
     return { kind: "acted", observation: acted.to, progress: acted.progress, follow };
   }
 
@@ -147,24 +147,35 @@ export class PlanStepRunner {
   }
 
   /** The effect of a click on pixels only shows in pixels. */
-  private seeing(): ActParts["observer"] {
+  private partsFor(candidate: Candidate): ActParts {
+    if (candidate.source !== "vision") return this.parts;
     const { observer } = this.parts;
-    return { observe: async (signal) => observer.enrich(await observer.observe(signal), signal) };
+    const observe = async (signal: AbortSignal) =>
+      observer.enrich(await observer.observe(signal), signal);
+    return { ...this.parts, observer: { observe } };
   }
 
   private async browser(args: PlanStepArgs, signal: AbortSignal): Promise<PlanStepResult> {
     const { goal, current: from, guard, stepNo } = args;
     const step = { goal, from, stepNo, history: guard.history, trace: this.parts.trace };
+    const { kind, text } = args.step;
     let moved: Moved;
-    if (args.step.kind === "open") {
+    if (kind === "wait") {
+      moved = await waitForPage(this.parts, { ...step, text }, signal);
+    } else if (kind === "open") {
       moved = await openAddress(this.parts, { ...step, address: args.step.target }, signal);
     } else {
-      if (!args.acted) return replan("there is no page of this run to go back to");
       moved = await goBack(this.parts, step, signal);
     }
-    const { to, progress, why } = moved;
-    if (why !== undefined) return { ...replan(`"${args.step.target}": ${why}`), observation: to };
-    return { kind: "acted", observation: to, progress, follow: progress };
+    const { to, progress, why, slip } = moved;
+    // Something else came than was waited for: a new page to plan on.
+    if (why !== undefined && progress) {
+      return { kind: "acted", observation: to, progress, follow: false };
+    }
+    if (why !== undefined) {
+      return { ...replan(`"${args.step.target}": ${why}`), observation: to, slip: slip === true };
+    }
+    return { kind: "acted", observation: to, progress, follow: progress || kind === "wait" };
   }
 
   private refuse(
@@ -204,3 +215,7 @@ const sought = ({ kind, target }: ElementStep): Parameters<RunHistory["fail"]>[0
 });
 
 const replan = (why: string): Replan => ({ kind: "replan", why });
+
+/** What was read off the picture, for the history. */
+const labelOf = (candidate: Candidate): { label?: string } =>
+  candidate.source === "vision" ? { label: textOf(candidate) } : {};

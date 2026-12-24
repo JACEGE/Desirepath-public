@@ -216,7 +216,7 @@ export class StepLoop {
     }
     tally.steps += 1;
     if (tally.guard.history.isStalled) return { kind: "stop", reason: STALLED_REASON };
-    if (!acted.progress) tally.guard.block(observation, candidate);
+    if (!acted.progress && !acted.busy) tally.guard.block(observation, candidate);
     return { kind: "next", observation: acted.to };
   }
 

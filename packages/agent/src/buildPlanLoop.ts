@@ -20,7 +20,7 @@ export function buildPlanLoop(
   const { page, config, deps, task, collect } = args;
   const logger = deps.logger ?? silentLogger;
   // DOM candidates only: what needs the detector is the cascade's (vision) business.
-  const { observer, actor, trace, dataset } = buildStepParts(args, { hybrid: false });
+  const { observer, actor, trace, dataset, wait } = buildStepParts(args, { hybrid: false });
   const { denials } = collect.gate;
   const runner = new PlanStepRunner({
     observer,
@@ -30,6 +30,7 @@ export function buildPlanLoop(
     task,
     locator: new PlanStepLocator({ observer, grounder: args.grounder, denials, task, logger }),
     gate: collect.gate,
+    wait,
     variables: config.variables,
   });
   const request: PlanLoopParts["request"] = (observation, history) =>

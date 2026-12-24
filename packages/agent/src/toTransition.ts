@@ -17,7 +17,7 @@ export function toTransition(args: {
   goal: Goal;
   from: Observation;
   to: Observation;
-  resolved: ResolvedAction;
+  resolved: Pick<ResolvedAction, "action">;
   outcome: { durationMs: number; sideEffect: boolean };
   decidedBy: Transition["decidedBy"];
 }): Transition {

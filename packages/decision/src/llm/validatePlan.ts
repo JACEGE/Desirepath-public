@@ -1,10 +1,13 @@
 import type { Candidate, DoneProof, PlanResult, PlanStep } from "@desirepath/core";
-import { shareWord } from "../grounding/matchByName.js";
+import { containsWords, sameWords, shareWord } from "../grounding/matchByName.js";
 import type { AnswerLine, ElementLine } from "./planLines.js";
 
 export const MAX_PLAN_STEPS = 15;
 
 const VARIABLE = /^\$([A-Za-z]\w*)$/;
+
+/** "5 seconds" is no text to wait for. */
+const DURATION = /^\d+\s*(?:ms|s|secs?|seconds?)$/i;
 
 type Placed = Pick<PlanStep, "candidateId" | "kind" | "target">;
 
@@ -17,9 +20,24 @@ function targetName(c: Candidate, written: string): string {
   return c.context ? `${c.name} (${c.context})` : c.name;
 }
 
+/** The one element a line of the list describes that was copied without its number. */
+function describedBy(
+  { name, role, context }: ElementLine,
+  shown: readonly Candidate[],
+): Candidate | undefined {
+  if (role === undefined) return undefined;
+  const fits = shown.filter((c) => c.role === role && sameWords(c.name, name));
+  // A long card text may be copied only in part.
+  const inCard = (c: Candidate) =>
+    c.context !== undefined && containsWords(c.context, context ?? "");
+  const meant = context === undefined ? fits : fits.filter(inCard);
+  return meant.length === 1 ? meant[0] : undefined;
+}
+
 /** The numbered candidate, unless the name written next to the number plainly means another one. */
 function lookUp(line: ElementLine, shown: readonly Candidate[]): Candidate | undefined {
-  const found = line.index === undefined ? undefined : shown[line.index];
+  if (line.index === undefined) return describedBy(line, shown);
+  const found = shown[line.index];
   if (!found || line.name === "" || found.name.trim() === "") return found;
   return shareWord(`${found.name} ${found.context ?? ""}`, line.name) ? found : undefined;
 }
@@ -42,7 +60,9 @@ function onElement(found: Candidate, line: ElementLine): Placed | null {
 function place(line: ElementLine, shown: readonly Candidate[]): Placed | null {
   const found = lookUp(line, shown);
   if (found) return onElement(found, line);
-  return line.name === "" ? null : { candidateId: null, kind: line.kind, target: line.name };
+  if (line.name === "") return null;
+  const target = line.context ? `${line.name} (${line.context})` : line.name;
+  return { candidateId: null, kind: line.kind, target };
 }
 
 /** Adds what to type or choose. */
@@ -65,6 +85,11 @@ function toStep(line: AnswerLine, shown: readonly Candidate[]): PlanStep | null 
   if (line.kind === "done" || line.kind === "stuck") return null;
   if (line.kind === "back") {
     return { candidateId: null, kind: "back", target: line.name || "previous page" };
+  }
+  if (line.kind === "wait") {
+    const settle = line.name === "" || DURATION.test(line.name);
+    if (settle) return { candidateId: null, kind: "wait", target: "the page to settle" };
+    return { candidateId: null, kind: "wait", target: line.name, text: line.name };
   }
   if (line.kind === "open") {
     return line.name === "" ? null : { candidateId: null, kind: "open", target: line.name };

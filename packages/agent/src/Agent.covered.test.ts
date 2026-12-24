@@ -85,6 +85,71 @@ describe("a control under something else", () => {
     expect(prompts[1]).toContain('it is covered by layer "We use cookies"');
   }, 60_000);
 
+  const FLOATING = "position:absolute;left:0;top:0;width:100%;height:100%";
+  const shadow = (html: string) =>
+    `<x-search></x-search><script>document.querySelector("x-search")
+      .attachShadow({ mode: "open" }).innerHTML = ${JSON.stringify(html)};</script>`;
+  for (const [what, html] of [
+    ["in a component", shadow(`<input aria-label="Filter">`)],
+    [
+      "under its own hint",
+      `<div style="position:relative;width:200px"><input aria-label="Filter" style="width:200px">
+       <span style="${FLOATING}">Type here</span></div>`,
+    ],
+    [
+      "under a bar that stays while the page scrolls",
+      `<header style="position:fixed;top:0;left:0;right:0;height:120px;background:#fff">Shop</header>
+       <div style="height:900px"></div><input aria-label="Filter"><div style="height:2000px"></div>
+       <script>scrollTo(0, 880)</script>`,
+    ],
+  ] as const) {
+    it(`types into a field ${what}`, async () => {
+      const page = await h.newPage();
+      await page.setContent(html);
+      const step = { kind: "fill", locator: `role=textbox[name="Filter"]`, value: "ab" } as const;
+      const done = await new Executor(page).execute(step, { signal, timeoutMs: 1500 });
+      expect(done).toMatchObject({ ok: true });
+      expect(await page.getByRole("textbox").inputValue()).toBe("ab");
+    }, 30_000);
+  }
+
+  it("clicks a button in a component without waiting for it to be uncovered", async () => {
+    const page = await h.newPage();
+    await page.setContent(shadow(`<button onclick="this.textContent = 'Found'">Find</button>`));
+    const step = { kind: "click", locator: "role=button" } as const;
+    const done = await new Executor(page).execute(step, { signal, timeoutMs: 5000 });
+    expect(done).toMatchObject({ ok: true });
+    expect(await page.getByRole("button").innerText()).toBe("Found");
+  }, 30_000);
+
+  for (const [what, cover] of [
+    [
+      "a layer as large as the form",
+      `<div style="position:absolute;inset:-20px;background:#fff">Sending</div>`,
+    ],
+    ["another control", `<button style="${FLOATING}">Chat</button>`],
+  ] as const) {
+    it(`does not type into a field under ${what}`, async () => {
+      const page = await h.newPage();
+      await page.setContent(`<div style="position:relative;margin:50px;width:200px">
+        <input aria-label="Filter" style="width:200px">${cover}</div>`);
+      const step = { kind: "fill", locator: "input", value: "ab" } as const;
+      const done = await new Executor(page).execute(step, { signal, timeoutMs: 1500 });
+      expect(done).toMatchObject({
+        ok: false,
+        why: expect.stringMatching(/^is covered by <page>/),
+      });
+    }, 30_000);
+  }
+
+  it("lists a field that its own hint covers all over", async () => {
+    const page = await h.newPage();
+    await page.setContent(`<div style="position:relative;width:200px">
+      <input aria-label="Filter" style="width:200px"><span style="${FLOATING}">Type here</span></div>`);
+    const candidates = await new DomPerceiver().perceive(page, signal);
+    expect(candidates.map((c) => c.name)).toEqual(["Filter"]);
+  }, 30_000);
+
   it("sees what the page puts over an iframe", async () => {
     const page = await h.newPage();
     await page.setContent(`<iframe style="width:400px;height:300px" srcdoc="<button>Inside</button>"></iframe>

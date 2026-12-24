@@ -7,7 +7,7 @@ import { isAmbiguous, planCandidates, pressField, pressOffers, relocate } from "
 import type { Observation, StateObserver } from "./StateObserver.js";
 import { verbatimGoal } from "./verbatimGoal.js";
 
-export type ElementStep = PlanStep & { kind: HistoryEntry["kind"] };
+export type ElementStep = PlanStep & { kind: Exclude<HistoryEntry["kind"], "wait"> };
 
 /** `candidate` as perceived, so a visual one still counts as visual for the gate. */
 export type Target = { candidate: Candidate; decidedBy: DecidedBy };

@@ -6,6 +6,7 @@ import { chooseOption } from "./chooseOption.js";
 import { clickFast, revealForInput } from "./fastClick.js";
 import { fillField } from "./fillField.js";
 import { resolveTarget } from "./resolveTarget.js";
+import type { StartPage } from "./StartPage.js";
 import { ValueMask } from "./script/ValueMask.js";
 
 /** An action with its real (resolved) value, ready to run. Never persisted. */
@@ -34,6 +35,8 @@ export class Executor {
     private readonly page: Page,
     /** Hides variable values in what the page says about a failure. */
     private readonly mask = new ValueMask({}),
+    /** Keeps the back button within the run. */
+    private readonly start?: Pick<StartPage, "refusal">,
   ) {}
 
   async execute(step: ExecStep, limits: Limits): Promise<ExecResult> {
@@ -54,9 +57,12 @@ export class Executor {
       case "goto":
         await this.page.goto(step.url, { timeout, waitUntil: "domcontentloaded" });
         return;
-      case "back":
+      case "back": {
+        const refusal = await this.start?.refusal();
+        if (refusal !== undefined) throw new ActionError(refusal);
         await this.page.goBack({ timeout, waitUntil: "domcontentloaded" });
         return;
+      }
       default:
         await this.runElement(step, limits);
     }

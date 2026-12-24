@@ -83,6 +83,18 @@ describe("historyText", () => {
     expect(text.indexOf("Steps done so far")).toBeLessThan(text.indexOf("<page>"));
   });
 
+  it("tells how a wait ended", () => {
+    const wait = { kind: "wait", role: "browser", name: "Data loaded" } as const;
+    const text = historyText([
+      { ...wait, outcome: "state changed" },
+      { ...wait, name: "", outcome: "no visible change" },
+      { ...wait, outcome: "failed", why: "it did not come within 8 s" },
+    ]);
+    expect(text).toContain('1. waited for "Data loaded" -> it came\n');
+    expect(text).toContain("2. waited for the page to settle -> it was there\n");
+    expect(text).toContain('3. waited for "Data loaded" -> failed: it did not come within 8 s\n');
+  });
+
   it("shows the card text of repeated elements", () => {
     const add = { ...field(undefined), name: "Add to cart", context: "Sauce Labs Backpack $29.99" };
     expect(describeCandidate(add)).toMatch(/ \| in: "Sauce Labs Backpack \$29.99"$/);

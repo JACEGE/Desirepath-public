@@ -56,13 +56,14 @@ function fakeWorld(start: string, moves: Record<string, string>) {
     }),
     enrich: async (o: Observation) => o,
   };
-  const actor: Pick<StepActor, "act"> = {
+  const actor: Pick<StepActor, "act" | "answer"> = {
     act: async ({ exec }) => {
       const name = /name:'(.*)'/.exec("locator" in exec ? exec.locator : "")?.[1] ?? "";
       clicked.push(name);
       at = moves[`${at}|${name}`] ?? at;
       return { ok: true, durationMs: 5, sideEffect: false };
     },
+    answer: async () => "none",
   };
   return { observer, actor, clicked };
 }
@@ -88,7 +89,12 @@ async function setup(
     planner: new RoutePlanner(graph),
     store,
     observer: world.observer,
-    runner: new EdgeRunner({ actor: world.actor, variables: {}, logger: silentLogger }),
+    runner: new EdgeRunner({
+      actor: world.actor,
+      variables: {},
+      wait: { until: () => Promise.reject(new Error("no route here waits")) },
+      logger: silentLogger,
+    }),
     proves: async () => true,
     maxReplans: 3,
     logger: silentLogger,

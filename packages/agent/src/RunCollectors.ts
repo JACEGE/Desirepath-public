@@ -1,11 +1,14 @@
 import type { ConfirmFn } from "./irreversible.js";
+import type { Limits } from "./abort.js";
 import { ContentWait } from "./ContentWait.js";
 import { ClickGate } from "./ClickGate.js";
 import { PageLog } from "./done/PageLog.js";
 import { placeholderMask } from "./privacy/privateDeps.js";
 import type { ValueMask } from "./script/ValueMask.js";
+import { StartPage } from "./StartPage.js";
 import { StateUrlLog } from "./StateUrlLog.js";
 import { StepClock } from "./StepClock.js";
+import type { Page } from "playwright";
 import type { Logger } from "@desirepath/decision";
 
 /**
@@ -24,11 +27,13 @@ export type RunCollectors = {
   /** Puts names in place of the run's variable values. */
   mask: ValueMask;
   content: ContentWait;
+  start: StartPage;
 };
 
 const MAX_SCRIPTS_PER_RUN = 6;
 
 export function createCollectors(args: {
+  page: Page;
   confirm?: ConfirmFn;
   logger: Logger;
   variables: Readonly<Record<string, string>>;
@@ -42,5 +47,22 @@ export function createCollectors(args: {
     pages: new PageLog(),
     mask: placeholderMask(args.variables),
     content: new ContentWait(),
+    start: new StartPage(args.page),
   };
+}
+
+/** Notes where the run begins, and gives the page the time to build its content. */
+export async function beginRun(
+  { content, start }: RunCollectors,
+  page: Page,
+  limits: Limits,
+): Promise<void> {
+  content.start(page);
+  await start.remember();
+  await content.wait(page, limits);
+}
+
+export async function endRun({ content, start }: RunCollectors): Promise<void> {
+  content.stop();
+  await start.forget();
 }

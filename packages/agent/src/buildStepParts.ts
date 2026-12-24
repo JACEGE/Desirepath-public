@@ -7,6 +7,7 @@ import { buildPerceiver } from "./buildPerceiver.js";
 import { buildStepActor } from "./buildStepActor.js";
 import { DatasetRecorder } from "./DatasetRecorder.js";
 import type { RunCollectors } from "./RunCollectors.js";
+import { PageWait } from "./PageWait.js";
 import { StateObserver } from "./StateObserver.js";
 import { TraceRecorder } from "./TraceRecorder.js";
 import { placeholderMask } from "./privacy/privateDeps.js";
@@ -30,13 +31,15 @@ export function buildStepParts(args: LoopWiring, options: { hybrid: boolean }) {
   const { mask } = collect;
   const logger = deps.logger ?? silentLogger;
   const perceiver = buildPerceiver(config, deps);
+  const observer = new StateObserver(page, perceiver, {
+    urls: collect.urls,
+    pages: collect.pages,
+    hybrid: options.hybrid,
+    mask,
+  });
   return {
-    observer: new StateObserver(page, perceiver, {
-      urls: collect.urls,
-      pages: collect.pages,
-      hybrid: options.hybrid,
-      mask,
-    }),
+    observer,
+    wait: new PageWait({ page, observer, content: collect.content, mask }),
     actor: buildStepActor(page, config, { logger, ...collect }),
     trace: new TraceRecorder({ store, logger, gap: collect.gap }),
     dataset: new DatasetRecorder(page, {

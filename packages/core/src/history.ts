@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** One executed step of the current run, as shown to the decision model. Never holds variable values. */
 export const HistoryEntrySchema = z.object({
-  kind: z.enum(["click", "fill", "select", "press"]),
+  kind: z.enum(["click", "fill", "select", "press", "wait"]),
   role: z.string(),
   name: z.string(),
   /** Only for one of several equal controls: the text of its card or row. */

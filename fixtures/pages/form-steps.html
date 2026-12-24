@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Rad mieten</title>
+  </head>
+  <body>
+    <main></main>
+    <script>
+      /* A form in three steps. By default they share one address; ?push=1 adds a history entry per step. */
+      const push = new URLSearchParams(location.search).has("push");
+      const main = document.querySelector("main");
+      const NAMES = ["Abholort", "Rad", "Angaben"];
+      function show(step) {
+        window.step = step;
+        const back = step > 0 ? '<button onclick="show(step - 1)">Zurück</button>' : "";
+        main.innerHTML = `<h1>${NAMES[step]}</h1>${back}<button onclick="next()">Weiter</button>`;
+      }
+      function next() {
+        show(step + 1);
+        if (push) history.pushState({ step }, "");
+      }
+      addEventListener("popstate", (event) => show(event.state?.step ?? 0));
+      show(0);
+    </script>
+  </body>
+</html>

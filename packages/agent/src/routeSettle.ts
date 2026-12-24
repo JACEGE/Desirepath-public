@@ -12,7 +12,7 @@ import { type SettleOptions, waitForSettle } from "./settle.js";
 /** Upper bound for the wait: a request that never ends must not hold the step longer. */
 const CAP_MS = 1500;
 /** After the last load (or a URL change without any) this long is left for the page to render. */
-const RENDER_GRACE_MS = 100;
+export const RENDER_GRACE_MS = 100;
 
 const MARK = "window.__desirepathText = document.body?.textContent";
 

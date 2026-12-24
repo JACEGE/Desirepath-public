@@ -164,6 +164,22 @@ describe("list-filter.html", () => {
     );
     expect(adds.every((c) => c.locator.includes(">> nth="))).toBe(true); // stored target stays positional
   });
+  it("cuts a control's name out of its card only where it stands as words of its own", async () => {
+    await page.setContent(`<button>Deposit</button>
+      <form>Amount to be Deposited : <input type="number"><button>Deposit</button></form>
+      <ul><li><label for="a">Pick</label><input id="a" type="checkbox"> Pickled beans</li>
+      <li><input type="checkbox" aria-label="Pick"> Handpicked tea, Pick of the day</li></ul>
+      <p>Learn CSS, HTML and more <a href="#css">CSS</a></p>`);
+    const contexts = (await perceive("card words")).map((c) => c.context);
+    expect(contexts).toEqual([
+      undefined,
+      undefined,
+      "Amount to be Deposited :",
+      "Pickled beans",
+      "Handpicked tea, of the day",
+      undefined,
+    ]);
+  });
   it("filters, add to cart and cart view", async () => {
     await open("list-filter.html");
     await page.getByRole("button", { name: "Books", exact: true }).click();

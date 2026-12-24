@@ -1,6 +1,7 @@
 import type { Candidate, DecidedBy, Goal } from "@desirepath/core";
 import type { ResolvedAction } from "./ActionResolver.js";
 import type { DatasetRecorder } from "./DatasetRecorder.js";
+import { observeEffect } from "./effect.js";
 import { textChanged } from "./pageChange.js";
 import type { RunHistory } from "./RunHistory.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
@@ -9,7 +10,7 @@ import type { TraceRecorder } from "./TraceRecorder.js";
 import { toTransition } from "./toTransition.js";
 
 export type ActParts = {
-  actor: Pick<StepActor, "act">;
+  actor: Pick<StepActor, "act" | "answer">;
   observer: Pick<StateObserver, "observe">;
   dataset: DatasetRecorder;
 };
@@ -28,7 +29,9 @@ export type GatedStep = {
   label?: string;
 };
 
-export type Acted = { ok: true; to: Observation; progress: boolean } | Failure;
+export type Acted =
+  /** `busy` = without progress so far, but the page is still at work on it. */
+  { ok: true; to: Observation; progress: boolean; busy: boolean } | Failure;
 
 /** Runs an already gated step, observes the result and records it in history and graph. */
 export async function actAndRecord(
@@ -39,7 +42,12 @@ export async function actAndRecord(
   const { goal, from, candidate, resolved, decidedBy } = step;
   const outcome = await parts.actor.act({ exec: resolved.exec, role: candidate.role }, signal);
   if (!outcome.ok) return outcome;
-  const to = await parts.observer.observe(signal);
+  const { kind } = resolved.action;
+  const { to, busy } = await observeEffect(
+    parts,
+    { from, kind, busy: outcome.busy === true },
+    signal,
+  );
   const progress = step.history.record({
     from,
     to,
@@ -47,8 +55,9 @@ export async function actAndRecord(
     resolved,
     label: step.label,
     contentChanged: textChanged(from, to),
+    busy,
   });
   await parts.dataset.capture(step.stepNo);
   await step.trace.record(toTransition({ goal, from, to, resolved, outcome, decidedBy }));
-  return { ok: true, to, progress };
+  return { ok: true, to, progress, busy };
 }

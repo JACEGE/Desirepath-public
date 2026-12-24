@@ -26,9 +26,12 @@ type Variables = Readonly<Record<string, string>>;
 export const placeholderMask = (variables: Variables): ValueMask =>
   new ValueMask(variables, (name) => `%${name}%`);
 
-/** An address stays as written: a page must not be able to have a value sent somewhere. */
+/**
+ * An address stays as written: a page must not be able to have a value sent somewhere. What to wait for
+ * is compared with the masked page.
+ */
 function realStep(mask: ValueMask, step: PlanStep): PlanStep {
-  if (step.kind === "open") return step;
+  if (step.kind === "open" || step.kind === "wait") return step;
   const { text } = step;
   const target = mask.reveal(step.target);
   const variable = text === undefined ? undefined : mask.named(text);

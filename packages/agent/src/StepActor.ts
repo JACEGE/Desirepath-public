@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Frame, Page } from "playwright";
 import { SideEffectMonitor } from "@desirepath/perception";
 import { frameOf } from "./frameOf.js";
@@ -8,13 +9,15 @@ import type { Executor, ExecResult, ExecStep } from "./Executor.js";
 import type { StepClock } from "./StepClock.js";
 import type { ContentWait } from "./ContentWait.js";
 import { NetworkWatch } from "./NetworkWatch.js";
-import { markContent, waitForContent } from "./routeSettle.js";
+import { RENDER_GRACE_MS, markContent, waitForContent } from "./routeSettle.js";
 import { DEFAULT_SETTLE, type SettleOptions, waitForSettle } from "./settle.js";
 
 /** `why` = the reason in words a model may read; `error` may quote what was typed. */
 export type Failure = { ok: false; error: string; why?: string | undefined };
 
-export type ActOutcome = { ok: true; durationMs: number; sideEffect: boolean } | Failure;
+export type ActOutcome =
+  /** `busy` = the page still says that it is at work on it. */
+  { ok: true; durationMs: number; sideEffect: boolean; busy?: boolean } | Failure;
 
 export type ActTimeouts = { actionMs: number; settleMs: number };
 
@@ -83,9 +86,9 @@ export class StepActor {
     await waitForSettle({ page, options, network }, limits)
       .then(() => waitForContent({ page, options, network, urlBefore }, limits))
       .then(() => (actedIn ? waitForSettle({ page: actedIn, options }, limits) : undefined))
-      .then(() => (result.ok ? content?.wait(page, limits) : undefined))
       .catch((error: unknown) => logger.warn("settle failed", { error: String(error) }))
       .finally(() => network.stop());
+    const busy = result.ok && (await this.late(signal));
     const report = monitoring ? await monitor.stop().catch(() => undefined) : undefined;
     if (!result.ok) return { ok: false, error: result.error, why: result.why };
     this.options.clock?.lap();
@@ -93,6 +96,34 @@ export class StepActor {
       ok: true,
       durationMs: Math.round(performance.now() - started),
       sideEffect: (report?.sideEffect ?? false) || args.formState,
+      busy,
     };
+  }
+
+  /** Waits for the answer to what the last step asked a server for, and for the page to show it. */
+  async answer(signal: AbortSignal): Promise<"none" | "came" | "late"> {
+    const answer = (await this.options.content?.answer(signal)) ?? "none";
+    if (answer === "came") await this.settleAgain(signal);
+    return answer;
+  }
+
+  /** What comes after the page went quiet; true when it is still at work on the step after that. */
+  private async late(signal: AbortSignal): Promise<boolean> {
+    const { page, content, timeouts, logger } = this.options;
+    if (!content) return false;
+    const { waited, busy } = await content.work(page, signal);
+    if (waited) await this.settleAgain(signal);
+    await content
+      .wait(page, { signal, timeoutMs: timeouts.settleMs })
+      .catch((error: unknown) => logger.warn("settle failed", { error: String(error) }));
+    return busy;
+  }
+
+  private async settleAgain(signal: AbortSignal): Promise<void> {
+    const { page, settle: options = DEFAULT_SETTLE, timeouts, logger } = this.options;
+    await sleep(RENDER_GRACE_MS, undefined, { signal });
+    await waitForSettle({ page, options }, { signal, timeoutMs: timeouts.settleMs }).catch(
+      (error: unknown) => logger.warn("settle failed", { error: String(error) }),
+    );
   }
 }

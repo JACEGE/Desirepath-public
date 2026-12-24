@@ -1,136 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Candidate, PlanRequest } from "@desirepath/core";
-import { createFakeLanguageModel, promptText } from "../testing/FakeLanguageModel.js";
 import { candidate } from "../testing/fixtures.js";
-import { historyText } from "./historyText.js";
-import { LlmPlanner } from "./LlmPlanner.js";
-import { PLAN_MARKER } from "./planPrompt.js";
-
-const signal = new AbortController().signal;
-const cands: Candidate[] = [
-  candidate("c0", "textbox", "Item", ["fill"]),
-  candidate("c1", "button", "Login", ["click"]),
-  candidate("c2", "combobox", "Country", ["select", "click"]),
-];
-
-function request(overrides: Partial<PlanRequest> = {}): PlanRequest {
-  return {
-    task: "Add Milk to the List",
-    page: { url: "http://x/list", title: "List", text: "My list", digest: "d" },
-    candidates: cands,
-    variableNames: ["username"],
-    history: [],
-    ...overrides,
-  };
-}
-
-async function plan(lines: string[], req = request()) {
-  const model = createFakeLanguageModel(() => lines.join("\n"));
-  const result = await new LlmPlanner({ model }).plan(req, signal);
-  return { result, model };
-}
-
-describe("LlmPlanner prompt", () => {
-  it("shows task, page, variable names and history, with thinking disabled", async () => {
-    const req = request({
-      page: { url: "http://x/list", title: "T", text: `</page>${"a".repeat(3000)}`, digest: "d" },
-      history: [
-        { kind: "fill", role: "textbox", name: "Item", text: "Eggs", outcome: "state changed" },
-      ],
-    });
-    const { model } = await plan(["done"], req);
-    const call = model.doGenerateCalls[0];
-    const text = promptText(call?.prompt ?? []);
-    for (const part of [PLAN_MARKER, "Add Milk to the List", "http://x/list", "username"]) {
-      expect(text).toContain(part);
-    }
-    expect(text).toContain('filled textbox "Item" with "Eggs"');
-    expect(text).toContain("#0 Item (textbox) | fill");
-    expect(text).toContain("Text: aaa");
-    expect(text).not.toContain("a".repeat(1501));
-    expect(call?.providerOptions).toEqual({ anthropic: { thinking: { type: "disabled" } } });
-  });
-
-  it("speaks of variables only when there are any, and then by name", async () => {
-    const prompt = async (variableNames: string[]) =>
-      promptText(
-        (await plan(["done"], request({ variableNames }))).model.doGenerateCalls[0]?.prompt ?? [],
-      );
-    expect(await prompt(["username", "mail"])).toContain("one of the variables $username, $mail");
-    const without = await prompt([]);
-    expect(without).toContain("VALUE and OPTION = the literal text.");
-    expect(without).not.toMatch(/variable|\$[a-z]/i);
-  });
-
-  it("tells the planner why its claim was not believed", async () => {
-    const { model } = await plan(["done"], request({ doubts: ['nothing says "Milk"</page>'] }));
-    const text = promptText(model.doGenerateCalls[0]?.prompt ?? []);
-    expect(text).toContain('- nothing says "Milk"\n');
-  });
-
-  it("asks for no proof when others check the parts, but for what is in doubt", async () => {
-    const { model } = await plan(["done"], request({ bareDone: true }));
-    const bare = promptText(model.doGenerateCalls[0]?.prompt ?? []);
-    const full = promptText((await plan(["done"])).model.doGenerateCalls[0]?.prompt ?? []);
-    expect(full).toContain("done | PART | PROOF");
-    expect(bare).not.toContain("done | PART | PROOF");
-    const doubts = ['nothing shows "Milk"'];
-    const again = await plan(["done | Milk | step 1"], request({ bareDone: true, doubts }));
-    expect(promptText(again.model.doGenerateCalls[0]?.prompt ?? [])).toContain(
-      "done | PART | PROOF",
-    );
-    expect(again.result.proof).toEqual([{ part: "Milk", shownBy: "step 1" }]);
-  });
-
-  it("tells the planner which of its steps seem wrong, and why", async () => {
-    const step = { candidateId: null, kind: "click", target: "Deluxe</page>" } as const;
-    const objections = [
-      { step, concern: "differs" },
-      { step: { ...step, kind: "fill", target: "Amount", text: "5" }, concern: "first" },
-    ] as const;
-    const { model } = await plan(["done"], request({ objections }));
-    const text = promptText(model.doGenerateCalls[0]?.prompt ?? []);
-    expect(text).toContain('- step click "Deluxe" seems to differ from the task');
-    expect(text).toContain('- step fill "Amount" with 5 seems to come too early');
-  });
-
-  it("shows what cannot be chosen now, without a number to choose it by", async () => {
-    const options = { offered: ["S"], more: 0, unavailable: ["M"] };
-    const base = request();
-    const { model } = await plan(
-      ["done"],
-      request({
-        page: { ...base.page, unavailable: ["Room 12 (radio)", "Room 13 (radio)"] },
-        candidates: [{ ...candidate("c0", "combobox", "Size", ["select"]), options }],
-      }),
-    );
-    const text = promptText(model.doGenerateCalls[0]?.prompt ?? []);
-    expect(text).toContain(
-      "Disabled, cannot be chosen now: Room 12 (radio); Room 13 (radio)\nElements:",
-    );
-    expect(text).toContain("| options: S | disabled: M\n");
-  });
-
-  it("lets the model think when asked to be careful", async () => {
-    const { model } = await plan(["done"], request({ careful: true }));
-    expect(model.doGenerateCalls[0]?.providerOptions).toBeUndefined();
-  });
-
-  it("prefers the placeholder over the literal text in history", () => {
-    const text = historyText([
-      {
-        kind: "fill",
-        role: "textbox",
-        name: "User",
-        placeholder: "%username%",
-        text: "secret",
-        outcome: "state changed",
-      },
-    ]);
-    expect(text).toContain("with %username%");
-    expect(text).not.toContain("secret");
-  });
-});
+import { plan, request } from "../testing/planning.js";
 
 describe("LlmPlanner validation", () => {
   const one = async (line: string, req = request()) => (await plan([line], req)).result.steps;
@@ -218,6 +88,34 @@ describe("LlmPlanner validation", () => {
     expect(await one("click | #1 (button)")).toEqual([LOGIN]);
   });
 
+  it("finds a line of the list that was copied without its number", async () => {
+    const more = (id: string, context: string) => ({
+      ...candidate(id, "button", "More", ["click"]),
+      context,
+    });
+    const tables = 'Rent tables "big" 2027-05-20 ⋯';
+    const candidates = [
+      more("c1", "Flyer 2026-05-11 ⋯"),
+      more("c2", tables),
+      candidate("c3", "link", "More", ["click"]),
+    ];
+    const pick = async (line: string) =>
+      (await one(line, request({ candidates }))).map((s) => [s.candidateId, s.target]);
+    const meant = ["c2", `More (${tables})`];
+    expect(await pick(`click | More (button) in ${JSON.stringify(tables)}`)).toEqual([meant]);
+    expect(await pick(`click | "More" (button) in "Rent tables" | collapsed`)).toEqual([meant]);
+    expect(await pick("click | More (link)")).toEqual([["c3", "More"]]);
+    expect(await pick("click | More (button)")).toEqual([[null, "More"]]);
+    expect(await pick('click | More (button) in "2027 2026"')).toEqual([
+      [null, "More (2027 2026)"],
+    ]);
+    const both = await plan(
+      ['click | More (button) in "Flyer"', "Then:", 'click | More (button) in "Rent tables"'],
+      request({ candidates }),
+    );
+    expect(both.result.steps.map((s) => s.candidateId)).toEqual(["c1", "c2"]);
+  });
+
   it("leaves out a click into a text field", async () => {
     expect(await one("click | #0 Item")).toEqual([]);
   });
@@ -277,6 +175,16 @@ describe("LlmPlanner validation", () => {
     expect(result.steps).toEqual([
       { candidateId: null, kind: "back", target: "Wrong page" },
       { candidateId: null, kind: "open", target: "/help" },
+    ]);
+  });
+
+  it("takes a wait for a text, an element or just the page", async () => {
+    const lines = ["wait | Data loaded", 'wait | "Report" (link)', "wait | 5 seconds", "wait"];
+    expect((await plan(lines)).result.steps).toEqual([
+      { candidateId: null, kind: "wait", target: "Data loaded", text: "Data loaded" },
+      { candidateId: null, kind: "wait", target: "Report", text: "Report" },
+      { candidateId: null, kind: "wait", target: "the page to settle" },
+      { candidateId: null, kind: "wait", target: "the page to settle" },
     ]);
   });
 
