@@ -11,7 +11,7 @@ import { type Judged, isAlready, lookAtElement } from "./lookAtElement.js";
 import { ScriptError } from "./ScriptError.js";
 import { isReplayable, kindOf, resolvedAction } from "./scriptAction.js";
 import { type ElementKind, passesGate, unlisted } from "./scriptGate.js";
-import { carryOut, refuseHiddenEnter } from "./scriptHands.js";
+import { type Hands, carryOut, refuseHiddenEnter } from "./scriptHands.js";
 import type { ValueMask } from "./ValueMask.js";
 
 export type ScriptStepParts = Omit<ActParts, "actor"> & {
@@ -20,6 +20,7 @@ export type ScriptStepParts = Omit<ActParts, "actor"> & {
   gate: ClickGate;
   variables: Readonly<Record<string, string>>;
   mask: ValueMask;
+  secrets: Hands["secrets"];
   /** The goal as the user wrote it. */
   task: string;
   /** Time a line may take to find its element, and again to act on it. */
@@ -65,7 +66,8 @@ export class ScriptStep {
     const { seen, frame } = judged;
     const value = "value" in call ? this.valueOf(call.value) : "";
     refuseHiddenEnter(call, value);
-    const hands = { call, value, seen, timeoutMs: this.parts.lineMs };
+    const { lineMs: timeoutMs, secrets } = this.parts;
+    const hands = { call, value, seen, timeoutMs, secrets };
     const work = () => carryOut(element, hands, signal);
     const formState = FORM_CALLS.has(call.do);
     return this.parts.actor.perform({ work, frame, formState }, signal);

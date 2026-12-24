@@ -5,6 +5,7 @@ import { ClickGate } from "./ClickGate.js";
 import { PageLog } from "./done/PageLog.js";
 import { placeholderMask } from "./privacy/privateDeps.js";
 import type { ValueMask } from "./script/ValueMask.js";
+import { SecretAddresses } from "./SecretAddresses.js";
 import { StartPage } from "./StartPage.js";
 import { StateUrlLog } from "./StateUrlLog.js";
 import { StepClock } from "./StepClock.js";
@@ -30,6 +31,7 @@ export type RunCollectors = {
   mask: ValueMask;
   content: ContentWait;
   start: StartPage;
+  secrets: SecretAddresses;
 };
 
 const MAX_SCRIPTS_PER_RUN = 6;
@@ -52,6 +54,7 @@ export function createCollectors(args: {
     mask: placeholderMask(args.variables),
     content: new ContentWait(),
     start: new StartPage(args.page),
+    secrets: new SecretAddresses(args.page, args.logger),
   };
 }
 
@@ -66,7 +69,8 @@ export async function beginRun(
   await content.wait(page, limits);
 }
 
-export async function endRun({ content, start }: RunCollectors): Promise<void> {
+export async function endRun({ content, start, secrets }: RunCollectors): Promise<void> {
   content.stop();
   await start.forget();
+  await secrets.forget();
 }

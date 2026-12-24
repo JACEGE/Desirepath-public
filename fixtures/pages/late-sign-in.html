@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sign in</title>
+  </head>
+  <body>
+    <main id="view"></main>
+    <script>
+      const query = new URLSearchParams(location.search);
+      const kind = query.get("form") ?? "plain";
+      const late = Number(query.get("late") ?? -1);
+      const view = document.getElementById("view");
+      const BUTTON = "<button>Continue</button>";
+      const PLAIN_BUTTON = (run) => `<button type="button" onclick="${run}">Continue</button>`;
+      const USER = '<label>User <input name="user" /></label>';
+      const PASSWORD = (more) => `<label>Password <input type="password" ${more} /></label>`;
+      const FIELDS = `${USER}${PASSWORD('name="password"')}`;
+      const field = (label, more) => `<label>${label} <input ${more} /></label>`;
+      const form = (more, inside) => `<form ${more}>${inside}</form>`;
+      const FORMS = {
+        plain: form("", FIELDS + BUTTON),
+        post: form('method="post"', FIELDS + BUTTON),
+        spaced: form('method="post "', FIELDS + BUTTON),
+        buttonPost: form("", `${FIELDS}<button formmethod="post">Continue</button>`),
+        buttonScript: form(
+          "",
+          `${FIELDS}<button formaction="javascript:welcome()">Continue</button>`,
+        ),
+        echo: form('method="post" onsubmit="echo(this)"', FIELDS + BUTTON),
+        shown: form(
+          "",
+          field("Password", 'name="password" autocomplete="username current-password"') + BUTTON,
+        ),
+        card: form(
+          "",
+          field("Card", 'name="card" autocomplete="cc-number" oninput="group(this)"') + BUTTON,
+        ),
+        code: form("", field("Card code", 'name="cvc" autocomplete="cc-csc"') + BUTTON),
+        search: form("", field("City", 'name="city" autocomplete="one-time-code"') + BUTTON),
+        nameless: form("", PASSWORD("") + BUTTON),
+        renamed: form("onsubmit=\"this.password.removeAttribute('name')\"", FIELDS + BUTTON),
+        element: form("", `<secret-field name="password"></secret-field>${BUTTON}`),
+        submit: form("", FIELDS + PLAIN_BUTTON("this.form.submit()")),
+        later: form("", FIELDS + PLAIN_BUTTON("setTimeout(() => this.form.requestSubmit(), 100)")),
+        stopped: `<div onsubmit="event.stopPropagation()">${form("", FIELDS + BUTTON)}</div>`,
+        frame: `<iframe title="Sign in" src="?late=${late}" width="600" height="200"></iframe>`,
+        order: form("onsubmit=\"navigator.sendBeacon('/api/orders', 'x')\"", FIELDS + BUTTON),
+        slow: form('action="javascript:void(0)" onsubmit="welcomeSoon()"', FIELDS + BUTTON),
+        script: form('action="javascript:welcome()"', FIELDS + BUTTON),
+        next: form('onsubmit="showPlans()"', FIELDS + BUTTON),
+        remember: form(
+          "",
+          `${FIELDS}<label><input type="checkbox" name="keep" /> Keep</label>${BUTTON}`,
+        ),
+        shadow: "<sign-in></sign-in>",
+      };
+      window.__sent = 0;
+      function welcome() {
+        window.__sent += 1;
+        view.innerHTML = "<h1>Welcome back</h1>";
+      }
+      function group(card) {
+        card.value = card.value.replace(/\D/g, "").replace(/(\d{4})(?=\d)/g, "$1 ");
+      }
+      function echo(signIn) {
+        signIn.action = `?password=${encodeURIComponent(signIn.password.value)}`;
+      }
+      function welcomeSoon() {
+        setTimeout(welcome, 400);
+      }
+      function showPlans() {
+        window.__sent += 1;
+        view.innerHTML = `<h1>Plans</h1>${form('onsubmit="showPlans()"', BUTTON)}`;
+      }
+      function take(event) {
+        event.preventDefault();
+        welcome();
+      }
+      customElements.define(
+        "secret-field",
+        class extends HTMLElement {
+          static formAssociated = true;
+          connectedCallback() {
+            const internals = this.attachInternals();
+            this.attachShadow({ mode: "open" }).innerHTML =
+              '<label>Password <input type="password" /></label>';
+            this.shadowRoot
+              .querySelector("input")
+              .addEventListener("input", (event) => internals.setFormValue(event.target.value));
+          }
+        },
+      );
+      customElements.define(
+        "sign-in",
+        class extends HTMLElement {
+          connectedCallback() {
+            this.attachShadow({ mode: "open" }).innerHTML = FORMS.plain;
+          }
+        },
+      );
+      const isBack = query.has("user") || query.has("password");
+      view.innerHTML = `<h1>${isBack ? "Sign in again" : "Sign in"}</h1>${FORMS[kind] ?? FORMS.plain}`;
+      if (query.has("beacon")) {
+        document.addEventListener("click", () => navigator.sendBeacon("/api/collect", "click"));
+      }
+      if (kind === "marked") {
+        document.addEventListener("submit", (event) => event.target.__owner?.onSubmit(event));
+      }
+      const LISTEN = {
+        window: () => window.addEventListener("submit", take),
+        marked: (signIn) => (signIn.__owner = { onSubmit: take }),
+        button: (signIn) => signIn.querySelector("button").addEventListener("click", take),
+        around: () => view.addEventListener("submit", take),
+        redrawn: () => {
+          view.innerHTML = `<h1>Sign in</h1>${FORMS.plain}`;
+          view.querySelector("form").addEventListener("submit", take);
+        },
+      };
+      const listen = () => {
+        const root = kind === "shadow" ? document.querySelector("sign-in").shadowRoot : view;
+        const signIn = root.querySelector("form");
+        if (LISTEN[kind]) LISTEN[kind](signIn);
+        else signIn.addEventListener("submit", take);
+      };
+      if (late >= 0) setTimeout(listen, late);
+    </script>
+  </body>
+</html>

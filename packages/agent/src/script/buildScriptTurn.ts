@@ -20,6 +20,7 @@ export function buildScriptTurn(args: LoopWiring & { scripter: Scripter }): Scri
       actor,
       dataset,
       gate: collect.gate,
+      secrets: collect.secrets,
       lineMs: LINE_MS,
     }),
     budget: collect.scripts,

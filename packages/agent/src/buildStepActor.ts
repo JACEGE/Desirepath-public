@@ -4,6 +4,7 @@ import type { AgentConfig } from "./config.js";
 import type { ContentWait } from "./ContentWait.js";
 import { Executor } from "./Executor.js";
 import type { ValueMask } from "./script/ValueMask.js";
+import type { SecretAddresses } from "./SecretAddresses.js";
 import type { StartPage } from "./StartPage.js";
 import type { StepClock } from "./StepClock.js";
 import { StepActor } from "./StepActor.js";
@@ -17,12 +18,13 @@ export function buildStepActor(
     mask: ValueMask;
     content: ContentWait;
     start: StartPage;
+    secrets: SecretAddresses;
     clock?: StepClock;
   },
 ): StepActor {
   return new StepActor({
     page,
-    executor: new Executor(page, extras.mask, extras.start),
+    executor: new Executor(page, extras.mask, extras.start, extras.secrets),
     timeouts: config.timeouts,
     settle: config.settle,
     logger: extras.logger,

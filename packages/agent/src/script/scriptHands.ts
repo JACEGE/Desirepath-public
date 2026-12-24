@@ -7,10 +7,17 @@ import { chooseOption } from "../chooseOption.js";
 import { coverOf } from "../coveredBy.js";
 import type { ExecResult } from "../Executor.js";
 import { fillField } from "../fillField.js";
+import type { SecretAddresses } from "../SecretAddresses.js";
 import { ScriptError } from "./ScriptError.js";
 
 /** Real text to type, filled in at the last moment. */
-export type Hands = { call: ScriptAct; value: string; seen: InspectedElement; timeoutMs: number };
+export type Hands = {
+  call: ScriptAct;
+  value: string;
+  seen: InspectedElement;
+  timeoutMs: number;
+  secrets: Pick<SecretAddresses, "keepOut">;
+};
 
 /** Typing a line break key by key would press Enter behind the gate's back. */
 export function refuseHiddenEnter(call: ScriptAct, value: string): void {
@@ -20,7 +27,8 @@ export function refuseHiddenEnter(call: ScriptAct, value: string): void {
 }
 
 async function perform(element: ElementHandle, hands: Hands): Promise<void> {
-  const { call, value, timeoutMs: timeout } = hands;
+  const { call, value, timeoutMs: timeout, secrets } = hands;
+  if (call.do === "fill" || call.do === "type") await secrets.keepOut(element, value);
   switch (call.do) {
     case "click":
       // Exactly the point whose controls the gate has seen.

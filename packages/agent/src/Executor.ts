@@ -2,10 +2,12 @@ import type { Page } from "playwright";
 import { ENTER_FRAME } from "@desirepath/perception";
 import { type Limits, withLimits } from "./abort.js";
 import { ActionError } from "./ActionError.js";
+import { awaitTakenForm } from "./awaitTakenForm.js";
 import { chooseOption } from "./chooseOption.js";
 import { clickFast, revealForInput } from "./fastClick.js";
 import { fillField } from "./fillField.js";
-import { resolveTarget } from "./resolveTarget.js";
+import { type Target, resolveTarget } from "./resolveTarget.js";
+import type { SecretAddresses } from "./SecretAddresses.js";
 import type { StartPage } from "./StartPage.js";
 import { ValueMask } from "./script/ValueMask.js";
 
@@ -20,6 +22,8 @@ export type ExecStep =
     }
   | { kind: "goto"; url: string }
   | { kind: "back" };
+
+type ElementStep = Extract<ExecStep, { locator: string }>;
 
 export type ExecResult =
   | { ok: true; durationMs: number }
@@ -37,6 +41,7 @@ export class Executor {
     private readonly mask = new ValueMask({}),
     /** Keeps the back button within the run. */
     private readonly start?: Pick<StartPage, "refusal">,
+    private readonly secrets?: SecretAddresses,
   ) {}
 
   async execute(step: ExecStep, limits: Limits): Promise<ExecResult> {
@@ -68,16 +73,13 @@ export class Executor {
     }
   }
 
-  private async runElement(
-    step: Extract<ExecStep, { locator: string }>,
-    limits: Limits,
-  ): Promise<void> {
+  private async runElement(step: ElementStep, limits: Limits): Promise<void> {
     const point = XY.exec(step.locator);
     if (point) {
       await this.runAtPoint(step, { x: Number(point[1]), y: Number(point[2]) });
       return;
     }
-    const { target, timeout } = await resolveTarget(this.page, step, limits);
+    const { target, timeout } = await this.whenTaken(step, limits);
     if (step.kind === "click") {
       return clickFast(target, timeout, { framed: step.locator.includes(ENTER_FRAME) });
     }
@@ -86,7 +88,21 @@ export class Executor {
     if (step.kind === "press") await target.press("Enter", { timeout });
     else if (step.kind === "select") {
       await chooseOption(await target.elementHandle({ timeout }), value, timeout);
-    } else await fillField(await target.elementHandle({ timeout }), value, timeout);
+    } else {
+      const field = await target.elementHandle({ timeout });
+      await this.secrets?.keepOut(field, value);
+      await fillField(field, value, timeout);
+    }
+  }
+
+  private async whenTaken(step: ElementStep, limits: Limits): Promise<Target> {
+    const found = await resolveTarget(this.page, step, limits);
+    const session = this.secrets?.session;
+    if (!session) return found;
+    const waited = await awaitTakenForm(session, { ...found, kind: step.kind }, limits);
+    if (waited === 0) return found;
+    const left = { ...limits, timeoutMs: limits.timeoutMs - waited };
+    return resolveTarget(this.page, step, left);
   }
 
   private async runAtPoint(

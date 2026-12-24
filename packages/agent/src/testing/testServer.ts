@@ -5,11 +5,17 @@ import type { AddressInfo } from "node:net";
 
 const FIXTURES = new URL("../../../../fixtures/pages/", import.meta.url).pathname;
 
-export type FixtureServer = { baseUrl: string; close: () => Promise<void> };
+export type FixtureServer = {
+  baseUrl: string;
+  requests: string[];
+  close: () => Promise<void>;
+};
 
 /** Serves fixtures/pages over http on a random port (cookies need http); POST /api/* answers 200. */
 export async function startFixtureServer(): Promise<FixtureServer> {
+  const requests: string[] = [];
   const server: Server = createServer((req, res) => {
+    requests.push(`${req.method} ${req.url}`);
     const path = new URL(req.url ?? "/", "http://x").pathname;
     if (req.method === "POST" && path.startsWith("/api/")) {
       req.resume();
@@ -27,6 +33,7 @@ export async function startFixtureServer(): Promise<FixtureServer> {
   if (address === null || typeof address === "string") throw new Error("no port");
   return {
     baseUrl: `http://127.0.0.1:${(address as AddressInfo).port}`,
+    requests,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }

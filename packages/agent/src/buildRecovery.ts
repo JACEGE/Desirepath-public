@@ -18,14 +18,14 @@ export function buildRecovery(args: {
   config: AgentConfig;
   deps: AgentDeps;
   store: RunStore;
-  collect: Pick<RunCollectors, "urls" | "gate" | "mask" | "content" | "start">;
+  collect: Pick<RunCollectors, "urls" | "gate" | "mask" | "content" | "start" | "secrets">;
 }): RecoveryPolicy | undefined {
   const { page, config, deps, store } = args;
-  const { urls, gate, mask, content, start } = args.collect;
+  const { urls, gate, mask, content, start, secrets } = args.collect;
   const { enabled, maxAttempts } = config.recovery;
   if (!enabled || maxAttempts <= 0) return undefined;
   const logger = deps.logger ?? silentLogger;
-  const actor = buildStepActor(page, config, { logger, mask, content, start });
+  const actor = buildStepActor(page, config, { logger, mask, content, start, secrets });
   const observer = new StateObserver(page, buildPerceiver(config, deps), { urls, mask });
   const wait = new PageWait({ page, observer, content, mask });
   const navigator = new RecoveryNavigator({
