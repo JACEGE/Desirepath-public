@@ -81,6 +81,20 @@ describe("schemas", () => {
     expect(DecisionRecordSchema.safeParse({ ...rec, confidence: 1.5 }).success).toBe(false);
   });
 
+  it("keeps what a row says out of decision records", () => {
+    const inRow = { ...candidate, row: { text: "Ben, 38 hours", nth: 0 }, rowHash: { read: "a1" } };
+    expect(CandidateSchema.parse(inRow)).toEqual(inRow);
+    const rec = {
+      state: fp("a"),
+      goal: "approve",
+      candidates: [inRow],
+      chosenId: "c1",
+      decidedBy: "llm",
+      confidence: 0.9,
+    };
+    expect(DecisionRecordSchema.parse(rec).candidates).toEqual([candidate]);
+  });
+
   it("normalizes goals", () => {
     expect(toGoal("  Log   IN ")).toBe("log in");
     expect(() => toGoal("   ")).toThrow();
@@ -125,5 +139,20 @@ describe("actionKey", () => {
     const milk = actionKey({ kind: "fill", target, literal: "buy milk" });
     expect(milk).not.toBe(plain);
     expect(actionKey({ kind: "fill", target, literal: "walk the dog" })).not.toBe(milk);
+  });
+
+  it("tells rows and paths apart and keeps the key of actions without them", () => {
+    const plain = actionKey({ kind: "click", target });
+    expect(plain).toBe(JSON.stringify(["click", "textbox", "Todo", "#new"]));
+    const inRow = (read: string) => ({ ...target, rowHash: { read, unnumbered: "same" } });
+    const keys = [
+      plain,
+      actionKey({ kind: "click", target: inRow("ben") }),
+      actionKey({ kind: "click", target: inRow("carla") }),
+      actionKey({ kind: "click", target, pathHash: "ben" }),
+      actionKey({ kind: "click", target: inRow("ben"), pathHash: "ben" }),
+      actionKey({ kind: "click", target: { ...target, rowHash: {} } }),
+    ];
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });

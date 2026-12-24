@@ -1,29 +1,64 @@
-import type { Action, ActionTarget, Candidate, Transition } from "@desirepath/core";
+import type { Action, ActionTarget, Candidate, RowHash, Transition } from "@desirepath/core";
 import { normalizeName } from "@desirepath/memory";
 import { irreversibleLabel, irreversibleText } from "./irreversible.js";
 import type { ExecStep } from "./Executor.js";
+import { calledName, frameOf } from "./knownPlace.js";
 import { hasLetters, sameText, textOf } from "./vision/visibleText.js";
 
-/**
- * Finds the live element for a stored target. DOM targets: same locator first, else same role +
- * name, else the one element with the same role and fingerprint-normalized name (digits -> #, e.g.
- * "Cart (0)" vs "Cart (1)"); an ambiguous normalized match is no match. Visual targets: see
- * `findVisual`.
- */
+export type Known = { candidate: Candidate; sure: boolean } | { why: string };
+
+const NOT_TOLD_APART = "nothing tells which of several equal controls was learned";
+const ROW_GONE = "the row of the learned control is not on this page";
+
 export function findCandidate(
   candidates: readonly Candidate[],
   target: ActionTarget,
 ): Candidate | undefined {
-  if (isVisualTarget(target)) return findVisual(candidates, target);
-  const named = candidates.filter((c) => c.role === target.role && !c.nameFrom);
-  const exact =
-    candidates.find((c) => c.locator === target.locator && c.role === target.role) ??
-    named.find((c) => c.name === target.name && c.name !== "");
-  // Elements without a name of their own are only the same where the locator says so.
-  if (exact || target.name === "") return exact;
-  const wanted = normalizeName(target.name);
-  const similar = named.filter((c) => normalizeName(c.name) === wanted);
-  return similar.length === 1 ? similar[0] : undefined;
+  const known = findKnown(candidates, target);
+  return known && "candidate" in known ? known.candidate : undefined;
+}
+
+export function findKnown(
+  candidates: readonly Candidate[],
+  target: ActionTarget,
+): Known | undefined {
+  if (isVisualTarget(target)) {
+    const candidate = findVisual(candidates, target);
+    return candidate && { candidate, sure: true };
+  }
+  const equal = equalControls(candidates, target);
+  const [first] = equal;
+  if (!first) return undefined;
+  if (target.rowHash) return findInRow(equal, target);
+  if (equal.length > 1 || first.rowHash) return { why: NOT_TOLD_APART };
+  const hasOwnName = first.name !== "" && !first.nameFrom;
+  const isThere = hasOwnName || first.locator === target.locator;
+  return isThere ? { candidate: first, sure: true } : undefined;
+}
+
+function equalControls(
+  candidates: readonly Candidate[],
+  { role, name, locator }: ActionTarget,
+): Candidate[] {
+  const ofRole = candidates.filter((c) => c.role === role);
+  const exact = ofRole.filter((c) => calledName(c) === name);
+  const wanted = normalizeName(name);
+  const similar = ofRole.filter((c) => !c.nameFrom && normalizeName(c.name) === wanted);
+  const called = exact.length > 0 || name === "" ? exact : similar;
+  const inFrame = called.filter((c) => frameOf(c.locator) === frameOf(locator));
+  return inFrame.length > 0 ? inFrame : called;
+}
+
+function findInRow(equal: readonly Candidate[], { name, rowHash }: ActionTarget): Known {
+  const reading = (kind: keyof RowHash): Candidate | undefined => {
+    const wanted = rowHash?.[kind];
+    const found = equal.filter((c) => wanted !== undefined && c.rowHash?.[kind] === wanted);
+    return found.length === 1 ? found[0] : undefined;
+  };
+  const same = reading("read");
+  const candidate = same ?? reading("unnumbered");
+  if (!candidate) return { why: rowHash?.read === undefined ? NOT_TOLD_APART : ROW_GONE };
+  return { candidate, sure: same !== undefined && calledName(candidate) === name };
 }
 
 /** A stored detector-box target (`xy=` locator): neither its position nor its region signature is stable. */

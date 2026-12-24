@@ -73,7 +73,7 @@ type Way = Pick<PlannedRoute, "steps" | "free" | "goalRoute">;
  * Rung 1: replays the cheapest known route like a navigation app. Every step is verified on the
  * page. On deviation the way is planned again from where the page is, but a step that belongs to
  * the goal is neither skipped nor repeated; when no way remains, control goes to the model with
- * everything done so far. Never asks a model.
+ * everything done so far.
  */
 export class Replayer {
   constructor(private readonly o: ReplayerOptions) {}
@@ -148,7 +148,8 @@ export class Replayer {
       if (mayShowInPixels(edge)) {
         run.observation = await this.o.observer.enrich(run.observation, signal);
       }
-      const result = await this.o.runner.run({ edge, observation: run.observation }, signal);
+      const step = { edge, observation: run.observation, done: run.done };
+      const result = await this.o.runner.run(step, signal);
       if (result.kind === "unresolvable") return { kind: "handoff", why: result.why };
       if (result.kind === "denied") return { kind: "denied", why: "irreversible action denied" };
       if (result.kind !== "done") {

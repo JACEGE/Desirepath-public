@@ -22,6 +22,7 @@ export function elementTarget(candidate: Candidate, modelLabel?: string): Action
     // What a select shows now is no name to remember it by.
     name: candidate.nameFrom === "choice" ? "" : candidate.name,
     locator: candidate.locator,
+    ...(candidate.rowHash ? { rowHash: candidate.rowHash } : {}),
     ...(label ? { label } : {}),
     ...(visibleText ? { visibleText } : {}),
   };

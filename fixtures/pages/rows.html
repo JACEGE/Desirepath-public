@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Rows Fixture</title>
+  </head>
+  <body>
+    <main></main>
+    <script>
+      const PAGE = {
+        intro: "Good morning, 3 orders today",
+        lists: [
+          {
+            heading: "Shop",
+            rows: [
+              { text: "Blue Mug, 12 euros", buttons: ["Add to cart"], links: ["Details"] },
+              { text: "Red Mug, 12 euros", buttons: ["Add to cart"], links: ["Details"] },
+            ],
+          },
+        ],
+        after: "In your cart: 1 x {item}",
+      };
+      const { intro = "", lists, after = "Done" } = { ...PAGE, ...window.__now };
+      const main = document.querySelector("main");
+      const done = (window.__done = []);
+      const itemOf = (text) => text.split(",")[0];
+      function add(parent, tag, text) {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        parent.append(element, " ");
+        return element;
+      }
+      function show(title, text) {
+        main.replaceChildren();
+        add(main, "h1", title);
+        add(main, "p", text);
+      }
+      async function press(name, text) {
+        done.push(`${name}: ${text}`);
+        await fetch("/api/rows", { method: "POST" });
+        show("Done", after.replace("{item}", itemOf(text)));
+      }
+      function open(name, text) {
+        done.push(`${name}: ${text}`);
+        location.hash = `#/${encodeURIComponent(itemOf(text))}`;
+        show(itemOf(text), `Everything about the ${itemOf(text)}`);
+      }
+      function addRow(list, { text, buttons = [], links = [] }) {
+        const row = add(list, "li", `${text} `);
+        for (const name of buttons) add(row, "button", name).onclick = () => press(name, text);
+        for (const name of links) {
+          const link = add(row, "a", name);
+          link.href = "#";
+          link.onclick = (event) => {
+            event.preventDefault();
+            open(name, text);
+          };
+        }
+      }
+      add(main, "p", intro);
+      for (const { heading, rows } of lists) {
+        add(main, "h2", heading);
+        const list = add(main, "ul", "");
+        for (const row of rows) addRow(list, row);
+      }
+    </script>
+  </body>
+</html>

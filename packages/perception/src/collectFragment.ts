@@ -66,7 +66,7 @@ function actionsOf(el, role) {
   return ['click'];
 }
 /** The text of 'root' as read aloud; 'skip' = an element of it to leave out. */
-function contentText(node, root, skip) {
+function contentText(node, root, skip, read) {
   if (node === skip) return '';
   if (node.nodeType === 3) return node.data;
   if (node.nodeType !== 1) return '';
@@ -80,8 +80,8 @@ function contentText(node, root, skip) {
   }
   var out = '';
   var slotted = node.tagName === 'SLOT' ? node.assignedNodes() : [];
-  (slotted.length ? slotted : Array.from(node.childNodes)).forEach(function (c) { out += contentText(c, root, skip); });
-  if (node !== root && getComputedStyle(node).display !== 'inline') out = ' ' + out + ' ';
+  (slotted.length ? slotted : Array.from(node.childNodes)).forEach(function (c) { out += read ? read(c) : contentText(c, root, skip); });
+  if (node !== root && cs.display !== 'inline') out = ' ' + out + ' ';
   return out;
 }
 function nameOf(el, role) {

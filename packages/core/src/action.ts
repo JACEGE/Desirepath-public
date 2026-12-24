@@ -9,6 +9,7 @@ const ElementActionSchema = z.object({
   value: z.string().optional(),
   /** Text quoted from the goal itself ("Thor Hammer"), so it may be stored. Never a variable's value. */
   literal: z.string().optional(),
+  pathHash: z.string().optional(),
 });
 
 export const ActionSchema = z.union([
@@ -39,6 +40,8 @@ export function actionKey(action: Action): string {
         action.target.name,
         action.target.locator,
         ...(action.literal === undefined ? [] : [action.literal]),
+        ...(action.target.rowHash ? ["row", action.target.rowHash.read ?? ""] : []),
+        ...(action.pathHash === undefined ? [] : ["path", action.pathHash]),
       ]);
   }
 }

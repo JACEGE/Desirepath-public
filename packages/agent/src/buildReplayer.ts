@@ -11,6 +11,7 @@ import { Replayer } from "./Replayer.js";
 import { StateObserver } from "./StateObserver.js";
 import type { RunCollectors } from "./RunCollectors.js";
 import { buildStepActor } from "./buildStepActor.js";
+import { fitsTask } from "./steps/doubtfulStep.js";
 import type { RunStore } from "./privacy/PrivateStore.js";
 
 /**
@@ -49,7 +50,14 @@ export function buildReplayer(args: {
     planner: new RoutePlanner(graph),
     store,
     observer,
-    runner: new EdgeRunner({ actor, variables, gate: collect.gate, wait, logger }),
+    runner: new EdgeRunner({
+      actor,
+      variables,
+      gate: collect.gate,
+      fitsTask: fitsTask({ checker: deps.stepChecker, task: args.task, logger }),
+      wait,
+      logger,
+    }),
     proves: replayProof({
       page,
       isDone: deps.isDone,

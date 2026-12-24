@@ -11,6 +11,7 @@ beforeAll(async () => {
 });
 afterAll(async () => h.close());
 
+const LOGIN_V2 = new URL("../../../fixtures/pages/login-v2.html", import.meta.url).pathname;
 const config = { variables: { email: "me@example.com", password: "hunter2" } };
 const LOGIN = [
   { role: "textbox", name: "Email" },
@@ -109,7 +110,11 @@ describe("Agent replay (rung 1)", () => {
     }).run("log in");
     const loginState = first.transitions[2]?.from ?? fail();
 
-    const page = await open("login-v2.html");
+    const page = await h.newPage();
+    await page.route("**/login.html", (route) =>
+      route.fulfill({ path: LOGIN_V2, contentType: "text/html" }),
+    );
+    await page.goto(`${h.server.baseUrl}/login.html`);
     const deps = scriptedDeps([{ role: "button", name: "Continue" }], "Log out");
     const second = await new Agent(page, config, { ...deps, store }).run("log in");
     expect(second.success).toBe(true);

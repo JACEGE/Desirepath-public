@@ -163,6 +163,18 @@ describe("the graph behind the filter", () => {
     raw.close();
   });
 
+  it("leaves the hashes of a place as they are, whatever a value looks like", async () => {
+    const raw = new SqliteGraphStore(":memory:");
+    const hash = "5ad1c1234e0ada77";
+    const target = { role: "button", name: "Add", locator: "b", rowHash: { read: hash } };
+    const click = edge({ kind: "click", target, pathHash: hash }, "b");
+    const pin = new Privacy({ pin: "1234", firstName: "ada" }, undefined);
+    await pin.store(raw).upsertTransition(click);
+    expect(raw.loadGraph().allTransitions()[0]?.action).toEqual(click.action);
+    expect(pin.store(raw).loadGraph().allTransitions()[0]?.action).toEqual(click.action);
+    raw.close();
+  });
+
   it("keeps no address with a value in it", async () => {
     const raw = new SqliteGraphStore(":memory:");
     const store = privacy.store(raw);

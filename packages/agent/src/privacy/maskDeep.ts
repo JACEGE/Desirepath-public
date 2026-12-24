@@ -9,6 +9,8 @@ const OWN_WORDS = new Set([
   "marks",
   "hash",
   "digest",
+  "rowHash",
+  "pathHash",
   "origin",
   "kind",
   "role",

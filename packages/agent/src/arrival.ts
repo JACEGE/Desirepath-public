@@ -84,9 +84,8 @@ function isReady(now: Observation, { before, edge, state, next }: Expected): boo
   return moved && now.state.origin === state.origin && offers(now, next.action.target);
 }
 
-/** Exactly the recorded control, not one that is merely similar. */
-function offers(now: Observation, { role, locator }: ActionTarget): boolean {
-  return now.candidates.some(
-    (c) => c.source === "dom" && c.locator === locator && c.role === role && !c.status?.disabled,
-  );
+function offers(now: Observation, target: ActionTarget): boolean {
+  const found = findCandidate(now.candidates, target);
+  if (found?.source !== "dom" || found.status?.disabled) return false;
+  return target.rowHash !== undefined || found.locator === target.locator;
 }

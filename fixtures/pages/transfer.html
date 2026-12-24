@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Transfer Fixture</title>
+  </head>
+  <body>
+    <header><button></button></header>
+    <main>
+      <h1>Transfer</h1>
+      <form>
+        <label>Recipient <input name="to" /></label>
+        <label>Amount <input name="amount" /></label>
+        <button>Transfer</button>
+      </form>
+    </main>
+    <script>
+      const account = window.__now?.account ?? "Household";
+      const done = (window.__done = []);
+      const form = document.querySelector("form");
+      document.querySelector("header button").textContent = `Account: ${account}`;
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const { to, amount } = Object.fromEntries(new FormData(form));
+        done.push(`${amount} to ${to} from ${account}`);
+        await fetch("/api/transfer", { method: "POST" });
+        form.outerHTML = `<p>${amount} euros were sent to ${to}.</p>`;
+      });
+    </script>
+  </body>
+</html>

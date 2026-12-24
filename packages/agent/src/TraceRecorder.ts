@@ -1,6 +1,7 @@
 import { type Transition, sameState } from "@desirepath/core";
 import { keyedByFill } from "./keyedByFill.js";
 import type { Logger } from "@desirepath/decision";
+import { onPath } from "./knownPlace.js";
 import type { RunStore } from "./privacy/PrivateStore.js";
 
 /**
@@ -9,6 +10,7 @@ import type { RunStore } from "./privacy/PrivateStore.js";
  */
 export class TraceRecorder {
   private readonly trace: Transition[] = [];
+  private lastPath: string | undefined;
 
   constructor(
     private readonly options: {
@@ -23,10 +25,11 @@ export class TraceRecorder {
     return this.trace;
   }
 
-  async record(step: Transition): Promise<void> {
+  async record(step: Transition, pathHash?: string): Promise<void> {
     if (step.action.kind === "wait") await this.keepCause();
+    this.lastPath = pathHash;
     if (!this.options.store.canHold(step)) return this.skip(step);
-    const transition = keyedByFill(step, this.trace.at(-1));
+    const transition = keyedByFill(onPath(step, pathHash), this.trace.at(-1));
     this.trace.push(transition);
     await this.store(transition);
   }
@@ -38,7 +41,7 @@ export class TraceRecorder {
   private async keepCause(): Promise<void> {
     const cause = this.trace.at(-1);
     if (!cause || cause.sideEffect || !sameState(cause.from, cause.to)) return;
-    const kept = { ...cause, sideEffect: true };
+    const kept = onPath({ ...cause, sideEffect: true }, this.lastPath);
     this.trace[this.trace.length - 1] = kept;
     await this.store({ ...kept, stats: { ...kept.stats, hits: 0 } });
   }

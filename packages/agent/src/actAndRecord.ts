@@ -58,6 +58,7 @@ export async function actAndRecord(
     busy,
   });
   await parts.dataset.capture(step.stepNo);
-  await step.trace.record(toTransition({ goal, from, to, resolved, outcome, decidedBy }));
+  const transition = toTransition({ goal, from, to, resolved, outcome, decidedBy });
+  await step.trace.record(transition, from.pathHash);
   return { ok: true, to, progress, busy };
 }

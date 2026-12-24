@@ -25,7 +25,7 @@ export function toGoal(text: string): Goal {
 export const DecisionRecordSchema = z.object({
   state: StateFingerprintSchema,
   goal: z.string().min(1),
-  candidates: z.array(CandidateSchema),
+  candidates: z.array(CandidateSchema.omit({ row: true, rowHash: true })),
   chosenId: z.string().min(1),
   decidedBy: z.enum(["llm", "ranker"]),
   confidence: z.number().min(0).max(1),

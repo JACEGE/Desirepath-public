@@ -6,7 +6,8 @@ import type { PageWait } from "./PageWait.js";
 import { type StepActor, changesFormState } from "./StepActor.js";
 import { ClickGate } from "./ClickGate.js";
 import { needsLiveLook } from "./irreversibleGate.js";
-import { elementExec, findCandidate, isVisualTarget, placeholderValue } from "./replayTarget.js";
+import { elementExec, findKnown, isVisualTarget, placeholderValue } from "./replayTarget.js";
+import type { FitsTask } from "./steps/doubtfulStep.js";
 
 export type EdgeRun =
   /** `effect` = it sent or stored something, whatever the page shows. */
@@ -21,30 +22,36 @@ export type EdgeRunnerOptions = {
   variables: Readonly<Record<string, string>>;
   /** The run's irreversible-click gate (shared with the decision loop); denies every risky click when absent. */
   gate?: ClickGate;
+  fitsTask?: FitsTask;
   wait: Pick<PageWait, "until">;
   logger: Logger;
 };
 
-type Prepared = { exec: ExecStep; candidate?: Candidate } | EdgeRun;
+type Prepared = { exec: ExecStep; candidate?: Candidate; sure?: boolean } | EdgeRun;
 
-/** Runs one stored edge against the live page: map target, fill placeholder, gate, act. No LLM. */
+type EdgeStep = { edge: Transition; observation: Observation; done?: readonly Transition[] };
+
+const IN_DOUBT = "the learned step does not surely do what the task asks on this page";
+
+/** Runs one stored edge against the live page: map target, fill placeholder, gate, act. */
 export class EdgeRunner {
   private readonly gate: ClickGate;
+  private pathCompared = false;
 
   constructor(private readonly options: EdgeRunnerOptions) {
     this.gate = options.gate ?? new ClickGate({ logger: options.logger });
   }
 
-  async run(
-    args: { edge: Transition; observation: Observation },
-    signal: AbortSignal,
-  ): Promise<EdgeRun> {
-    const { action } = args.edge;
-    if (action.kind === "wait") return this.wait(action.text, args.observation, signal);
-    const prepared = this.prepare({ action }, args.observation);
+  async run(step: EdgeStep, signal: AbortSignal): Promise<EdgeRun> {
+    const { action } = step.edge;
+    if (action.kind === "wait") return this.wait(action.text, step.observation, signal);
+    const prepared = this.prepare({ action }, step.observation);
     if (!("exec" in prepared)) return prepared;
     const { exec, candidate } = prepared;
-    if (candidate && !(await this.allowed(args.edge, candidate))) return { kind: "denied" };
+    if (!(await this.isKnown(step, prepared, signal))) {
+      return { kind: "unresolvable", why: IN_DOUBT };
+    }
+    if (candidate && !(await this.allowed(step.edge, candidate))) return { kind: "denied" };
     const role = candidate?.role ?? "";
     const outcome = await this.options.actor.act({ exec, role }, signal);
     if (!outcome.ok) return { kind: "failed", error: outcome.error };
@@ -79,12 +86,14 @@ export class EdgeRunner {
     if (action.kind === "back") return { exec: { kind: "back" } };
     const live = needsLiveLook(action);
     if (live) return { kind: "unresolvable", why: live };
-    const candidate = findCandidate(observation.candidates, action.target);
-    if (!candidate) {
+    const known = findKnown(observation.candidates, action.target);
+    if (!known) {
       return isVisualTarget(action.target)
         ? { kind: "unresolvable", why: "visual control moved and no live control reads the same" }
         : { kind: "missing" };
     }
+    if ("why" in known) return { kind: "unresolvable", why: known.why };
+    const { candidate, sure } = known;
     let value: string | undefined;
     if (action.kind === "fill" || action.kind === "select") {
       value = action.literal ?? placeholderValue(action.value, this.options.variables);
@@ -92,7 +101,25 @@ export class EdgeRunner {
         return { kind: "unresolvable", why: `no variable for ${action.value ?? "fill value"}` };
       }
     }
-    return { exec: elementExec(action, candidate, value), candidate };
+    return { exec: elementExec(action, candidate, value), candidate, sure };
+  }
+
+  private async isKnown(
+    { edge: { action }, observation, done = [] }: EdgeStep,
+    { candidate, sure }: { candidate?: Candidate; sure?: boolean },
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    if (!candidate || !("target" in action)) return true;
+    const onPath = this.isOnPath(action.pathHash, observation);
+    if (sure && onPath) return true;
+    const { fitsTask } = this.options;
+    return (await fitsTask?.({ action, candidate, observation, done }, signal)) ?? false;
+  }
+
+  private isOnPath(learned: string | undefined, { pathHash }: Observation): boolean {
+    if (learned === undefined || this.pathCompared) return true;
+    this.pathCompared = true;
+    return learned === pathHash;
   }
 
   private async allowed(edge: Transition, candidate: Candidate): Promise<boolean> {

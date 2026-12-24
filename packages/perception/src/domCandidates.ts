@@ -19,6 +19,7 @@ export function toCandidate(raw: RawCandidate, place: Placement): Candidate {
     format: raw.format,
     options: raw.options,
     context: raw.context,
+    row: raw.row,
     landmark: raw.landmark,
     form: raw.form,
   });

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Corner Shop Fixture</title>
+  </head>
+  <body>
+    <nav></nav>
+    <main></main>
+    <footer><a href="/shop/imprint">Imprint</a></footer>
+    <script>
+      const SHOP = {
+        greeting: "Good morning",
+        news: ["New bridge opened", "Potters meet"],
+        price: 12,
+        items: ["Blue Mug", "Red Mug", "Tea Pot"],
+        deals: ["Blue Mug", "Red Mug"],
+        tips: ["Green Bowl", "Sun Plate"],
+      };
+      const shop = { ...SHOP, ...window.__now };
+      const cart = JSON.parse(sessionStorage.getItem("cart") ?? "[]");
+      const slug = (name) => name.toLowerCase().replace(/\W+/g, "-");
+      const link = (name, to) => `<a href="/shop/${to}">${name}</a>`;
+      const product = (name) => link(name, `product/${slug(name)}`);
+      const list = (rows) => `<ul>${rows.map((row) => `<li>${row}</li>`).join("")}</ul>`;
+      const buy = (name) => `<button data-item="${name}">Add to cart</button>`;
+      const tips = () => `<aside><h2>You may also like</h2>${list(shop.tips.map(product))}</aside>`;
+      const page = (name) => `<h1>${name}</h1><p>${shop.price} euros</p>${buy(name)}
+        <p>Dishwasher safe: the ${name}.</p>${tips()}`;
+      const named = (part) => shop.items.find((name) => slug(name) === part) ?? "Unknown";
+      const views = {
+        "": () =>
+          `<h1>Corner Shop</h1><p>${shop.greeting}</p>${list(shop.news.map((n) => link(n, `news/${slug(n)}`)))}`,
+        all: () =>
+          `<h1>Shop</h1>${list(shop.items.map((name) => `${product(name)} ${shop.price} euros`))}`,
+        deals: () =>
+          `<h1>Deals</h1>${list(shop.deals.map((name) => `${name} ${shop.price} euros ${buy(name)}`))}${tips()}`,
+        item: (part) => `<h1>${shop.items[part - 1]}</h1>${buy(shop.items[part - 1])}`,
+        product: (part) => page(named(part)),
+        cart: () =>
+          `<h1>Your cart</h1><p>${cart.length ? `In your cart: 1 x ${cart.at(-1)}` : "Nothing here"}</p>${tips()}`,
+        imprint: () => "<h1>Imprint</h1>",
+        news: () => "<h1>News</h1>",
+      };
+      const [, , view = "", part = ""] = location.pathname.split("/");
+      document.querySelector("nav").innerHTML = [
+        link("Home", ""),
+        link("Shop", "all"),
+        link("Deals", "deals"),
+        link(`Cart (${cart.length})`, "cart"),
+      ].join(" ");
+      document.querySelector("main").innerHTML = (views[view] ?? views[""])(part);
+      for (const button of shop.wordsAfter ? document.querySelectorAll("li > button") : []) {
+        const words = button.previousSibling;
+        const { data } = words;
+        words.data = "";
+        setTimeout(() => (words.data = data), shop.wordsAfter);
+      }
+      for (const button of document.querySelectorAll("[data-item]")) {
+        button.addEventListener("click", async () => {
+          sessionStorage.setItem("cart", JSON.stringify([...cart, button.dataset.item]));
+          await fetch("/api/cart", { method: "POST" });
+          location.href = "/shop/cart";
+        });
+      }
+    </script>
+  </body>
+</html>

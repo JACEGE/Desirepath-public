@@ -5,6 +5,8 @@ import { collectEvidence, linkOrigins } from "@desirepath/perception";
 import { type HiddenElement, coveredBy, findHidden } from "./coveredBy.js";
 import { stopAtHumanCheck } from "./humanCheck.js";
 import type { PageLog } from "./done/PageLog.js";
+import { hashPath, hashRows } from "./knownPlace.js";
+import { maskDeep } from "./privacy/maskDeep.js";
 import type { ValueMask } from "./script/ValueMask.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
 
@@ -13,6 +15,7 @@ export type Observation = {
   /** Fingerprint of the page as the DOM (or, on DOM-less pages, the detector) sees it; visual extras are not in it. */
   state: StateFingerprint;
   url: string;
+  pathHash?: string;
   /** URL, title and visible text; not part of the fingerprint. */
   page?: PageEvidence;
   /**
@@ -59,13 +62,14 @@ export class StateObserver {
       this.perceiver.perceive(this.page, signal),
       collectEvidence(this.page),
     ]);
-    const candidates = this.masked(perceived);
+    const candidates = hashRows(this.masked(perceived));
     const url = this.page.url();
     const frame = this.perceiver.frameSignature?.();
     const observation: Observation = {
       candidates,
       state: fingerprintState(url, candidates),
       url,
+      pathHash: hashPath(url, this.options.mask),
       ...(page === undefined ? {} : { page }),
       ...(frame === undefined ? {} : { frame }),
     };
@@ -78,7 +82,8 @@ export class StateObserver {
   private masked(candidates: Candidate[]): Candidate[] {
     const { mask } = this.options;
     if (!mask) return candidates;
-    return candidates.map((c) => {
+    return candidates.map((perceived) => {
+      const c = perceived.row ? { ...perceived, row: maskDeep(mask, perceived.row) } : perceived;
       if (!c.options) return c;
       const options = mask.options(c.options);
       const chosen = c.nameFrom === "choice" && options.chosen;

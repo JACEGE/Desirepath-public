@@ -25,7 +25,7 @@ Elements whose role+name occurs more than once (8x "Add to cart") get `context`:
 textareas are skipped, so no values). It is shown in the LLM prompt (`| in: "Wireless Mouse $25"`) and the Jev
 description. Cost: one `closest()` + text walk per repeated element in the same `page.evaluate`.
 
-Not done / known gap: the stored target is still `role=button[name="Add to cart"s] >> nth=3` (DOM order) and the state
+Known gap, closed by 017: the stored target is still `role=button[name="Add to cart"s] >> nth=3` (DOM order) and the state
 fingerprint ignores order, so if the list is reordered between record and replay, replay clicks the wrong product and
 verification (next state == `edge.to`) cannot tell. Fixing it needs the context in the stored target (e.g. a
 `:has-text` scoped locator) and a mismatch check in `findCandidate`; left for later because it changes the persisted

@@ -5,6 +5,7 @@ import {
   FormInfoSchema,
   LandmarkSchema,
   NameSourceSchema,
+  RowSchema,
   SelectOptionsSchema,
 } from "@desirepath/core";
 import { z } from "zod";
@@ -26,6 +27,7 @@ export const RawCandidateSchema = z.object({
   format: z.string().optional(),
   options: SelectOptionsSchema.optional(),
   context: z.string().optional(),
+  row: RowSchema.optional(),
   landmark: LandmarkSchema.optional(),
   form: FormInfoSchema.optional(),
   /** What to call an element without an accessible name. */

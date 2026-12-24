@@ -85,6 +85,15 @@ export type SelectOptions = z.infer<typeof SelectOptionsSchema>;
  */
 export const NameSourceSchema = z.enum(["text", "attribute", "choice"]);
 
+export const RowSchema = z.object({ text: z.string(), nth: z.number().int().nonnegative() });
+export type Row = z.infer<typeof RowSchema>;
+
+export const RowHashSchema = z.object({
+  read: z.string().optional(),
+  unnumbered: z.string().optional(),
+});
+export type RowHash = z.infer<typeof RowHashSchema>;
+
 /** An interactable element the agent could act on. */
 export const CandidateSchema = z.object({
   id: z.string().min(1),
@@ -108,6 +117,8 @@ export const CandidateSchema = z.object({
    * Static page text, never input values.
    */
   context: z.string().optional(),
+  row: RowSchema.optional(),
+  rowHash: RowHashSchema.optional(),
   /** Nearest landmark region; only for ranking what to show on large pages, never in the fingerprint. */
   landmark: LandmarkSchema.optional(),
   /** Text fields in a <form>: the form's submit controls (see FormInfoSchema). Never in the fingerprint. */
@@ -122,6 +133,7 @@ export const ActionTargetSchema = CandidateSchema.pick({
   role: true,
   name: true,
   locator: true,
+  rowHash: true,
 }).extend({
   /**
    * Visual targets only: the vision model's reading of the control ("pay button", "save icon"),
