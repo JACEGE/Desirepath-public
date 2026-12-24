@@ -17,7 +17,7 @@ export type PlanStepParts = Omit<ActParts, "observer"> & {
   observer: Pick<StateObserver, "observe" | "enrich" | "linkOrigins">;
   locator: Pick<PlanStepLocator, "find">;
   gate: ClickGate;
-  wait: Pick<PageWait, "until">;
+  wait: Pick<PageWait, "untilPlanned">;
   trace: TraceRecorder;
   variables: Readonly<Record<string, string>>;
   /** The goal as the user wrote it. */
@@ -35,7 +35,7 @@ export type PlanStepArgs = {
   /** The step's element is not there yet: the time spent looking again can be used. */
   onMissing?: Search["onMissing"];
   /** Asked once the step's element is found, before anything is done to it; false = plan again. */
-  allows: (candidate: Candidate) => Promise<boolean>;
+  allows: (found: { action: Action; candidate: Candidate; now: Observation }) => Promise<boolean>;
 };
 
 const MISSING = "is not on the page";
@@ -45,13 +45,26 @@ const onElement = (step: PlanStep): step is ElementStep =>
 
 /**
  * The page is not as planned (or the step does not work): ask the planner again. `slip` = the plan was
- * written wrong, and saying so is enough.
+ * written wrong, and saying so is enough; `free` = it was only a short wait for a guess.
  */
-type Replan = { kind: "replan"; why: string; observation?: Observation; slip?: boolean };
+type Replan = {
+  kind: "replan";
+  why: string;
+  observation?: Observation;
+  slip?: boolean;
+  free?: boolean;
+};
 
 export type PlanStepResult =
   /** `follow` = the plan still fits: go on with its next step. */
-  | { kind: "acted"; observation: Observation; progress: boolean; follow: boolean }
+  | {
+      kind: "acted";
+      observation: Observation;
+      progress: boolean;
+      follow: boolean;
+      /** What was acted on, and the page it was on. */
+      on?: { candidate: Candidate; from: Observation };
+    }
   | Replan
   /** Not done, because the plan does not seem to fit the task. */
   | { kind: "objected"; observation: Observation }
@@ -100,8 +113,10 @@ export class PlanStepRunner {
       return this.refuse(args, entry, "had no effect on this page before");
     }
     if (!resolved) return this.refuse(args, entry, "has no usable value");
-    if (!(await args.allows(candidate))) return { kind: "objected", observation: current };
     const { action } = resolved;
+    if (!(await args.allows({ action, candidate, now: current }))) {
+      return { kind: "objected", observation: current };
+    }
     const verdict = await this.parts.gate.check({ action, candidate, phase: "step" });
     if (verdict !== "ok") return { kind: "denied" };
     const acted = await actAndRecord(
@@ -125,7 +140,8 @@ export class PlanStepRunner {
     // Typing the same value again changes nothing visible; the next step may still need it.
     const follow = acted.progress || step.kind === "fill" || step.kind === "select";
     if (!follow && !acted.busy) guard.block(current, candidate);
-    return { kind: "acted", observation: acted.to, progress: acted.progress, follow };
+    const { to, progress } = acted;
+    return { kind: "acted", observation: to, progress, follow, on: { candidate, from: current } };
   }
 
   private async failed(
@@ -167,13 +183,18 @@ export class PlanStepRunner {
     } else {
       moved = await goBack(this.parts, step, signal);
     }
-    const { to, progress, why, slip } = moved;
+    const { to, progress, why, slip, free } = moved;
     // Something else came than was waited for: a new page to plan on.
     if (why !== undefined && progress) {
       return { kind: "acted", observation: to, progress, follow: false };
     }
     if (why !== undefined) {
-      return { ...replan(`"${args.step.target}": ${why}`), observation: to, slip: slip === true };
+      return {
+        ...replan(`"${args.step.target}": ${why}`),
+        observation: to,
+        slip: slip === true,
+        free: free === true,
+      };
     }
     return { kind: "acted", observation: to, progress, follow: progress || kind === "wait" };
   }

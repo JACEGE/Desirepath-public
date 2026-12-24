@@ -11,6 +11,8 @@ import type { Observation, StateObserver } from "./StateObserver.js";
 const CAP_MS = 20_000;
 /** Without any sign of work: how long a page may stay as it is before nothing more is expected of it. */
 const IDLE_MS = 8_000;
+/** The same for a planned text that may only be a guess, the first time it is waited for on a page. */
+const GUESS_MS = 2_000;
 /** The same once the page changed: what came is then probably not worded as the plan guessed. */
 const CHANGED_MS = 2_000;
 /** Without a text to wait for, a page that was quiet for so long has settled. */
@@ -21,11 +23,21 @@ const LOOK_MS = 250;
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 const LETTER = /[\p{L}\p{N}]/u;
 
-/** `why` = it did not come, in words the planner may read. */
-export type Waited = { to: Observation; came: boolean; why?: string; durationMs: number };
+/** `why` = it did not come, in words the planner may read;
+ * `first` = nothing was waited for on this page before. */
+export type Waited = {
+  to: Observation;
+  came: boolean;
+  why?: string;
+  durationMs: number;
+  first?: boolean;
+};
 
 /** Waiting as a step of its own, planned or replayed: for a text, an element's name, or a quiet page. */
 export class PageWait {
+  /** Per page the texts that were waited for already. */
+  private readonly planned = new Map<string, Set<string | undefined>>();
+
   constructor(
     private readonly parts: {
       page: Page;
@@ -35,8 +47,27 @@ export class PageWait {
     },
   ) {}
 
+  /** A wait the planner wants: soon given up where nothing goes on, unless it is planned there again. */
+  async untilPlanned(
+    text: string | undefined,
+    from: Observation,
+    signal: AbortSignal,
+  ): Promise<Waited> {
+    const page = `${from.url}|${from.state.hash}`;
+    const earlier = this.planned.get(page) ?? new Set();
+    const idleMs = earlier.has(text) ? IDLE_MS : GUESS_MS;
+    const first = earlier.size === 0;
+    this.planned.set(page, earlier.add(text));
+    return { ...(await this.until(text, from, signal, idleMs)), first };
+  }
+
   /** `text` has names in place of variables' values, as models see the page and the graph stores it. */
-  async until(text: string | undefined, from: Observation, signal: AbortSignal): Promise<Waited> {
+  async until(
+    text: string | undefined,
+    from: Observation,
+    signal: AbortSignal,
+    idleMs = IDLE_MS,
+  ): Promise<Waited> {
     const { observer, content, page } = this.parts;
     const started = performance.now();
     let last = from;
@@ -50,7 +81,7 @@ export class PageWait {
       const came = await this.hasCome(to, text, now - still);
       const durationMs = Math.round(performance.now() - started);
       if (came) return { to, came, durationMs };
-      if (now - still >= (changed ? CHANGED_MS : IDLE_MS) || now - started >= CAP_MS) {
+      if (now - still >= (changed ? CHANGED_MS : idleMs) || now - started >= CAP_MS) {
         const why = `it did not come within ${Math.round(durationMs / 1000)} s`;
         return { to, came, why: changed ? `${why}, but the page changed` : why, durationMs };
       }

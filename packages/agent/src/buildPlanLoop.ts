@@ -11,6 +11,7 @@ import { PlanLoop } from "./PlanLoop.js";
 import type { PlanLoopParts } from "./PlanRun.js";
 import { PlanStepLocator } from "./PlanStepLocator.js";
 import { PlanStepRunner } from "./PlanStepRunner.js";
+import { FinalCheck } from "./steps/FinalCheck.js";
 import { StepWatch } from "./steps/StepWatch.js";
 
 /** Wires the plan phase from config + injected dependencies. */
@@ -21,7 +22,10 @@ export function buildPlanLoop(
   const logger = deps.logger ?? silentLogger;
   // DOM candidates only: what needs the detector is the cascade's (vision) business.
   const { observer, actor, trace, dataset, wait } = buildStepParts(args, { hybrid: false });
-  const { denials } = collect.gate;
+  const { gate, contradictions } = collect;
+  const { denials } = gate;
+  // Recovery may have left the page they were about; the parts are checked again before a final step.
+  contradictions.steps = [];
   const runner = new PlanStepRunner({
     observer,
     actor,
@@ -29,7 +33,7 @@ export function buildPlanLoop(
     trace,
     task,
     locator: new PlanStepLocator({ observer, grounder: args.grounder, denials, task, logger }),
-    gate: collect.gate,
+    gate,
     wait,
     variables: config.variables,
   });
@@ -60,9 +64,11 @@ export function buildPlanLoop(
         pages: collect.pages,
         request: (observation, history) => maskDeep(mask, request(observation, history)),
         checker: deps.partChecker,
+        contradictions,
         logger,
       }),
-    watch: new StepWatch({ checker: deps.stepChecker, request, logger }),
+    watch: new StepWatch({ checker: deps.stepChecker, request, contradictions, logger }),
+    final: new FinalCheck({ contradictions, logger }),
     maxSteps: config.maxSteps,
   });
 }

@@ -1,10 +1,11 @@
-import type { Candidate, Goal, HistoryEntry, PlanResult } from "@desirepath/core";
+import type { Goal, HistoryEntry, PlanResult } from "@desirepath/core";
 import { LoopGuard } from "./LoopGuard.js";
 import {
   type Followed,
   type PlanLoopParts,
   type PlanOutcome,
   type PlanRun,
+  isFree,
   isSlip,
   needsCare,
   needsThought,
@@ -19,6 +20,7 @@ import {
 } from "./PlanStepRunner.js";
 import { DENIED, type End, OUT_OF_STEPS, REACHED, stuck, unproven } from "./RunResult.js";
 import type { LoopStart } from "./StepLoop.js";
+import { staysOnPlan } from "./steps/planChecks.js";
 import { StuckSteps } from "./StuckSteps.js";
 
 /** Plans in a row that changed nothing before the plan phase gives up. */
@@ -75,8 +77,9 @@ export class PlanLoop {
         run.careful = insists || needsThought(run.claim, plan);
         continue;
       }
-      run.claim.workedOn();
       const followed = await this.follow(run, plan, signal);
+      // A plan that did nothing leaves open what the claim was turned down for.
+      if (followed.progress) run.claim.workedOn();
       const end = followed.end ?? this.afterPlan(run, followed);
       if (end) return end;
     }
@@ -85,12 +88,13 @@ export class PlanLoop {
   /** Whether to plan again after a plan was followed, and how. */
   private afterPlan(run: PlanRun, followed: Followed): End | undefined {
     if (this.parts.hasIsDone && run.steps >= run.maxSteps) return OUT_OF_STEPS;
-    if (this.parts.watch.objections.length > 0) {
+    if (followed.objected) {
+      const hold = this.parts.final.takeHold();
       run.ahead.drop();
-      run.careful = false;
-      return undefined;
+      run.careful = hold !== undefined;
+      return hold?.end === undefined ? undefined : unproven(hold.end);
     }
-    run.fruitless = followed.progress ? 0 : run.fruitless + 1;
+    run.fruitless = followed.progress ? 0 : run.fruitless + (followed.free ? 0 : 1);
     run.careful = needsCare(run.fruitless, followed);
     if (run.fruitless < MAX_FRUITLESS_PLANS) return undefined;
     return stuck(`no progress with ${MAX_FRUITLESS_PLANS} plans in a row`, run.failed.trouble);
@@ -145,6 +149,7 @@ export class PlanLoop {
       unlisted: await this.parts.observer.hasBlindSpots(run.observation),
       ...run.claim.asks,
       objections: this.parts.watch.objections,
+      ...this.parts.final.asks(run.guard.history.all().length),
       ...this.parts.request(run.observation, [
         ...run.guard.history.recent(),
         ...(missing ? [missing] : []),
@@ -166,31 +171,28 @@ export class PlanLoop {
     const { watch } = this.parts;
     watch.begin(plan.steps, planned, run.guard.history.recent());
     let progress = false;
-    for (const step of plan.steps) {
-      if (run.steps >= run.maxSteps) break;
+    for (const [i, step] of plan.steps.slice(0, run.maxSteps - run.steps).entries()) {
       const onMissing = this.planAhead(run, !progress, signal);
       const result = await this.runStep(run, { step, planned, onMissing }, signal);
       if (result.kind === "denied") return { progress, end: DENIED };
-      if (result.kind === "objected") {
-        run.observation = result.observation;
-        return { progress };
-      }
-      const why = failureOf(result);
       const page = result.observation ?? run.observation;
-      const again = why !== undefined && run.failed.note(step, page, why);
       run.observation = page;
+      if (result.kind === "objected") return { progress, objected: true };
+      if (staysOnPlan(result, [step, plan.steps[i + 1]], [planned, page])) continue;
+      const why = failureOf(result);
+      const again = why !== undefined && run.failed.note(step, page, why);
       if (result.kind === "replan") {
         this.parts.logger.warn("leaving the plan", { why });
       } else {
         run.steps += 1;
         progress ||= result.progress;
+        watch.acted(step, page, result.on);
         if (await this.isDone(run, signal)) return { progress, end: REACHED };
       }
       if (again) return { progress, end: stuckAgain(run) };
-      if (why !== undefined) return { progress, slip: isSlip(result) };
+      if (why !== undefined) return { progress, slip: isSlip(result), free: isFree(result) };
     }
-    await watch.passed();
-    return { progress };
+    return { progress, objected: await watch.passed() };
   }
 
   private runStep(
@@ -199,9 +201,11 @@ export class PlanLoop {
     signal: AbortSignal,
   ): Promise<PlanStepResult> {
     const { goal, observation: current, guard } = run;
-    const { watch, runner } = this.parts;
+    const { watch, runner, final } = this.parts;
     watch.arrive(planned.step, current, guard.history.recent());
-    const allows = (candidate: Candidate) => watch.allows(planned.step, candidate);
+    const allows: PlanStepArgs["allows"] = async (found) =>
+      (await watch.allows(planned.step, found.candidate)) &&
+      final.allows({ ...found, history: guard.history }, run.claim, signal);
     return runner.run({ ...planned, goal, current, guard, stepNo: run.steps + 1, allows }, signal);
   }
 

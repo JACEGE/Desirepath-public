@@ -9,6 +9,7 @@ import type { PlanAhead } from "./PlanAhead.js";
 import type { PlanStepResult, PlanStepRunner } from "./PlanStepRunner.js";
 import { type End, type LoopOutcome, stuck } from "./RunResult.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
+import type { FinalCheck } from "./steps/FinalCheck.js";
 import type { StepWatch } from "./steps/StepWatch.js";
 import type { StuckSteps } from "./StuckSteps.js";
 import type { TraceRecorder } from "./TraceRecorder.js";
@@ -29,6 +30,8 @@ export type PlanLoopParts = {
   newClaim: () => ClaimCheck;
   /** Compares planned steps with the task while they are carried out. */
   watch: StepWatch;
+  /** Holds back what cannot be undone while the run contradicts the task. */
+  final: FinalCheck;
   /** The goal as the user wrote it. */
   task: string;
   maxSteps: number;
@@ -66,11 +69,21 @@ export type PlanRun = {
   claim: ClaimCheck;
 };
 
-/** What came of a plan. `slip` = it was only written wrong. */
-export type Followed = { progress: boolean; end?: End; slip?: boolean };
+/** What came of a plan. `slip` = it was only written wrong; `objected` = a check spoke against it;
+ * `free` = it only waited for a guess and may be followed by another plan. */
+export type Followed = {
+  progress: boolean;
+  end?: End;
+  slip?: boolean;
+  objected?: boolean;
+  free?: boolean;
+};
 
 export const isSlip = (result: PlanStepResult): boolean =>
   result.kind === "replan" && result.slip === true;
+
+export const isFree = (result: PlanStepResult): boolean =>
+  result.kind === "replan" && result.free === true;
 
 /** A plan that was only written wrong needs no more thought once that is said. */
 export const needsCare = (fruitless: number, { slip }: Followed): boolean =>

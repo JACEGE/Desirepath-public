@@ -7,10 +7,18 @@ export type PartProof =
   /** Number of a done step, counted from 1. */
   { kind: "step"; step: number } | { kind: "page"; text: string };
 
+/** A piece of a sentence of the task; alone it may not tell what it speaks about. */
+export type TaskPart = {
+  text: string;
+  /** The rest of its sentence. */
+  before: string;
+  after: string;
+};
+
 export type PartCheckRequest = {
   /** The user's task as written, and the parts it was cut into. */
   task: string;
-  parts: readonly string[];
+  parts: readonly TaskPart[];
   /** Steps of the current run, oldest first; failed ones included. */
   steps: readonly HistoryEntry[];
   /** Untrusted page content, as everything in `proofs` that quotes it. */
@@ -21,6 +29,7 @@ export type PartCheckRequest = {
 
 /** Probabilities, which add up to about 1. */
 export type PartFinding = {
+  /** Its text. */
   part: string;
   /** Some proof shows that the part was done as asked. */
   shown: number;

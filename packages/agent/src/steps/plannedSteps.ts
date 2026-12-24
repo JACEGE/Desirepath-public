@@ -23,7 +23,7 @@ export function changesSomething(step: PlanStep, candidate: Candidate): boolean 
 }
 
 /** The card text behind a name is only known once the page was seen. */
-function sameTarget(a: string, b: string): boolean {
+export function sameTarget(a: string, b: string): boolean {
   const [x, y] = [a.toLowerCase(), b.toLowerCase()];
   return x === y || x.startsWith(`${y} (`) || y.startsWith(`${x} (`);
 }

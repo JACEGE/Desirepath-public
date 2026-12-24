@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Action, Candidate } from "@desirepath/core";
-import { UNLABELED, clickRisk, needsLiveLook, usableLabel } from "./irreversibleGate.js";
+import { UNLABELED, clickRisk, isFinal, needsLiveLook, usableLabel } from "./irreversibleGate.js";
 
 type Clicked = Pick<Candidate, "name" | "source" | "locator" | "visibleText">;
 const visual: Clicked = {
@@ -77,5 +77,25 @@ describe("needsLiveLook", () => {
     expect(needsLiveLook(click("r", "xy=1,2", "save icon"))).toBeUndefined();
     expect(needsLiveLook(click("r", "xy=1,2", undefined, "Save draft"))).toBeUndefined();
     expect(needsLiveLook(click("Sign in", "l"))).toBeUndefined();
+  });
+});
+
+describe("a final step", () => {
+  const button = (name: string) => ({ name, source: "dom" as const, locator: "l" });
+  it.each(["Reserve now", "Jetzt buchen", "Pay now"])("is one named %s", (name) => {
+    expect(isFinal(click(name, "l"), button(name))).toBe(true);
+  });
+  it.each(["Continue", "Back", "Bookmarks", "Zurück"])("is not one named %s", (name) => {
+    expect(isFinal(click(name, "l"), button(name))).toBe(false);
+  });
+  it("needs no confirmation when it only commits to a choice", () => {
+    expect(clickRisk(click("Reserve now", "l"), button("Reserve now"))).toBeUndefined();
+  });
+  it("is Enter in a form that ends in one", () => {
+    const press: Action = {
+      kind: "press",
+      target: { role: "textbox", name: "Name", locator: "l" },
+    };
+    expect(isFinal(press, { ...button("Name"), form: { submits: ["Book"] } })).toBe(true);
   });
 });

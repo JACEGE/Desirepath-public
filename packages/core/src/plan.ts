@@ -57,8 +57,10 @@ export type PlanRequest = {
   bareDone?: boolean;
   /** Why the planner's last "done" was not believed. */
   doubts?: readonly string[];
-  /** Steps of the planner's last plan that seem wrong. */
+  /** Planned steps that seem wrong, until that is settled. */
   objections?: readonly StepObjection[];
+  /** Parts of the task something else was done for, as a check found `stepsSince` steps ago. */
+  contradicted?: { parts: readonly string[]; stepsSince: number };
 };
 
 /** Words of the page or of a done step that show one part of the task is done; empty = none found. */

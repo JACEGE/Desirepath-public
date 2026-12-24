@@ -7,12 +7,12 @@ scripts, picks and vision tried to repair a step that had worked.
 
 **Where.** All waiting beyond the settle is in `ContentWait`, shared by a run's actors, replay included.
 
-| Waits while                                                                                  | At most                 |
-| -------------------------------------------------------------------------------------------- | ----------------------- |
-| the page has not built its content (as before)                                               | 3 s, twice per run      |
-| the page says or draws that it is at work, by a sign that came with the step (`workSigns`)   | 20 s, once in vain      |
-| nothing visible changed and a request of the step has no answer (`StepRequests`, not typing) | 10 s, once in vain      |
-| a planned `wait` (`PageWait`): 8 s on an idle page, 2 s once the page changed otherwise      | 20 s                    |
+| Waits while                                                                                                           | At most            |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| the page has not built its content (as before)                                                                        | 3 s, twice per run |
+| the page says or draws that it is at work, by a sign that came with the step (`workSigns`)                            | 20 s, once in vain |
+| nothing visible changed and a request of the step has no answer (`StepRequests`, not typing)                          | 10 s, once in vain |
+| a planned `wait` (`PageWait`): 2 s on an idle page, 8 s when planned there again, 2 s once the page changed otherwise | 20 s               |
 
 "In vain" = the limit was reached. After that the signs of the site are not believed again. A step that is still at
 work when it is given up does not block its control, and the history says so.

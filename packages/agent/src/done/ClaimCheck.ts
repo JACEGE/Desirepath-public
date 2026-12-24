@@ -2,10 +2,11 @@ import type { DoneProof, HistoryEntry, PartChecker, PlanRequest } from "@desirep
 import type { Logger } from "@desirepath/decision";
 import type { RunHistory } from "../RunHistory.js";
 import type { Observation } from "../StateObserver.js";
+import type { Contradictions } from "../steps/Contradictions.js";
 import { cutTask } from "./cutTask.js";
 import { type Doubts, contradictions, lastingEvidence, weighProof } from "./doneEvidence.js";
 import type { PageLog } from "./PageLog.js";
-import { type PartVerdict, weighFindings } from "./partDoubts.js";
+import { type PartVerdict, contradictedParts, weighFindings } from "./partDoubts.js";
 import type { Seen } from "./partEvidence.js";
 import { partProofs } from "./partProofs.js";
 import type { Shown } from "./shown.js";
@@ -47,6 +48,7 @@ export class ClaimCheck {
       request: (observation: Observation, history: readonly HistoryEntry[]) => PlanRequest;
       /** Finds the proofs itself; without it, or once it fails, the planner has to name them. */
       checker?: PartChecker;
+      contradictions: Contradictions;
       logger: Logger;
     },
   ) {
@@ -95,6 +97,23 @@ export class ClaimCheck {
     return last ? { kind: "unproven", reason: this.reason } : { kind: "again" };
   }
 
+  /** The parts of the task something else was done for, as things are now. Undefined = nobody can tell. */
+  async contradicted(
+    now: Observation,
+    done: readonly HistoryEntry[],
+    signal: AbortSignal,
+  ): Promise<readonly string[] | undefined> {
+    if (!this.checker) return undefined;
+    try {
+      await this.askParts(now, done, signal);
+      return this.parts.contradictions.parts;
+    } catch (error) {
+      if (signal.aborted) throw error;
+      this.parts.logger.warn("checking the parts of the task failed", { error: String(error) });
+      return undefined;
+    }
+  }
+
   private look({ judged, now, history }: Claim): Seen {
     const { pages, request } = this.parts;
     const show = (observation: Observation): Shown => request(observation, []);
@@ -132,11 +151,18 @@ export class ClaimCheck {
   }
 
   private async findProofs(claim: Claim, seen: Seen, signal: AbortSignal): Promise<PartVerdict> {
-    const { task, request } = this.parts;
-    const { history: steps, page, candidates } = request(claim.now, claim.history.all());
-    const proofs = partProofs({ now: seen.now, start: seen.start, steps });
+    const { findings, steps } = await this.askParts(claim.now, claim.history.all(), signal);
+    return weighFindings(this.parts.task, findings, { proof: claim.proof, steps, seen });
+  }
+
+  private async askParts(now: Observation, done: readonly HistoryEntry[], signal: AbortSignal) {
+    const { task, request, pages, contradictions } = this.parts;
+    const { history: steps, page, candidates } = request(now, done);
+    const start = pages.atStart && request(pages.atStart, []);
+    const proofs = partProofs({ now: { page, candidates }, start, steps });
     const asked = { task, parts: cutTask(task), steps, page, candidates, proofs };
     const findings = (await this.checker?.check(asked, signal)) ?? [];
-    return weighFindings(task, findings, { proof: claim.proof, steps, seen });
+    contradictions.noteParts(contradictedParts(findings, steps), done.length);
+    return { findings, steps };
   }
 }

@@ -8,6 +8,7 @@ import type { ValueMask } from "./script/ValueMask.js";
 import { StartPage } from "./StartPage.js";
 import { StateUrlLog } from "./StateUrlLog.js";
 import { StepClock } from "./StepClock.js";
+import { Contradictions } from "./steps/Contradictions.js";
 import type { Page } from "playwright";
 import type { Logger } from "@desirepath/decision";
 
@@ -19,6 +20,7 @@ export type RunCollectors = {
   urls: StateUrlLog;
   clock: StepClock;
   gate: ClickGate;
+  contradictions: Contradictions;
   /** Scripts the model may still write in this run, recovery included. */
   scripts: { left: number };
   /** A step was done that no replay could repeat. */
@@ -38,10 +40,12 @@ export function createCollectors(args: {
   logger: Logger;
   variables: Readonly<Record<string, string>>;
 }): RunCollectors {
+  const contradictions = new Contradictions();
   return {
     urls: new StateUrlLog(),
     clock: new StepClock(),
-    gate: new ClickGate({ confirm: args.confirm, logger: args.logger }),
+    gate: new ClickGate({ confirm: args.confirm, logger: args.logger, contradictions }),
+    contradictions,
     scripts: { left: MAX_SCRIPTS_PER_RUN },
     gap: { open: false },
     pages: new PageLog(),

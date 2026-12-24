@@ -187,7 +187,8 @@ export class Replayer {
     signal: AbortSignal,
   ): Promise<{ ok: boolean; idle: boolean }> {
     const state = next ? edge.to : way.goalRoute.state;
-    const mustShow = changedInPlace(edge) && !effect;
+    // An effect that is waited for next is checked by that wait.
+    const mustShow = changedInPlace(edge) && !effect && next?.action.kind !== "wait";
     const observer =
       mustShow && mayShowInPixels(edge) ? this.seeing(run.observation) : this.o.observer;
     const expected = { before: run.observation, edge, state, next, mustShow };

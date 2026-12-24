@@ -7,15 +7,15 @@ import { toTransition } from "./toTransition.js";
 
 /** A planned wait. Only one that something came of is a step for the graph. */
 export async function waitForPage(
-  parts: Pick<ActParts, "dataset"> & { wait: Pick<PageWait, "until"> },
+  parts: Pick<ActParts, "dataset"> & { wait: Pick<PageWait, "untilPlanned"> },
   step: BrowserStep & { text: string | undefined },
   signal: AbortSignal,
 ): Promise<Moved> {
   const { goal, from, history, text, stepNo } = step;
-  const { to, came, why, durationMs } = await parts.wait.until(text, from, signal);
+  const { to, came, why, durationMs, first } = await parts.wait.untilPlanned(text, from, signal);
   const progress = pageChanged(from, to);
   history.waited(text, came, { progress, why });
-  if (!came) return { to, progress, why: why ?? "it did not come" };
+  if (!came) return { to, progress, why: why ?? "it did not come", free: first === true };
   if (progress) {
     await parts.dataset.capture(stepNo);
     const action = { kind: "wait", ...(text === undefined ? {} : { text }) } as const;

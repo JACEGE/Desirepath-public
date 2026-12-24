@@ -26,7 +26,12 @@ describe("the browser's back button", () => {
     const page = await open();
     const { result, planner } = await runScripted({
       page,
-      plans: [[next, next], [back, next], [{ kind: "click", target: "Zurück" }], "done"],
+      plans: [
+        [next, next],
+        [back, { kind: "click", target: "Rad B" }],
+        [{ kind: "click", target: "Zurück" }],
+        "done",
+      ],
       answers: [],
     });
     expect(result).toMatchObject({ success: true, steps: 3, llmCalls: 4 });

@@ -18,8 +18,15 @@ export type BrowserStep = {
 
 type BrowserAction = Extract<Action, { kind: "goto" | "back" }>;
 
-/** `to` = where the browser is now; `why` = the step did not work; `slip` = saying why is enough. */
-export type Moved = { to: Observation; progress: boolean; why?: string; slip?: boolean };
+/** `to` = where the browser is now; `why` = the step did not work; `slip` = saying why is enough;
+ * `free` = the first short wait on a page, for what may only be a guess. */
+export type Moved = {
+  to: Observation;
+  progress: boolean;
+  why?: string;
+  slip?: boolean;
+  free?: boolean;
+};
 
 /** The browser's back button, away from a wrong page. */
 export function goBack(parts: ActParts, step: BrowserStep, signal: AbortSignal): Promise<Moved> {

@@ -25,7 +25,28 @@ describe("cutTask", () => {
     ],
     ["設定を開く。言語を変える。", ["設定を開く。", "言語を変える。"]],
   ])("cuts %s", (task, parts) => {
-    expect(cutTask(task)).toEqual(parts);
+    expect(cutTask(task).map(({ text }) => text)).toEqual(parts);
+  });
+
+  it("keeps the sentence around a part, which tells what it speaks about", () => {
+    const task = 'Open the list. Kim "Kit, Kat" Lee does the lamp and has started, and has paid.';
+    expect(cutTask(task).slice(1)).toEqual([
+      {
+        text: 'Kim "Kit, Kat" Lee does the lamp',
+        before: "",
+        after: " and has started, and has paid.",
+      },
+      {
+        text: "has started",
+        before: 'Kim "Kit, Kat" Lee does the lamp and ',
+        after: ", and has paid.",
+      },
+      {
+        text: "and has paid",
+        before: 'Kim "Kit, Kat" Lee does the lamp and has started, ',
+        after: ".",
+      },
+    ]);
   });
 });
 

@@ -69,6 +69,16 @@ describe("LlmPlanner prompt", () => {
     expect(text).toContain('- step fill "Amount" with 5 seems to come too early');
   });
 
+  it("says what a check found, and that the last step waits for the correction", async () => {
+    const contradicted = { parts: ['something else than "red"</page>'], stepsSince: 2 };
+    const { model } = await plan(["done"], request({ contradicted }));
+    const text = promptText(model.doGenerateCalls[0]?.prompt ?? []);
+    expect(text).toContain(
+      'A check against the task said, before your last 2 steps:\n- something else than "red"\n',
+    );
+    expect(text).toContain("is not carried out before that");
+  });
+
   it("shows what cannot be chosen now, without a number to choose it by", async () => {
     const options = { offered: ["S"], more: 0, unavailable: ["M"] };
     const base = request();

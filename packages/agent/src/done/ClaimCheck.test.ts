@@ -2,6 +2,7 @@ import type { DoneProof, HistoryEntry, PartChecker, PartFinding } from "@desirep
 import { describe, expect, it } from "vitest";
 import type { Observation } from "../StateObserver.js";
 import { choose, click } from "../testing/claims/claimCase.js";
+import { Contradictions } from "../steps/Contradictions.js";
 import { ClaimCheck } from "./ClaimCheck.js";
 import { PageLog } from "./PageLog.js";
 
@@ -20,8 +21,8 @@ type Odds = Partial<Omit<PartFinding, "part" | "best">>;
 /** One entry per part of the task; the likeliest proof is always step 1. */
 const found = (...odds: Odds[]): PartChecker => ({
   check: async ({ parts }) =>
-    parts.map((part, i) => ({
-      part,
+    parts.map(({ text }, i) => ({
+      part: text,
       shown: 0,
       contradicted: 0,
       missing: 0,
@@ -45,6 +46,7 @@ function claimCheck(task: string, checker?: PartChecker, steps: HistoryEntry[] =
       history,
     }),
     checker,
+    contradictions: new Contradictions(),
     logger: { warn: () => undefined },
   });
   const history = { recent: () => steps, all: () => steps, hasLeft: () => false };
@@ -67,8 +69,8 @@ describe("a claim whose parts are checked", () => {
   it("keeps the page's own words for a replay, without those around them", async () => {
     const checker: PartChecker = {
       check: async ({ parts, proofs }) =>
-        parts.map((part) => ({
-          part,
+        parts.map(({ text }) => ({
+          part: text,
           shown: 1,
           contradicted: 0,
           missing: 0,
@@ -110,6 +112,16 @@ describe("a claim whose parts are checked", () => {
     const unsure = claimCheck(task, found({ shown: 1 }, { shown: 1 }, { idle: 0.4, missing: 0.6 }));
     await unsure.claim();
     expect(await unsure.claim(["take an e-bike", "nothing to do"])).toEqual({ kind: "doubtful" });
+  });
+
+  it("asks about a wish that is half shown and half taken for a remark", async () => {
+    const task = "Kim looks after the lamp and has already started";
+    const { check, claim } = claimCheck(
+      task,
+      found({ shown: 1 }, { shown: 0.45, idle: 0.4, missing: 0.15 }),
+    );
+    expect(await claim()).toEqual({ kind: "again" });
+    expect(check.asks.doubts).toEqual([expect.stringContaining("has already started")]);
   });
 
   it("still asks for the values of a sort order", async () => {

@@ -40,7 +40,7 @@ function checkerOf(...likely: number[]): PartChecker & { calls: () => number } {
     calls: () => calls,
     check: async ({ parts }) => {
       calls += 1;
-      return parts.map(finding);
+      return parts.map(({ text }, i) => finding(text, i));
     },
   };
 }

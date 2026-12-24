@@ -1,5 +1,10 @@
 import type { Action, Candidate } from "@desirepath/core";
-import { irreversibleLabel, irreversibleReason, irreversibleText } from "./irreversible.js";
+import {
+  commits,
+  irreversibleLabel,
+  irreversibleReason,
+  irreversibleText,
+} from "./irreversible.js";
 import { isVisualTarget } from "./replayTarget.js";
 import { hasLetters, textOf } from "./vision/visibleText.js";
 
@@ -47,6 +52,13 @@ export function clickRisk(action: Action, candidate: Clicked): string | undefine
   const visual = candidate.source === "vision" || isVisualTarget(candidate);
   const readable = usableLabel(target.label) || textOf(candidate) !== undefined;
   return visual && !readable ? UNLABELED : undefined;
+}
+
+/** A step to get right the first time: what needs confirmation, and what commits to a choice. */
+export function isFinal(action: Action, candidate: Clicked): boolean {
+  if (clickRisk(action, candidate) !== undefined) return true;
+  if (action.kind === "press") return (candidate.form?.submits ?? []).some(commits);
+  return action.kind === "click" && [candidate.name, action.target.label ?? ""].some(commits);
 }
 
 /**

@@ -31,11 +31,22 @@ const PHRASES = [
   "abschicken",
 ];
 
+/**
+ * Phrases of steps that commit to what was chosen, but can usually be cancelled: no question to the user,
+ * and yet not to be done while the choice contradicts the task.
+ */
+const COMMITMENTS = ["book", "reserve", "buchen", "reservieren"];
+
 const LETTER = String.raw`[\p{L}\p{N}]`;
-const PATTERN = new RegExp(
-  `(?<!${LETTER})(${PHRASES.map((p) => p.replace(/ /g, String.raw`\s+`)).join("|")})(?!${LETTER})`,
-  "iu",
-);
+const patternOf = (phrases: readonly string[]): RegExp =>
+  new RegExp(
+    `(?<!${LETTER})(${phrases.map((p) => p.replace(/ /g, String.raw`\s+`)).join("|")})(?!${LETTER})`,
+    "iu",
+  );
+const PATTERN = patternOf(PHRASES);
+const COMMITS = patternOf(COMMITMENTS);
+
+export const commits = (text: string): boolean => COMMITS.test(text);
 
 /** Returns the matched phrase when the candidate looks irreversible, else undefined. */
 export function irreversibleReason(

@@ -31,7 +31,7 @@ function wordChecker(
     requests,
     check: async (req) => {
       requests.push(req);
-      return req.parts.map((part) => find(part, req));
+      return req.parts.map(({ text }) => find(text, req));
     },
   };
 }

@@ -8,10 +8,10 @@ import { clausesOf, saysNothingToDo } from "./taskParts.js";
 import { contentWords, countShared } from "./words.js";
 
 /**
- * Measured on recorded and written runs (docs/decisions/012): correct ones had parts down to 0.34,
- * wrong ones one below 0.3 or up to 0.63 - but for those Jev cannot see. The same question answers up to
- * 0.15 differently each time. From SETTLED on a part counts as done. In between the planner may
- * settle it with a proof that code can check; below HOPELESS its word is not enough.
+ * Measured on recorded and written runs (docs/decisions/012). A part is settled when it is shown, or
+ * asks for nothing, with SETTLED: wishes that were passed over reached 0.58 in one of the two, though
+ * up to 0.85 in both together. The same question answers up to 0.15 differently each time. In between
+ * the planner may settle it with a proof that code can check; below HOPELESS its word is not enough.
  */
 const SETTLED = 0.7;
 const HOPELESS = 0.25;
@@ -66,6 +66,16 @@ export function allSettled(
   return findings.length > 0 && withoutOrders(orders, findings).every(isSettled);
 }
 
+/** Parts something else was surely done for: here the planner's word is not enough. */
+export function contradictedParts(
+  findings: readonly PartFinding[],
+  steps: readonly HistoryEntry[],
+): string[] {
+  return findings
+    .filter((f) => !asksForOrder(f.part) && isHopeless(f) && f.contradicted > f.missing)
+    .map((f) => doubtAbout(f, steps));
+}
+
 function weighOrders(orders: readonly string[], { proof, seen }: Claimed): PartVerdict {
   const doubts = orders.map((wish) => orderWeakness(wish, proof, seen));
   const values = proof.filter((p) => listedValues(p.shownBy).length > 1);
@@ -82,12 +92,15 @@ function settle(
   proofs: readonly DoneProof[],
   seen: Seen,
 ): DoneProof | "idle" | undefined {
-  if (finding.shown + finding.idle < HOPELESS) return undefined;
+  if (isHopeless(finding)) return undefined;
   const good = proofs.find((p) => !saysNothingToDo(p.shownBy) && weakness(p, seen) === undefined);
   return good ?? (proofs.some((p) => saysNothingToDo(p.shownBy)) ? "idle" : undefined);
 }
 
-const isSettled = (f: PartFinding): boolean => f.shown + f.idle >= SETTLED;
+/** Half shown and half a mere remark is no answer: often a wish that only tells what is the case now. */
+const isSettled = (f: PartFinding): boolean => Math.max(f.shown, f.idle) >= SETTLED;
+
+const isHopeless = (f: PartFinding): boolean => f.shown + f.idle < HOPELESS;
 
 /** The planner words a part in its own way; the only answer to the only question needs no match. */
 function proofsFor(

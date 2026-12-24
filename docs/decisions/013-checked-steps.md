@@ -25,7 +25,8 @@ typing and choosing never wait. An error or a late answer counts as "fits". With
 
 **What an objection does.** The rest of the plan is dropped and Haiku is asked again with the objection, without
 thinking. If the new plan keeps the step, it is asked once more, with thinking. If it still keeps the step, the step is
-done. No step is objected to twice, and there are at most 4 objections per attempt (one answer can hold several). An
+done. Until then, or until the step was undone or replaced (`agent/src/steps/settled.ts`), the objection stays in the
+prompt, whatever else the planner is asked meanwhile. No step is objected to twice, and there are at most 4 objections per attempt (one answer can hold several). An
 objection is no failure: it does not count as a plan without progress.
 
 **When an answer counts.** `differs` from 0.70, `first` from 0.65. `first` counts only for the very next step, and not
@@ -35,6 +36,21 @@ its neighbours: trying it is the only way to find out what it is.
 **What cannot be had.** Disabled choices (radio buttons, checkboxes, options) are shown to the planner by name, without a
 number. They are no candidates, so nothing can click them, and a step that names one fails with "is disabled on this
 page" instead of going to the nearest name. Disabled buttons are not listed: most of them wait for a field.
+
+**Final steps are held back** (`agent/src/steps/FinalCheck.ts`). Once anything was contradicted in a run, by an objection
+or by the check of the parts (012: shown + nothing below 0.25, and "contradicts" likelier than "none"), all parts are
+checked again right before a final step, on the page as it is then. If something still contradicts the task, the step is
+not done, and Haiku has to correct it first, with thinking. The third time the run ends as not finished and names the
+contradiction. Scripts and the cascade cannot do the step either (`ClickGate`). Final is what the gate for irreversible
+clicks asks about, and what commits to a choice (book, reserve): the same list of phrases (`irreversible.ts`), but the
+second group needs no confirmation by the user. Like that list it knows English and German only.
+
+One mistaken contradiction does not lock a run: only the newest check counts. One that comes back each time does, and
+the run ends without the step. In the recorded traffic (105 checks, 60 runs) such a contradiction was only found in
+runs that had chosen the wrong thing (12 checks). A run nothing was said against pays nothing, others one request.
+
+**A refused back button** (014) changed nothing, so the plan goes on when the element of its next step is there. The risk:
+"back, Continue" then clicks the Continue of the page that was to be left.
 
 ## Data
 

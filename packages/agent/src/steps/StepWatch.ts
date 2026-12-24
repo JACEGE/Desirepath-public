@@ -9,7 +9,9 @@ import type {
 } from "@desirepath/core";
 import { type Logger, isChoice, stepText } from "@desirepath/decision";
 import type { Observation } from "../StateObserver.js";
+import type { Contradictions } from "./Contradictions.js";
 import { changesSomething, repeats, sameStep } from "./plannedSteps.js";
+import { type DoneStep, settles } from "./settled.js";
 
 /** The longest a step waits for the checker; what comes later is not waited for. */
 const MAX_WAIT_MS = 600;
@@ -21,10 +23,12 @@ export type StepWatchParts = {
   checker: StepChecker | undefined;
   /** What a model is shown of a page. */
   request: (observation: Observation, history: readonly HistoryEntry[]) => PlanRequest;
+  /** Keeps the objections until they are settled. */
+  contradictions: Contradictions;
   logger: Logger;
 };
 
-type Check = { answer: Promise<void>; found?: readonly StepObjection[] };
+type Check = { on: Observation; answer: Promise<void>; found?: readonly StepObjection[] };
 
 /** Not the browser's own buttons, and not waiting. */
 const touchesPage = ({ kind }: PlanStep): boolean =>
@@ -34,8 +38,8 @@ const pageKey = (on: Observation): string => `${on.url}|${on.state.hash}`;
 
 /**
  * Has the steps of a plan compared with the task while the plan is already carried out. Only a step
- * that changes something waits for the answer. The planner hears of an objection and decides: a
- * step it plans again after thinking about it is done, and no step is objected to twice.
+ * that changes something waits for the answer. The planner hears of an objection until it is settled:
+ * the step was undone or replaced, or planned again after thinking about it. No step is objected to twice.
  */
 export class StepWatch {
   private checks: Check[] = [];
@@ -43,22 +47,41 @@ export class StepWatch {
   /** Pages the planner saw or a check was made on. */
   private seen = new Set<string>();
   private readonly raised: PlanStep[] = [];
-  private open: readonly StepObjection[] = [];
+  private readonly done: PlanStep[] = [];
+  /** Objections to picking one of several things. */
+  private readonly choices = new Set<StepObjection>();
   private insisted = false;
 
   constructor(private readonly parts: StepWatchParts) {}
 
   /** What the next plan has to answer. */
   get objections(): readonly StepObjection[] {
-    return this.open;
+    return this.parts.contradictions.steps;
   }
 
   /** The new plan keeps a step that was objected to: true = the planner should think about it once. */
   insists(steps: readonly PlanStep[]): boolean {
-    const again = !this.insisted && this.open.some((o) => repeats(steps, o));
+    const { contradictions } = this.parts;
+    const kept = contradictions.steps.filter((o) => repeats(steps, o));
+    const again = !this.insisted && kept.length > 0;
+    if (this.insisted) contradictions.steps = this.objections.filter((o) => !kept.includes(o));
     this.insisted = again;
-    if (!again) this.open = [];
     return again;
+  }
+
+  /** A step was done: it may undo or replace what was objected to. */
+  acted(
+    step: PlanStep,
+    to: Observation,
+    on: Pick<DoneStep, "candidate" | "from"> | undefined,
+  ): void {
+    if (!on) return;
+    const { contradictions } = this.parts;
+    this.done.push(step);
+    contradictions.steps = this.objections.filter((o) => {
+      const wasDone = this.done.some((other) => sameStep(other, o.step));
+      return !settles(o, wasDone || this.choices.has(o), { step, to, ...on });
+    });
   }
 
   /** A fresh plan: what it chooses on the page it was made for. */
@@ -82,10 +105,10 @@ export class StepWatch {
     return !this.collect();
   }
 
-  /** The plan is used up: hears the last answers about it. */
-  async passed(): Promise<void> {
+  /** The plan is used up: hears the last answers about it. True = there are new objections. */
+  async passed(): Promise<boolean> {
     await this.wait();
-    this.collect();
+    return this.collect();
   }
 
   /** Forgets what was asked about a plan that is not followed any more. */
@@ -107,7 +130,7 @@ export class StepWatch {
     const { task, page, candidates, history } = request(args.on, args.history);
     const asked: StepCheckRequest = { task, page, candidates, history, steps, next: args.next };
     const { signal } = this.stop;
-    const check: Check = { answer: Promise.resolve() };
+    const check: Check = { on: args.on, answer: Promise.resolve() };
     check.answer = checker.check(asked, signal).then(
       (found) => {
         check.found = found;
@@ -138,10 +161,13 @@ export class StepWatch {
 
   private collect(): boolean {
     const found = this.checks.flatMap((check) => check.found ?? []);
+    for (const { on, found: raised = [] } of this.checks) {
+      for (const o of raised) if (isChoice(o.step, on.candidates)) this.choices.add(o);
+    }
     this.checks = this.checks.filter((check) => !check.found);
     if (found.length === 0) return false;
     this.drop();
-    this.open = found;
+    this.parts.contradictions.raise(found);
     this.raised.push(...found.map((o) => o.step));
     const what = found.map((o) => `${stepText(o.step)}: ${o.concern}`).join("; ");
     this.parts.logger.warn("planned steps seem wrong", { what });

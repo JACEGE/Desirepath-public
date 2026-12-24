@@ -40,7 +40,7 @@ settled in and those proofs that can be read on that page (variable values maske
 step that changed something, or changed the page without changing its URL, the recorded steps run in order, none skipped
 and none repeated. After each step replay waits up to 2 s for the control the next step needs. Success needs the
 settled state, the stored proofs (a sorted list with the same values in the same order), a page that does not contradict,
-and the caller's `isDone`, if there is one. What happens without stored proofs: 014.
+and the caller's `isDone`, if there is one. What happens without stored proofs: 015.
 
 **Healing.** If replay cannot finish or prove the goal, the planner continues with the replayed steps in its history. When
 that run succeeds, the routes that were tried are dropped and the new one is stored.

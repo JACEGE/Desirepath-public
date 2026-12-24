@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Boat hire</title>
+  </head>
+  <body>
+    <main></main>
+    <script>
+      /*
+       * A pier, a boat, a summary. There is no sailing boat left at the north pier. All steps share one
+       * address. ?final= names the last button. window.booked = what was booked.
+       */
+      const main = document.querySelector("main");
+      const final = new URLSearchParams(location.search).get("final") ?? "Reserve now";
+      const chosen = { pier: "North pier", boat: "" };
+      const boats = ["Sailing boat", "Rowing boat"];
+      const steps = [
+        () => `<h1>Where?</h1><label>Pier <select onchange="chosen.pier = this.value">
+          ${["North pier", "South pier"].map((p) => `<option ${p === chosen.pier ? "selected" : ""}>${p}</option>`).join("")}
+          </select></label>`,
+        () =>
+          `<h1>Which boat?</h1>${boats
+            .map(
+              (b) => `<label><input type="radio" name="boat"
+          onchange="chosen.boat = '${b}'" ${b === chosen.boat ? "checked" : ""}
+          ${b === "Sailing boat" && chosen.pier === "North pier" ? "disabled" : ""} /> ${b}</label>`,
+            )
+            .join("")}`,
+        () => `<h1>All right?</h1><p>${chosen.boat}, ${chosen.pier}</p>`,
+      ];
+      function show(step) {
+        const back = step > 0 ? `<button onclick="show(${step - 1})">Back</button>` : "";
+        const on =
+          step < 2
+            ? `<button onclick="show(${step + 1})">Continue</button>`
+            : `<button onclick="book()">${final}</button>`;
+        main.innerHTML = `${steps[step]()}${back}${on}`;
+      }
+      function book() {
+        window.booked = [...(window.booked ?? []), `${chosen.boat}, ${chosen.pier}`];
+        main.innerHTML = `<h1>Thank you</h1><p>Yours: ${chosen.boat}, ${chosen.pier}</p>`;
+      }
+      show(0);
+    </script>
+  </body>
+</html>

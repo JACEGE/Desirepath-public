@@ -127,7 +127,18 @@ const OBJECTIONS: Record<StepConcern, string> = {
 function objectionsText(objections: readonly StepObjection[] | undefined): string {
   if (!objections?.length) return "";
   const lines = objections.map((o) => `- step ${untag(stepText(o.step))} ${OBJECTIONS[o.concern]}`);
-  return `A check of your last plan says:\n${lines.join("\n")}\nCompare with the task and this page, undo what was wrong, and plan on from here. Keep such a step only if it is right after all.\n`;
+  return `A check of your steps says:\n${lines.join("\n")}\nCompare with the task and this page, undo what was wrong, and plan on from here. Keep such a step only if it is right after all.\n`;
+}
+
+const isBefore = (steps: number): string => {
+  if (steps === 0) return "";
+  return steps === 1 ? ", before your last step" : `, before your last ${steps} steps`;
+};
+
+function contradictedText({ contradicted }: PlanRequest): string {
+  if (!contradicted) return "";
+  const lines = contradicted.parts.map((part) => `- ${untag(part)}`).join("\n");
+  return `A check against the task said${isBefore(contradicted.stepsSince)}:\n${lines}\nIf that is still so, go back and correct it first. A last step such as booking, sending or paying is not carried out before that.\n`;
 }
 
 /** Options written out per page; of further selects only their number. */
@@ -178,5 +189,5 @@ export function planUserText(args: {
   const { task, page, variableNames, history, unlisted } = args.req;
   const content = [...describePage(page), "Elements:", ...describeElements(args.shown)].join("\n");
   const hidden = variableNames.some((name) => `${task}\n${content}`.includes(`%${name}%`));
-  return `Task: ${task}\n${variablesLine(variableNames)}${hidden ? HIDDEN : ""}${historyText(history)}${doubtsText(args.req)}${objectionsText(args.req.objections)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
+  return `Task: ${task}\n${variablesLine(variableNames)}${hidden ? HIDDEN : ""}${historyText(history)}${doubtsText(args.req)}${objectionsText(args.req.objections)}${contradictedText(args.req)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
 }

@@ -99,7 +99,18 @@ describe("waiting as a planned step", () => {
     const page = await slowPage("never", 600_000);
     const { planner } = await run(page, [[waitFor("Thank you")], "done"]);
     expect(planner.requests[1]?.history).toMatchObject([
-      { outcome: "failed", why: "it did not come within 8 s" },
+      { outcome: "failed", why: "it did not come within 2 s" },
+    ]);
+  }, 30_000);
+
+  it("is patient when the same wait is planned again", async () => {
+    const page = await slowPage("Thank you", 6_000);
+    const wait = [waitFor("Thank you")];
+    const { result, planner } = await run(page, [[order], wait, wait, "done"]);
+    expect(result).toMatchObject({ success: true, steps: 2, llmCalls: 4 });
+    expect(planner.requests[3]?.history.slice(1).map((e) => e.outcome)).toEqual([
+      "failed",
+      "state changed",
     ]);
   }, 30_000);
 

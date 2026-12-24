@@ -7,7 +7,10 @@ import { JevPartChecker } from "./JevPartChecker.js";
 const signal = new AbortController().signal;
 const REQUEST: PartCheckRequest = {
   task: "Rent a red bike, no helmet",
-  parts: ["Rent a red bike", "no helmet"],
+  parts: [
+    { text: "Rent a red bike", before: "", after: ", no helmet" },
+    { text: "no helmet", before: "Rent a red bike, ", after: "" },
+  ],
   steps: [
     { kind: "click", role: "button", name: "Help", outcome: "failed" },
     { kind: "click", role: "radio", name: "Blue bike", outcome: "state changed" },
@@ -63,7 +66,7 @@ describe("JevPartChecker", () => {
     ]);
     expect(calls).toHaveLength(1);
     const question = calls[0]?.body.questions["n1"];
-    expect(question?.instructions).toContain('"Rent a red bike"');
+    expect(question?.instructions).toContain('"[[Rent a red bike]], no helmet"');
     expect(question?.criteria["n1"]).toContain('radio "Blue bike"');
     expect(question?.criteria["n2"]).toContain("Helmet: no");
     // A step that failed is told, but cannot be chosen.
