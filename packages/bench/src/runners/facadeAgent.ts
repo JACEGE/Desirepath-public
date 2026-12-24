@@ -3,7 +3,7 @@ import { generateText, isStepCount, jsonSchema, tool, type ToolSet } from "ai";
 import type { FacadeContract, FacadeTools } from "./stagehandFacade.js";
 import { LIMITS } from "./types.js";
 
-const asText = (value: unknown): string =>
+export const asText = (value: unknown): string =>
   typeof value === "string" ? value : (JSON.stringify(value, null, 2) ?? String(value));
 
 /** The facade's three tools as AI SDK tools, answering like its MCP server does. */
@@ -47,13 +47,13 @@ export function facadeToolSet(contract: FacadeContract, facade: FacadeTools): To
   };
 }
 
-/** The loop of the docs' AI SDK example: generateText with the facade's system prompt until the model stops. */
 export async function runFacadeAgent(args: {
   contract: FacadeContract;
   facade: FacadeTools;
   apiKey: string;
   modelId: string;
   prompt: string;
+  cached: boolean;
   signal: AbortSignal;
 }) {
   const result = await generateText({
@@ -63,6 +63,12 @@ export async function runFacadeAgent(args: {
     instructions: args.contract.FACADE_AGENT_INSTRUCTIONS,
     prompt: args.prompt,
     abortSignal: args.signal,
+    providerOptions: {
+      anthropic: {
+        thinking: { type: "disabled" },
+        ...(args.cached ? { cacheControl: { type: "ephemeral" } } : {}),
+      },
+    },
   });
   return {
     text: result.text,

@@ -1,4 +1,4 @@
-import { NO_USAGE, type TokenUsage } from "./pricing.js";
+import type { TokenUsage } from "./pricing.js";
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const obj = (v: unknown): Record<string, unknown> =>
@@ -29,25 +29,26 @@ function parseJson(text: string): unknown {
   }
 }
 
-/**
- * Token usage of an Anthropic Messages response body: either one JSON object or an SSE stream
- * (`message_start` carries the input side, `message_delta` the cumulative output count).
- * undefined when the body has no usage at all.
- */
+const streamEvents = (body: string): Record<string, unknown>[] =>
+  body
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => obj(parseJson(line.slice(5).trim())));
+
 export function parseAnthropicUsage(body: string): TokenUsage | undefined {
   const whole = obj(parseJson(body));
   if ("usage" in whole) return fromUsage(whole["usage"]);
-  let found = false;
-  let total = NO_USAGE;
-  for (const line of body.split("\n")) {
-    if (!line.startsWith("data:")) continue;
-    const event = obj(parseJson(line.slice(5).trim()));
-    const raw = event["usage"] ?? obj(event["message"])["usage"];
-    if (raw === undefined) continue;
-    found = true;
-    total = maxOf(total, fromUsage(raw));
-  }
-  return found ? total : undefined;
+  const told = streamEvents(body)
+    .map((event) => event["usage"] ?? obj(event["message"])["usage"])
+    .filter((usage) => usage !== undefined);
+  return told.length > 0 ? told.map(fromUsage).reduce(maxOf) : undefined;
+}
+
+export function arrivedAnswerChars(body: string): number {
+  return streamEvents(body)
+    .map((event) => obj(event["delta"]))
+    .flatMap((delta) => [delta["text"], delta["partial_json"], delta["thinking"]])
+    .reduce<number>((sum, part) => sum + (typeof part === "string" ? part.length : 0), 0);
 }
 
 /** Input tokens Jev (TypeSafe System One) billed for one response; undefined when absent. */

@@ -47,10 +47,15 @@ export function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
   };
 }
 
-/**
- * Conservative stand-in when a response carried no usage: the request body size bounds the prompt
- * (3 chars per token, capped at 60k) and the answer is assumed to hit 4096 output tokens.
- */
+const CHARS_PER_TOKEN = 3;
+const LARGEST_ESTIMATED_PROMPT = 60_000;
+const ASSUMED_ANSWER_TOKENS = 4096;
+
+export const estimateTokens = (chars: number): number => Math.ceil(chars / CHARS_PER_TOKEN);
+
+export const estimatePrompt = (requestChars: number): number =>
+  Math.min(LARGEST_ESTIMATED_PROMPT, estimateTokens(requestChars));
+
 export function estimateUsage(requestChars: number): TokenUsage {
-  return { ...NO_USAGE, input: Math.min(60_000, Math.ceil(requestChars / 3)), output: 4096 };
+  return { ...NO_USAGE, input: estimatePrompt(requestChars), output: ASSUMED_ANSWER_TOKENS };
 }

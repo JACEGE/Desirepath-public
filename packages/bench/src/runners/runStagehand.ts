@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { Stagehand } from "@browserbasehq/stagehand";
 import { requestPatch } from "../meter/installFetch.js";
-import { stagehandBodyPatch } from "./anthropicPatch.js";
+import { stagehand375BodyPatch } from "./anthropicPatch.js";
 import { LIMITS, type AgentOutcome, type RunContext } from "./types.js";
 
 /** Stagehand 3.7.5 on the local Chromium, agent mode, Haiku 5.5. See docs/benchmark.md for the choices. */
@@ -46,7 +46,7 @@ export async function runStagehand(
     ...(mode === "cached" ? { cacheDir: join(ctx.stateDir, "stagehand-cache") } : {}),
   });
   await stagehand.init();
-  requestPatch.anthropic = stagehandBodyPatch;
+  requestPatch.anthropic = stagehand375BodyPatch;
   try {
     const agent = stagehand.agent({
       mode: process.env["BENCH_SH_AGENT_MODE"] === "dom" ? "dom" : "hybrid",

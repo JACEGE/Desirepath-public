@@ -205,6 +205,11 @@ Flow (goal "open the menu and go to Settings, open the Integrations tab and add 
 
 Save without a region shows "Choose a region first." in the frame. The canvas answers "Finish the steps above first." until the connection is saved with region EU and sync on and alerts and terms are done. Result: `window.__result = { published: true, connection: {name, region, sync}, alerts, terms }` (null until published); `window.__state` holds the live state.
 
+## guest-list.html
+
+For the benchmark's own tests: textboxes "Guest" and "Door code" (a password field), button "Add guest". It writes
+"<guest> is on the list" where "Nobody yet" stood, keeps the code in `window.__code` and empties both fields.
+
 ## Whole-page fixtures (docs/decisions/010-whole-page-perception.md)
 
 | File               | What it has                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |

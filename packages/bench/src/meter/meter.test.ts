@@ -74,7 +74,7 @@ describe("UsageMeter", () => {
     m.begin();
     m.addAnthropic({ input: 1000, output: 100, cacheRead: 0, cacheWrite: 0 }, false);
     m.addAnthropic({ input: 1000, output: 100, cacheRead: 0, cacheWrite: 0 }, true);
-    m.addJev(1000);
+    m.addJev(1000, false);
     const u = m.end();
     expect(u).toMatchObject({
       llmCalls: 2,

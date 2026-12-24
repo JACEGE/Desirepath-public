@@ -48,13 +48,14 @@ export class UsageMeter {
     return usd;
   }
 
-  addJev(inputTokens: number): number {
+  addJev(inputTokens: number, estimated: boolean): number {
     const usd = jevCost(inputTokens);
     this.current = {
       ...this.current,
       jevCalls: this.current.jevCalls + 1,
       jevInputTokens: this.current.jevInputTokens + inputTokens,
       costUsd: this.current.costUsd + usd,
+      estimatedCalls: this.current.estimatedCalls + (estimated ? 1 : 0),
     };
     return usd;
   }

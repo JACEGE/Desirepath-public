@@ -40,11 +40,16 @@ describe("renderTables", () => {
     expect(md).toContain("3.0 [1.0-5.0]");
     expect(md).toContain("- t / A desirepath, cold: rep 2: stuck on step 3");
   });
-  it("labels Stagehand v4 as cold only and rejects a warm record for it", () => {
+  it("keeps the two Stagehand v4 loops apart, as cold only, and rejects a warm record for them", () => {
     const v4 = rec({ system: "stagehand-v4" });
-    expect(renderTables([v4], ["t"])).toContain("| D Stagehand 4.5.0 tools, cold only | 1/1 |");
-    expect(RunRecordSchema.safeParse(v4).success).toBe(true);
-    expect(RunRecordSchema.safeParse({ ...v4, run: 2 }).success).toBe(false);
+    const tuned = rec({ system: "stagehand-v4-tuned", success: false });
+    const md = renderTables([tuned, v4], ["t"]);
+    expect(md).toContain("| D Stagehand 4.5.0 tools, cold only | 1/1 |");
+    expect(md).toContain("| E Stagehand 4.5.0 tools, tuned, cold only | 0/1 |");
+    for (const record of [v4, tuned]) {
+      expect(RunRecordSchema.safeParse(record).success).toBe(true);
+      expect(RunRecordSchema.safeParse({ ...record, run: 2 }).success).toBe(false);
+    }
   });
   it("adds the first-visible table for docs-deep", () => {
     const md = renderTables(

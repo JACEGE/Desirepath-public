@@ -1,8 +1,7 @@
 import type { Page } from "playwright";
 import type { Task } from "../tasks/types.js";
 
-/** Limits applied to every system. */
-export const LIMITS = { maxSteps: 15, runMs: 120_000, viewport: { width: 1280, height: 720 } };
+export const LIMITS = { maxSteps: 40, runMs: 120_000, viewport: { width: 1280, height: 720 } };
 
 /** What a system reports about itself after one goal; success is decided separately by the checker. */
 export type AgentOutcome = {

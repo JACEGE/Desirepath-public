@@ -3,6 +3,7 @@ import type { CostLedger } from "./meter/CostLedger.js";
 import type { installMeteredFetch } from "./meter/installFetch.js";
 import type { UsageMeter } from "./meter/UsageMeter.js";
 import { openBrowser } from "./browser.js";
+import type { FacadeLoopName } from "./runners/facadeLoops.js";
 import { runDesirepath, type DesirepathSetup } from "./runners/runDesirepath.js";
 import { runStagehand } from "./runners/runStagehand.js";
 import { runStagehandV4 } from "./runners/runStagehandV4.js";
@@ -22,12 +23,18 @@ export type Shared = {
 
 export type RunSpec = { task: Task; system: SystemId; rep: number; run: 1 | 2; stateDir: string };
 
+const FACADE_LOOP: Partial<Record<SystemId, FacadeLoopName>> = {
+  "stagehand-v4": "published",
+  "stagehand-v4-tuned": "tuned",
+};
+
 const errorText = (e: unknown): string =>
   (e instanceof Error ? e.message : String(e)).slice(0, 300);
 
 function dispatch(spec: RunSpec, ctx: RunContext, shared: Shared): Promise<AgentOutcome> {
   if (spec.system === "desirepath") return runDesirepath(ctx, shared.desirepath);
-  if (spec.system === "stagehand-v4") return runStagehandV4(ctx, shared.anthropicKey);
+  const loop = FACADE_LOOP[spec.system];
+  if (loop) return runStagehandV4(ctx, loop, shared.anthropicKey);
   return runStagehand(
     ctx,
     spec.system === "stagehand-cache" ? "cached" : "plain",
@@ -65,7 +72,7 @@ async function safeCheck(task: Task, page: RunContext["page"]): Promise<CheckRes
 export async function runOne(spec: RunSpec, shared: Shared): Promise<RunRecord> {
   const { task } = spec;
   const browser = await openBrowser(shared.cdpPort, {
-    extensions: spec.system === "stagehand-v4",
+    extensions: FACADE_LOOP[spec.system] !== undefined,
   });
   try {
     await browser.page.goto(task.startUrl(shared.taskContext), { waitUntil: "load" });

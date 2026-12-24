@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { planBlocks } from "./plan.js";
+import { SYSTEMS } from "./store/record.js";
 import { HOLDOUT } from "./tasks/holdout.js";
 import { TASKS } from "./tasks/index.js";
 
@@ -25,9 +26,18 @@ describe("planBlocks", () => {
       .map((b) => b.system);
     expect(new Set(firsts).size).toBe(3);
   });
-  it("runs Stagehand v4 cold only", () => {
-    const blocks = planBlocks({ tasks, reps: 1, systems: ["stagehand-v4"] });
-    expect(blocks.map((b) => b.runs)).toEqual([[1], [1]]);
+  it("runs both Stagehand v4 loops cold only", () => {
+    const blocks = planBlocks({
+      tasks,
+      reps: 1,
+      systems: ["stagehand-v4", "stagehand-v4-tuned"],
+    });
+    expect(blocks.map((b) => b.runs)).toEqual([[1], [1], [1], [1]]);
+    expect(new Set(blocks.map((b) => b.system)).size).toBe(2);
+  });
+  it("covers every system by default", () => {
+    const blocks = planBlocks({ tasks, reps: 1, systems: SYSTEMS });
+    expect(new Set(blocks.map((b) => b.system))).toEqual(new Set(SYSTEMS));
   });
 
   it("honours the system filter", () => {

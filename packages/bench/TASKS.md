@@ -4,7 +4,7 @@ Fixed on 2026-12-12 BEFORE any system ran. Changes after the first run are only 
 site or checker and are logged in "Change log" at the bottom.
 
 Rules for every task and system: same goal text, same start page (opened before the timer starts),
-same variables, 1280x720 headless Playwright Chromium (one fresh browser per run), at most 15 steps and
+same variables, 1280x720 headless Playwright Chromium (one fresh browser per run), at most 40 steps and
 120 s per run, 3 s pause between runs. Success is decided only by the checker below on the final page
 state (DOM / URL / page variable), never by an agent's own claim. Neither system gets the checker as a stop
 signal: each system decides "done" itself (desirepath: its LLM goal judge, no `isDone`; Stagehand: its
@@ -82,3 +82,4 @@ failure reason. Budget: 5.00 USD hard stop in `results/ledger.jsonl`.
 - 2026-12-12 (smoke run, before the real runs): `iframe-editor` checker accepted only `/iframe`. The site's home page links the identical page (same heading, same editor iframe) as `/tinymce` ("WYSIWYG Editor"); both Stagehand smoke runs ended there and were wrongly scored as failures. Checker now accepts `/iframe` or `/tinymce`. Smoke results are kept in `results/smoke.jsonl`, not in the final data.
 - 2026-12-12 (smoke run, harness fix, before the real runs): the start page was handed over right at the `load` event. On the two SPA start pages (todomvc, toolshop) desirepath perceived only the static footer links and stopped after 2-5 s with "no decision" (its first perceive does not wait for the app to render). Both systems now get a page that is also network-idle (max 10 s wait, outside the timer). The desirepath behaviour itself is not changed; it is reported as an observation.
 - 2026-12-12 (smoke run, broken checker, before the real runs): `tables` selected `#table1 td.dues`, but only Table 2 has those classes; Table 1's cells carry none, so the checker read an empty column for every system. It now reads the 4th cell of each row of `#table1`. All smoke `tables` results are void.
+- 2026-12-24 (limits and systems, agreed with the owner, before the next comparison): at most 40 steps instead of 15 for every system; Stagehand 4.5 may call several tools per turn; a second Stagehand 4.5 entry, `stagehand-v4-tuned`; cancelled requests are booked. Goals, start pages and checkers are unchanged. Results from before must not be compared with later ones. Reasons: `docs/benchmark.md`, "Setup since 2026-12-24".

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Guest List Fixture</title>
+  </head>
+  <body>
+    <h1>Guest list</h1>
+    <form id="entry" novalidate>
+      <label>Guest <input id="guest" /></label>
+      <label>Door code <input id="code" type="password" /></label>
+      <button>Add guest</button>
+    </form>
+    <p id="status">Nobody yet</p>
+    <script>
+      document.getElementById("entry").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const guest = document.getElementById("guest");
+        const code = document.getElementById("code");
+        window.__code = code.value;
+        document.getElementById("status").textContent = `${guest.value} is on the list`;
+        guest.value = "";
+        code.value = "";
+      });
+    </script>
+  </body>
+</html>

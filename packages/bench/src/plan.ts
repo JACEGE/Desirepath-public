@@ -8,6 +8,7 @@ const BLOCKS: readonly { system: SystemId; runs: readonly (1 | 2)[] }[] = [
   { system: "stagehand", runs: [1] },
   { system: "stagehand-cache", runs: [1, 2] },
   { system: "stagehand-v4", runs: [1] },
+  { system: "stagehand-v4-tuned", runs: [1] },
 ];
 
 /**

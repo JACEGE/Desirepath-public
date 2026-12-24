@@ -8,8 +8,9 @@ const NAMES: Record<SystemId, string> = {
   stagehand: "B Stagehand, no cache",
   "stagehand-cache": "C Stagehand + cacheDir",
   "stagehand-v4": "D Stagehand 4.5.0 tools, cold only",
+  "stagehand-v4-tuned": "E Stagehand 4.5.0 tools, tuned, cold only",
 };
-const ORDER: SystemId[] = ["desirepath", "stagehand", "stagehand-cache", "stagehand-v4"];
+const ORDER = Object.keys(NAMES) as SystemId[];
 
 /** "cold"/"warm" suffix, only for systems that have both. */
 const named = (system: SystemId, run: 1 | 2): string =>

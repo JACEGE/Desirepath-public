@@ -1,10 +1,19 @@
 import { z } from "zod";
 
-export const SYSTEMS = ["desirepath", "stagehand", "stagehand-cache", "stagehand-v4"] as const;
+export const SYSTEMS = [
+  "desirepath",
+  "stagehand",
+  "stagehand-cache",
+  "stagehand-v4",
+  "stagehand-v4-tuned",
+] as const;
 export type SystemId = (typeof SYSTEMS)[number];
 
-/** Systems without a local cache: a second run would only repeat the first, so they have no warm run. */
-export const COLD_ONLY: ReadonlySet<SystemId> = new Set(["stagehand", "stagehand-v4"]);
+export const COLD_ONLY: ReadonlySet<SystemId> = new Set([
+  "stagehand",
+  "stagehand-v4",
+  "stagehand-v4-tuned",
+]);
 
 const RunFields = z.object({
   task: z.string(),
