@@ -34,6 +34,7 @@ export class PlanLoop {
   constructor(private readonly parts: PlanLoopParts) {}
 
   async run(goal: Goal, signal: AbortSignal, start: LoopStart = {}): Promise<PlanOutcome> {
+    this.parts.watch.missing = [];
     const earlier = this.parts.trace.transitions.length;
     const run: PlanRun = {
       goal,
@@ -133,6 +134,7 @@ export class PlanLoop {
     run.observation = await this.parts.observer.observe(signal);
     const claim = { proof: plan.proof ?? [], judged, now: run.observation, history };
     const verdict = await run.claim.weigh(claim, signal);
+    this.parts.watch.missing = run.claim.asks.doubts;
     if (verdict.kind === "proved") return { ...REACHED, evidence: verdict.evidence };
     if (verdict.kind === "doubtful") return { ...REACHED, doubtful: true };
     if (verdict.kind === "unproven") return unproven(verdict.reason);

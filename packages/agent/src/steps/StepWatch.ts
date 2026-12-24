@@ -3,7 +3,6 @@ import type {
   HistoryEntry,
   PlanRequest,
   PlanStep,
-  StepCheckRequest,
   StepChecker,
   StepObjection,
 } from "@desirepath/core";
@@ -28,7 +27,13 @@ export type StepWatchParts = {
   logger: Logger;
 };
 
-type Check = { on: Observation; answer: Promise<void>; found?: readonly StepObjection[] };
+type Check = {
+  on: Observation;
+  steps: readonly PlanStep[];
+  answer: Promise<void>;
+  found?: readonly StepObjection[];
+  late?: boolean;
+};
 
 /** Not the browser's own buttons, and not waiting. */
 const touchesPage = ({ kind }: PlanStep): boolean =>
@@ -37,11 +42,12 @@ const touchesPage = ({ kind }: PlanStep): boolean =>
 const pageKey = (on: Observation): string => `${on.url}|${on.state.hash}`;
 
 /**
- * Has the steps of a plan compared with the task while the plan is already carried out. Only a step
- * that changes something waits for the answer. The planner hears of an objection until it is settled:
+ * Has the steps of a plan compared with the task while the plan is already carried out. A step waits
+ * for the answer about itself, one that changes something for all answers. The planner hears of an objection until it is settled:
  * the step was undone or replaced, or planned again after thinking about it. No step is objected to twice.
  */
 export class StepWatch {
+  missing: readonly string[] = [];
   private checks: Check[] = [];
   private stop = new AbortController();
   /** Pages the planner saw or a check was made on. */
@@ -101,13 +107,14 @@ export class StepWatch {
 
   /** Whether the plan may go on with this step; false = there are objections to answer first. */
   async allows(step: PlanStep, candidate: Candidate): Promise<boolean> {
-    if (changesSomething(step, candidate)) await this.wait();
+    if (changesSomething(step, candidate)) await this.waitForAll();
+    else await this.wait(this.checks.filter((c) => !c.found && !c.late && c.steps.includes(step)));
     return !this.collect();
   }
 
   /** The plan is used up: hears the last answers about it. True = there are new objections. */
   async passed(): Promise<boolean> {
-    await this.wait();
+    await this.waitForAll();
     return this.collect();
   }
 
@@ -128,9 +135,10 @@ export class StepWatch {
     const steps = args.steps.filter((step) => !this.raised.some((r) => sameStep(r, step)));
     if (!checker || steps.length === 0 || this.raised.length >= MAX_OBJECTIONS) return;
     const { task, page, candidates, history } = request(args.on, args.history);
-    const asked: StepCheckRequest = { task, page, candidates, history, steps, next: args.next };
+    const { missing } = this;
+    const asked = { task, page, candidates, history, steps, next: args.next, missing };
     const { signal } = this.stop;
-    const check: Check = { on: args.on, answer: Promise.resolve() };
+    const check: Check = { on: args.on, steps, answer: Promise.resolve() };
     check.answer = checker.check(asked, signal).then(
       (found) => {
         check.found = found;
@@ -143,8 +151,12 @@ export class StepWatch {
     this.checks.push(check);
   }
 
-  private async wait(): Promise<void> {
-    const waiting = this.checks.filter((check) => !check.found);
+  private async waitForAll(): Promise<void> {
+    await this.wait(this.checks.filter((check) => !check.found));
+    this.checks = this.checks.filter((check) => check.found);
+  }
+
+  private async wait(waiting: readonly Check[]): Promise<void> {
     if (waiting.length === 0) return;
     const from = performance.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -153,8 +165,7 @@ export class StepWatch {
     });
     await Promise.race([Promise.all(waiting.map((check) => check.answer)), late]);
     clearTimeout(timer);
-    // Too late once is too late for the steps after it, too.
-    this.checks = this.checks.filter((check) => check.found);
+    for (const check of waiting) check.late = !check.found;
     const ms = Math.round(performance.now() - from);
     this.parts.logger.info?.("waited for the step check", { ms });
   }

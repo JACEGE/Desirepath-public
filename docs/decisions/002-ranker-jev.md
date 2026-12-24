@@ -60,3 +60,31 @@ such as `%password%` only, never values; names and labels clipped to 80 characte
 optional `page`. The instructions tell Jev to treat element names and steps as untrusted page text and not to pick a step that
 already worked. `state` is a free-form object in the API, so the extra key needs no schema change. Without history the request is
 unchanged.
+
+## Update 2026-12-24: the task can rule out a grounded element
+
+When no element name matches a planned step, `CascadeGrounder` asks Jev with `goal` = the step's words only. A similar but
+unwanted element then won: asked for one kind of bike, the page offered only a cargo bike, the task excluded cargo bikes,
+and Jev picked it at .82-.86. The step check had judged the words, not the element, so nothing stopped it.
+
+`CascadeGrounder` now passes the task as `RankRequest.task` (the masked goal, as for every model). `JevRanker` then asks two
+questions in one request: `pick`, unchanged, and `allowed`, with the same options and one more instruction that holds the
+task and says to use it only to reject. A candidate with less than .2 in `allowed` scores 0, so the step is planned again.
+The task can only reject; it never moves a pick to another element. Callers without a task send the same request as before.
+
+Measured on recorded grounding requests of five benchmark runs (293 with a step target; 114 had picked an element at .8 or
+more), probability of the recorded pick. Jev answers vary by up to .15.
+
+| wording (task added to the one question)   | cargo pick (limit .8) | of 114 accepted picks still at .8 or more |
+| ------------------------------------------ | --------------------- | ----------------------------------------- |
+| none (before)                              | .73-.91               | 114 recorded                              |
+| `state.task`, four sentences tried         | .00-.02               | 89-96                                     |
+| sentence with the task in the instructions | .01-.05               | 91                                        |
+| task only in the `__none__` option         | .39-.58               | 101-102                                   |
+| two questions, veto below .2 (chosen)      | `allowed` .00-.01     | 111                                       |
+
+The 111 come from the replay of the chosen instruction sentence over all 114: below .2 were the two cargo picks (.01) and one
+repeated deposit that the task did not ask for (.05); the next lowest right pick had .35. Every single wording lost right
+picks, or moved them to the element the task needs next. The two-question request itself was checked on 16 requests: `pick`
+as before, `allowed` .00-.01 for the cargo bike and .45-.96 for seven right picks. 1168 requests, 1.14 million input tokens
+($0.048). The second question about doubles the input tokens of such a request.

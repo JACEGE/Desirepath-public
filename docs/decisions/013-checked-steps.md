@@ -20,8 +20,11 @@ something else come first (`first`)?
 - a fresh plan's choices on the page the planner saw (options, radio buttons, checkboxes, one of several equal controls);
 - the next step on a page the planner had not seen, once per page and plan.
 
-The plan goes on meanwhile. Only Enter and clicks on buttons wait for answers that are still out, 600 ms at most. Links,
-typing and choosing never wait. An error or a late answer counts as "fits". Without Jev nothing is checked.
+The plan goes on meanwhile. A step that was asked about waits for its own answer; Enter and clicks on buttons wait for
+all answers that are still out; 600 ms at most. A late answer is waited for once by its own steps and can still be heard
+later, until a button has waited for it. An error or a late answer counts as "fits". Without Jev nothing is checked.
+
+**What is missing is told** (below, "Doubts").
 
 **What an objection does.** The rest of the plan is dropped and Haiku is asked again with the objection, without
 thinking. If the new plan keeps the step, it is asked once more, with thinking. If it still keeps the step, the step is
@@ -77,8 +80,37 @@ An answer takes 130 to 290 ms. A page with a button to click waits 100 to 210 ms
 planner, a run over two unseen pages took about 0.2 s longer. On a long form the answer should be there before the last
 button (not measured).
 
+## Doubts
+
+The check of the parts (012) said "nothing shows that this was done", the planner planned exactly that, and the step
+check, which did not know, objected to it as `differs`. The planner undid it, the undo was objected to as well, and the
+steps ran out. So the doubts of the last turned-down claim go with every step check until the next claim, as
+`found_missing` in Jev's state (`StepCheckRequest.missing`; masked like all of it, and named as data). `differs` comes
+from the question that knows them; `first` from the question as before, because knowing them lowered it (below the limit
+for one recorded wrong account). A next step is therefore asked with two requests side by side while a doubt is open.
+
+Replayed against Jev (24.12.2026, 5 to 10 repetitions, 0.06 dollars in all), `differs`:
+
+| step                                                      | without doubts                | told        |
+| --------------------------------------------------------- | ----------------------------- | ----------- |
+| recorded right step that was objected to (5 requests)     | 0.47 - 0.79, 17 of 25 at 0.7+ | 0.00 - 0.02 |
+| recorded undo of it (3)                                   | 0.92 - 0.97                   | 0.98 - 1.00 |
+| recorded wrong bike (23), doubt on the same or other part | 0.72 - 0.90                   | 0.82 - 0.95 |
+| own: another person, another row, doubt open              | 0.90 - 1.00                   | 0.89 - 1.00 |
+| own: another value of the doubted part ("Done")           | 0.59 - 0.70, 1 of 5           | 0.33 - 0.55 |
+| right step, the doubt is about another part               | 0.69 - 0.83                   | 0.71 - 0.78 |
+
+Four other wordings (the doubts in the instructions, or a fuller sentence or criterion) were no better. A constructed
+"deposit instead of withdrawal" stayed below 0.7 with and without doubts.
+
+**Waiting.** A radio button was clicked before its answer in all runs that were recorded with it. Waiting for a step's
+own answer adds at most the answer time (median 0.2 s) per such check; over the recorded runs at most 0.7 to 2.2 s per
+run on average. That counts every answer in full, although finding the element and a later button had spent part of it.
+
 ## Trade-offs
 
 - A choice that is wrong by a little ("the next direct train" and it takes the one after) can stay below the limit.
 - A wrong objection costs one planner call, two when Haiku insists, the second with thinking.
+- While something is missing, a wrong value for exactly that can pass the step check; the check of the parts sees the
+  page afterwards. The parts found contradicted before a final step are not told.
 - Buttons that are only links in disguise wait, too.

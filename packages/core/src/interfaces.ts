@@ -77,9 +77,9 @@ export interface DecisionModel {
   decide(req: DecisionRequest, signal: AbortSignal): Promise<DecisionResult>;
 }
 
-/** What a ranker sees: the goal, the offered candidates and what the run already did (placeholders only). */
 export type RankRequest = {
   goal: Goal;
+  task?: string;
   candidates: Candidate[];
   /** Most recent steps of the current run, oldest first. */
   history?: readonly HistoryEntry[];

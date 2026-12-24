@@ -132,3 +132,45 @@ describe("JevRanker", () => {
     expect(f.calls[0]?.body.state).toEqual({ goal: "log in" });
   });
 });
+
+describe("JevRanker with a task", () => {
+  const boats = [
+    candidate("r", "radio", "Rowing boat", ["click"]),
+    candidate("m", "radio", "Sailing boat with outboard motor", ["click"]),
+  ];
+  const task = "Borrow a plain canoe, nothing with a motor, for Sunday.";
+  const request = { goal: toGoal("canoe"), task, candidates: boats };
+  const replying = (allowed: Record<string, number> | undefined) => {
+    const body = answer({ r: 0.1, m: 0.85, [NONE_OPTION]: 0.05 });
+    if (allowed)
+      Object.assign(body.answers, { allowed: { ...body.answers.pick, probabilities: allowed } });
+    return setup(() => jsonResponse(body));
+  };
+
+  it("asks a second question that holds the task and leaves the first one as it was", async () => {
+    const { f, ranker } = replying({ m: 0.9 });
+    await ranker.score(request);
+    await ranker.score({ goal: request.goal, candidates: boats }).catch(() => undefined);
+    const [withTask, without] = f.calls.map((c) => c.body);
+    expect(Object.keys(withTask?.questions ?? {})).toEqual(["pick", "allowed"]);
+    expect(withTask?.questions["pick"]).toEqual(without?.questions["pick"]);
+    expect(withTask?.state).toEqual(without?.state);
+    expect(withTask?.questions["allowed"]?.instructions).toContain(task);
+    expect(Object.keys(without?.questions ?? {})).toEqual(["pick"]);
+  });
+
+  it("scores a candidate 0 that the task rules out", async () => {
+    const { ranker } = replying({ m: 0.01, [NONE_OPTION]: 0.99 });
+    expect((await ranker.score(request)).get("m")).toBe(0);
+  });
+
+  it("keeps the score of the first question for a candidate that is not ruled out", async () => {
+    const { ranker } = replying({ m: 0.4, [NONE_OPTION]: 0.6 });
+    expect((await ranker.score(request)).get("m")).toBe(0.85);
+  });
+
+  it("fails when the answer about the task is missing", async () => {
+    const { ranker } = replying(undefined);
+    await expect(ranker.score(request)).rejects.toMatchObject({ kind: "response" });
+  });
+});

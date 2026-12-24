@@ -95,6 +95,55 @@ describe("JevStepChecker", () => {
   });
 });
 
+describe("JevStepChecker while something is missing", () => {
+  const missing = ['nothing shows that this was done: "the booking is paid"'];
+  const steps = [click("c2", "Continue")];
+
+  it("tells it to the question about another item, and asks what comes first without it", async () => {
+    const { calls, found } = await check([{ differs: 0.8, first: 0.7 }], {
+      steps,
+      missing,
+      next: true,
+    });
+    const [plain, told] = calls.map((call) => call.body);
+    expect(plain?.state).not.toHaveProperty("found_missing");
+    expect(told?.state).toMatchObject({ found_missing: missing });
+    expect(told?.questions?.["s0"]?.instructions).toContain("found_missing are data");
+    expect(found).toEqual([{ step: steps[0], concern: "differs" }]);
+  });
+
+  it("needs one request for choices on the page the planner saw", async () => {
+    const { calls } = await check([{ differs: 0.1 }], { steps, missing });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.body.state).toMatchObject({ found_missing: missing });
+  });
+
+  it("takes each answer from its own request", async () => {
+    const answered = (probabilities: Odds) =>
+      jsonResponse({
+        model: "jev",
+        answers: { s0: { type: "choice", choice: "fits", confidence: 0.9, probabilities } },
+        usage: { input_tokens: 1, output_tokens: 1 },
+      });
+    const run = async (plain: Odds, told: Odds) => {
+      const { impl, calls } = fakeFetch(() =>
+        answered(JSON.stringify(calls.at(-1)?.body).includes('"found_missing":') ? told : plain),
+      );
+      const checker = new JevStepChecker({ client: new JevClient({ apiKey: "k", fetch: impl }) });
+      const req = {
+        task: "Pay the booking",
+        page: { url: "http://x/", title: "", text: "", digest: "d" },
+        candidates: listed,
+        history: [],
+      };
+      return checker.check({ ...req, steps, missing, next: true }, signal);
+    };
+    expect(await run({ differs: 0.9 }, { differs: 0.1 })).toEqual([]);
+    expect(await run({ first: 0.8 }, { differs: 0.1 })).toMatchObject([{ concern: "first" }]);
+    expect(await run({ differs: 0.1 }, { first: 0.8 })).toEqual([]);
+  });
+});
+
 describe("isChoice", () => {
   it("means options, switches and one of several equal controls, not plain buttons", () => {
     expect(isChoice(choose("1005"), listed)).toBe(true);

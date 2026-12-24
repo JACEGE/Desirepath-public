@@ -21,6 +21,7 @@ export type StepCheckRequest = {
   steps: readonly PlanStep[];
   /** The only step is the very next one: `first` can be told, too. */
   next: boolean;
+  missing?: readonly string[];
 };
 
 /** Compares planned steps with the task before they do harm; one answer for all of them. */

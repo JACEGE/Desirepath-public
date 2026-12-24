@@ -109,9 +109,39 @@ describe("a claim whose parts are checked", () => {
     const task = "Reserve a city bike. If there is none, take an e-bike";
     const idle = claimCheck(task, found({ shown: 1 }, { idle: 0.8 }, { idle: 0.9 }));
     expect(await idle.claim()).toMatchObject({ kind: "proved" });
-    const unsure = claimCheck(task, found({ shown: 1 }, { shown: 1 }, { idle: 0.4, missing: 0.6 }));
+    const unsure = claimCheck(
+      task,
+      found({ shown: 1 }, { shown: 1 }, { idle: 0.65, missing: 0.35 }),
+    );
     await unsure.claim();
     expect(await unsure.claim(["take an e-bike", "nothing to do"])).toEqual({ kind: "doubtful" });
+  });
+
+  it("does not let the planner's word alone settle a part Jev hardly takes for a remark", async () => {
+    const task = "Water the fern and it has been repotted";
+    const unsure = found({ shown: 1 }, { shown: 0.3, idle: 0.55, missing: 0.15 });
+    const { check, claim } = claimCheck(task, unsure);
+    await claim();
+    expect(await claim(["it has been repotted", "nothing to do"])).toEqual({ kind: "again" });
+    expect(check.asks.doubts).toEqual([expect.stringContaining("nothing shows")]);
+  });
+
+  it("does not accuse the run over a part Jev mostly takes as shown", async () => {
+    const task = "Hang the blue lantern in the hall";
+    const { check, claim } = claimCheck(task, found({ shown: 0.6, contradicted: 0.3 }));
+    await claim();
+    const asked = check.asks.doubts.join();
+    expect(asked).toContain("not certain");
+    expect(asked).toContain("City bike");
+    expect(asked).not.toContain("something else");
+    expect(await claim([task, "step 1"])).toMatchObject({ kind: "proved" });
+  });
+
+  it("says that something else was done when that is what Jev leans to", async () => {
+    const task = "Hang the blue lantern in the hall";
+    const { check, claim } = claimCheck(task, found({ shown: 0.3, contradicted: 0.6 }));
+    await claim();
+    expect(check.asks.doubts.join()).toContain("something else than");
   });
 
   it("asks about a wish that is half shown and half taken for a remark", async () => {

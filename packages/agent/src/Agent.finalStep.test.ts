@@ -18,10 +18,11 @@ const south: Wanted = { kind: "select", target: "Pier", text: "South pier" };
 const WRONG = [next, click("Rowing boat"), next];
 const RIGHT = [back, back, south, next, click("Sailing boat"), next, book];
 
+const LONGER_THAN_A_CHOICE_WAITS_MS = 900;
+
 const objecting: StepChecker = {
   check: async ({ steps }) => {
-    // The choice itself is not waited for, so it is made by then.
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await new Promise((resolve) => setTimeout(resolve, LONGER_THAN_A_CHOICE_WAITS_MS));
     return steps.flatMap((step) =>
       step.target === "Rowing boat" ? [{ step, concern: "differs" as const }] : [],
     );

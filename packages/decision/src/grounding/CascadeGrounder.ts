@@ -54,6 +54,7 @@ export class CascadeGrounder implements StepGrounder {
     try {
       const scores = await ranker.score({
         goal: toGoal(req.step.target),
+        task: req.goal,
         candidates: offered,
         history: req.history,
       });

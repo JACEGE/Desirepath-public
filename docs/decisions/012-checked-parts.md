@@ -25,6 +25,7 @@ The planner only answers `done`. Who proves it:
 | --------------------------------------- | -------------------------------------------------------------------------------------- |
 | shown, or `nothing`, is 0.7 or more     | the part is done                                                                       |
 | neither, but both together 0.25 or more | the planner is asked about this part; a proof that passes the checks of 011 settles it |
+| the planner then says "nothing to do"   | counts only when `nothing` is above 0.6, else the part stays open                      |
 | both together below 0.25                | the planner is asked, and its word is not enough: only new steps help                  |
 
 `Shown` is the sum over all proofs. Half shown and half `nothing` is a doubt: that is how Jev answers for a wish that only
@@ -33,9 +34,11 @@ tells what is the case now ("she has already started", "it is paid") and was pas
 Still in code only: the values of a sort order (the planner names them with its `done`), open questions in a dialog,
 messages about a problem, error status, a page the run had left as wrong.
 
-The planner is told which part is in doubt and which step or text seems to contradict it. The second claim in a row is asked
-for without thinking, the third with thinking, then the run ends as not successful. When Jev fails, the planner gets
-the prompt of 011 from then on, and the claim it made without proofs is not held against it.
+The planner is told which part is in doubt. It hears that "something else" seems to have been done only when
+`contradicts` is above both `none` and `shown`, with the step or text that seems to say so. A part with more `shown` than
+`contradicts` is called not certain, with its best proof to name. The second claim in a row is asked for without
+thinking, the third with thinking, then the run ends as not successful. When Jev fails, the planner gets the prompt of
+011 from then on, and the claim it made without proofs is not held against it.
 
 **Replay** stores the page texts Jev chose, cut down to the words about the part, and checks them as before.
 
@@ -65,8 +68,36 @@ First version: the part alone, settled by shown + `nothing` >= 0.7. Counted: run
 | written, tuned on: correct (7), wrong (7)       | 0, 7          | 0, 7      | 0, 7                 |
 | written, held back: correct (7), wrong (7)      | 1, 5          | 1, 4      | 1, 5                 |
 
+### The words of a doubt
+
+An accusation was made as soon as `contradicts` was above `none`. In one run `shown` was 0.65, `contradicts` 0.29: the
+planner believed it, left the correct summary and ran out of steps one click before success. Replayed on the same
+recorded claim checks: of 42 accusations 21 had more `shown` than anything against it and now read "not certain". In all
+21 the part had been done. The other 21 keep their words (`shown` at most 0.41). None of the recorded wrong parts had
+that much `shown`, so this does not tell how often a wrong one would.
+
+### When the planner says "nothing to do"
+
+It used to settle any part that was not hopeless. A wish with `nothing` 0.46 ("has already started") ended a run as
+done that was not. Replayed: the 133 claim checks of the recorded runs that had a part checker. Only 4 of them came down
+to the planner's "nothing to do", so the open parts of all checks are counted too.
+
+| "nothing to do" counts when `nothing` is | that false done | correct claims turned down | open remarks it could still settle (31) | open unmet wishes it could settle (14) |
+| ---------------------------------------- | --------------- | -------------------------- | --------------------------------------- | -------------------------------------- |
+| anything (before)                        | passes          | 0                          | 31                                      | 14                                     |
+| above what is shown                      | passes          | 1                          | 31                                      | 6                                      |
+| above 0.5                                | stopped         | 1                          | 20                                      | 3                                      |
+| above 0.6                                | stopped         | 2                          | 6                                       | 0                                      |
+| never                                    | stopped         | 2                          | 0                                       | 0                                      |
+
+0.6 is above what a passed-over wish reached (0.58, below). One of the two correct claims had `nothing` 0.00: the planner
+called a deletion nothing to do. The other was "Don't check out" with 0.58.
+
 Tried and left out:
 
+- Showing a part before a semicolon inside the whole sentence: of 30 correct claim checks 14 instead of 11 had every
+  part settled (60 wrong ones: none either way), the run that prompted it stayed in doubt, and the condition after the
+  semicolon got weaker (shown 0.65-0.69 instead of 0.86-0.88).
 - Counting a spread answer (likeliest option below 0.5) as a doubt: 32 of 70 and 30 of 59 correct runs would be asked about, since
   a step and the page text it led to share the probability.
 - Offering "still in another state" as part of `contradicts`: 0.10-0.15 instead of 0.03-0.09 for the row that still said
@@ -80,6 +111,8 @@ Tried and left out:
   chosen one. A planner that insists with a text of the page is believed after one question.
 - With the sentence around it Jev looks less closely at a detail inside the part: a return ticket for "book me a single ticket"
   counted as shown with 0.59-0.71 instead of 0.38-0.43 (7 repetitions), so now and then it passes.
+- A remark with `nothing` between 0.25 and 0.6 can no longer be waved through with "nothing to do". The planner has to
+  name a step or words of the page, or the run ends as not successful. A step that worked is accepted for any part.
 - A detail that shows nowhere is not always missed: "pay into the account kept in pounds" counted as shown (0.99) by a deposit
   whose page did not say which account it was. That has to be caught before the step.
 - An order asked for in another language than English is judged by Jev, not by comparing values.

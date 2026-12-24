@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Repair shop</title>
+  </head>
+  <body>
+    <main id="view"></main>
+    <script>
+      const view = document.getElementById("view");
+      const log = (window.__steps = []);
+      const on = (id, run) => document.getElementById(id).addEventListener("click", run);
+      function order() {
+        view.innerHTML = `<h1>Old radio</h1><p>Mechanic: Priya</p><p id="stage">Stage: Waiting</p>
+          <button id="edit">Edit</button><div id="form"></div>`;
+        on("edit", () => {
+          document.getElementById("form").innerHTML = `<label>Stage <select id="pick">
+              <option>Waiting</option><option>In work</option><option>Finished</option></select></label>
+            <button id="save">Save</button>`;
+          on("save", () => {
+            const stage = document.getElementById("pick").value;
+            log.push(`saved ${stage}`);
+            document.getElementById("stage").textContent = `Stage: ${stage}`;
+          });
+        });
+      }
+      function ways() {
+        view.innerHTML = `<h1>Way back</h1>
+          <label><input type="radio" name="way" value="post" /> Send it by post</label>
+          <label><input type="radio" name="way" value="pickup" /> Pick it up</label>
+          <button id="order">Order</button>`;
+        for (const radio of view.querySelectorAll("input"))
+          radio.addEventListener("change", () => log.push(`picked ${radio.value}`));
+        on("order", () => {
+          log.push(`ordered ${document.querySelector("input:checked")?.value}`);
+          view.innerHTML = "<h1>Thank you</h1>";
+        });
+      }
+      if (location.search === "?ways") ways();
+      else view.innerHTML = '<h1>Workshop</h1><a href="#order">Old radio</a>';
+      addEventListener("hashchange", order);
+    </script>
+  </body>
+</html>

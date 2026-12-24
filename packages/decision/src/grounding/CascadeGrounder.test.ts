@@ -119,4 +119,16 @@ describe("CascadeGrounder", () => {
     expect(await ground({ target: "Pay" }, { ranker: broken, logger })).toBeNull();
     expect(warnings).toHaveLength(1);
   });
+
+  it("gives the ranker the task next to the step's words", async () => {
+    const seen: [string, string | undefined][] = [];
+    const spy: Ranker = {
+      score: async ({ goal, task }) => {
+        seen.push([goal, task]);
+        return new Map();
+      },
+    };
+    await ground({ target: "pay" }, { ranker: spy });
+    expect(seen).toEqual([["pay", "buy"]]);
+  });
 });

@@ -15,6 +15,7 @@ import { contentWords, countShared } from "./words.js";
  */
 const SETTLED = 0.7;
 const HOPELESS = 0.25;
+const IDLE_ENOUGH = 0.6;
 const MAX_ECHO = 80;
 
 export type PartVerdict = Doubts & {
@@ -94,7 +95,9 @@ function settle(
 ): DoneProof | "idle" | undefined {
   if (isHopeless(finding)) return undefined;
   const good = proofs.find((p) => !saysNothingToDo(p.shownBy) && weakness(p, seen) === undefined);
-  return good ?? (proofs.some((p) => saysNothingToDo(p.shownBy)) ? "idle" : undefined);
+  if (good) return good;
+  const remark = finding.idle > IDLE_ENOUGH && proofs.some((p) => saysNothingToDo(p.shownBy));
+  return remark ? "idle" : undefined;
 }
 
 /** Half shown and half a mere remark is no answer: often a wish that only tells what is the case now. */
@@ -116,6 +119,9 @@ function proofsFor(
 function doubtAbout(finding: PartFinding, steps: readonly HistoryEntry[]): string {
   const { part, contradicted, missing, best } = finding;
   if (contradicted <= missing) return `nothing shows that this was done: ${echo(part)}`;
+  if (finding.shown > contradicted && best) {
+    return `not certain that ${echo(part)} was done as asked: if ${describe(best, steps)} shows it, name that as the proof`;
+  }
   const about = best && ` (look at ${describe(best, steps)})`;
   return `something else than ${echo(part)} seems to have been done${about ?? ""}`;
 }
