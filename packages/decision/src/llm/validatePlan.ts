@@ -15,7 +15,7 @@ type Placed = Pick<PlanStep, "candidateId" | "kind" | "target">;
  * Name plus card text, so that one of several equal names can still be told apart later. An element
  * without a name is found by its id; it is called by what the model wrote, its card or its role.
  */
-function targetName(c: Candidate, written: string): string {
+export function targetName(c: Candidate, written: string): string {
   if (c.name.trim() === "") return written || c.context || `unnamed ${c.role}`;
   return c.context ? `${c.name} (${c.context})` : c.name;
 }

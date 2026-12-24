@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Visitor form</title>
+  </head>
+  <body>
+    <main id="view">
+      <h1>Visitor form</h1>
+      <button id="start">Start</button>
+    </main>
+    <script>
+      const how = new URLSearchParams(location.search).get("how") ?? "next";
+      const view = document.getElementById("view");
+      const log = (window.__steps = []);
+      const QUESTIONS = [
+        "Is this your first visit?",
+        "Add travel insurance for 49 euro?",
+        "Get the newsletter?",
+      ];
+      const RADIOS = ["Yes", "No"]
+        .map((v) => `<label><input type="radio" name="answer" value="${v}" /> ${v}</label>`)
+        .join(" ");
+      const BUTTONS = '<button value="Yes">Yes</button> <button value="No">No</button>';
+      const ANSWERS = {
+        next: `${RADIOS}<button>Next</button>`,
+        auto: RADIOS,
+        buttons: BUTTONS,
+        chat: BUTTONS,
+      };
+      let at = 0;
+      let said = "";
+      function answer(value) {
+        log.push(`${QUESTIONS[at]} ${value}`);
+        if (how === "chat") said += `<p>${QUESTIONS[at]}</p><p>${value}</p>`;
+        at += 1;
+        show();
+      }
+      function show() {
+        if (at === QUESTIONS.length) {
+          view.innerHTML = "<h1>Thank you</h1>";
+          return;
+        }
+        view.innerHTML = `${said}<h1>${QUESTIONS[at]}</h1><p>${ANSWERS[how]}</p>`;
+        for (const button of view.querySelectorAll("button")) {
+          button.onclick = () => answer(button.value || view.querySelector("input:checked")?.value);
+        }
+        if (how !== "auto") return;
+        for (const radio of view.querySelectorAll("input"))
+          radio.onchange = () => answer(radio.value);
+      }
+      document.getElementById("start").onclick = () => {
+        location.hash = "form";
+        show();
+      };
+    </script>
+  </body>
+</html>

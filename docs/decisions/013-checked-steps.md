@@ -15,13 +15,22 @@ task means).
 request: does the step do what the task asks on this page (`fits`), does it take something else (`differs`), or does
 something else come first (`first`)?
 
-**When** (`agent/src/steps/StepWatch.ts`). Two kinds of steps are asked about:
+**When** (`agent/src/steps/StepWatch.ts`). Three kinds of steps are asked about:
 
 - a fresh plan's choices on the page the planner saw (options, radio buttons, checkboxes, one of several equal controls);
-- the next step on a page the planner had not seen, once per page and plan.
+- the next step on a page the planner had not seen, once per page and plan;
+- on such a page every further choice, too, and every button. A second request beside the first asks ahead about those that
+  come before the next step that may leave the page. What it says about a step counts only once that step comes.
+
+Asked about is the control that was found, not the name in the plan: a plan says "Small", the page only has "Medium".
+
+**How long an answer holds** (`Comparisons.ts`, `samePlace.ts`). As long as the page asks the same: the same address, no word it
+showed is gone (numbers aside), and no button that stands alone has led on. The answer about such a button holds for pressing it
+again, until something is added to the page. So three questions with the answers "Yes" and "No" at one address are three questions,
+also when the old ones stay above, and a plus button that is pressed four times is asked about once.
 
 The plan goes on meanwhile. A step that was asked about waits for its own answer; Enter and clicks on buttons wait for
-all answers that are still out; 600 ms at most. A late answer is waited for once by its own steps and can still be heard
+all answers that are still out; 600 ms at most, once per request however many steps it holds. A late answer is waited for once by its own steps and can still be heard
 later, until a button has waited for it. An error or a late answer counts as "fits". Without Jev nothing is checked.
 
 **What is missing is told** (below, "Doubts").
@@ -29,8 +38,9 @@ later, until a button has waited for it. An error or a late answer counts as "fi
 **What an objection does.** The rest of the plan is dropped and Haiku is asked again with the objection, without
 thinking. If the new plan keeps the step, it is asked once more, with thinking. If it still keeps the step, the step is
 done. Until then, or until the step was undone or replaced (`agent/src/steps/settled.ts`), the objection stays in the
-prompt, whatever else the planner is asked meanwhile. No step is objected to twice, and there are at most 4 objections per attempt (one answer can hold several). An
-objection is no failure: it does not count as a plan without progress.
+prompt, whatever else the planner is asked meanwhile. No step is objected to twice at one address before a button leads on, and
+at most 4 answers with objections count per attempt. An objection is no failure: it does not count as a plan without
+progress.
 
 **When an answer counts.** `differs` from 0.70, `first` from 0.65. `first` counts only for the very next step, and not
 when that step is itself a switch. An option without letters ("1005") is not asked about unless the task names one of
@@ -54,6 +64,22 @@ runs that had chosen the wrong thing (12 checks). A run nothing was said against
 
 **A refused back button** (014) changed nothing, so the plan goes on when the element of its next step is there. The risk:
 "back, Continue" then clicks the Continue of the page that was to be left.
+
+**The gap this closed (24.12.2026).** Only the next step was asked about on an unseen page, by the name in the plan. Local pages,
+scripted planner and checker, an answer takes 0.2 s:
+
+| Case                                                  | before             | now                |
+| ----------------------------------------------------- | ------------------ | ------------------ |
+| the second choice is wrong ("Large" for "Small")      | reserved           | found              |
+| the same with plain buttons instead of radio buttons  | reserved           | found              |
+| the page has no "Small", the nearest name is "Medium" | reserved           | found              |
+| a wrong answer to the second of three alike questions | sent               | found              |
+| 10 choices on an unseen page                          | 1 request, 0.2 s   | 2 requests, 0.2 s  |
+| the same, and every click changes the controls        | 11 requests, 2.2 s | 12 requests, 2.2 s |
+
+A request costs about $0.0001. Two reviews of earlier versions found mistakes that are tests now: an answer about a later question
+stopped a right plan (4 planner calls instead of 2), one answer with four objections used up the limit, a wrong answer passed when
+the old questions stayed on the page, and a slow answer was waited for once per step.
 
 ## Data
 
@@ -114,3 +140,8 @@ run on average. That counts every answer in full, although finding the element a
 - While something is missing, a wrong value for exactly that can pass the step check; the check of the parts sees the
   page afterwards. The parts found contradicted before a final step are not told.
 - Buttons that are only links in disguise wait, too.
+- A card whose words change with every click ("1 adult", "2 adults") is asked about each time, 0.2 s each. So is every choice on
+  a page whose words change by themselves (a ticker).
+- Not covered: a radio button that goes on by itself to a question that differs only in numbers, to one that is added below the old
+  one, or to one that is answered with the word that was objected to just before. For a select, asked about is the option in the
+  plan, not the one that is found for it.

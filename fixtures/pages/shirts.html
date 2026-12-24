@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Choir shirts</title>
+  </head>
+  <body>
+    <main id="view"></main>
+    <script>
+      const view = document.getElementById("view");
+      const log = (window.__steps = []);
+      const on = (id, run) => document.getElementById(id).addEventListener("click", run);
+      const plain = new URLSearchParams(location.search).has("plain");
+      const radio = (name) => (v) =>
+        `<label><input type="radio" name="${name}" value="${v}" /> ${v}</label>`;
+      const button = (name) => (v) => `<button data-group="${name}" value="${v}">${v}</button>`;
+      const group = (name, values) => values.map((plain ? button : radio)(name)).join(" ");
+      const chosen = (name) =>
+        document.querySelector(`input[name="${name}"]:checked, [data-group="${name}"].on`)?.value;
+      const choosePlain = ({ target }) => {
+        for (const other of document.querySelectorAll(`[data-group="${target.dataset.group}"]`)) {
+          other.classList.toggle("on", other === target);
+        }
+        document.getElementById("cm").textContent = `Your choice: ${target.value}`;
+      };
+      function start() {
+        view.innerHTML = `<h1>Choir shirts</h1><p>Two colours, three sizes.</p>
+          <button id="order">Order a shirt</button>`;
+        on("order", choose);
+      }
+      function choose() {
+        location.hash = "choose";
+        view.innerHTML = `<h1>Your shirt</h1>
+          <p>${group("colour", ["Blue", "Red"])}</p>
+          <button id="chart" type="button">Size chart</button>
+          <p id="cm"></p>
+          <p>${group("size", ["Small", "Medium", "Large"])}</p>
+          <button id="send">Reserve</button>`;
+        for (const b of view.querySelectorAll("[data-group]")) b.onclick = choosePlain;
+        on("chart", () => {
+          document.getElementById("cm").textContent = "Small 90 cm, Medium 96 cm, Large 102 cm";
+        });
+        on("send", () => {
+          log.push(`${chosen("colour")} ${chosen("size")}`);
+          view.innerHTML = "<h1>Thank you</h1>";
+        });
+      }
+      start();
+    </script>
+  </body>
+</html>

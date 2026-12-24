@@ -1,4 +1,7 @@
 import type { Candidate, PlanStep, StepObjection } from "@desirepath/core";
+import { matchByName, meantBy, switches, targetName } from "@desirepath/decision";
+import { pageChanged } from "../pageChange.js";
+import type { Observation } from "../StateObserver.js";
 
 /** Clicks that go somewhere or switch something that can be switched back. */
 const HARMLESS_ROLES = new Set([
@@ -37,4 +40,36 @@ export function sameStep(a: PlanStep, b: PlanStep): boolean {
 export function repeats(steps: readonly PlanStep[], { step, concern }: StepObjection): boolean {
   const suspects = concern === "first" ? steps.slice(0, 1) : steps;
   return suspects.some((s) => sameStep(s, step));
+}
+
+export type FoundStep = { step: PlanStep; candidate: Candidate };
+
+export function asFound(step: PlanStep, candidate: Candidate): FoundStep {
+  const target = targetName(candidate, step.target);
+  return { step: { ...step, candidateId: candidate.id, target }, candidate };
+}
+
+export function twinsOf({ role, name }: Candidate, on: Observation): Candidate[] {
+  return on.candidates.filter((c) => c.role === role && c.name === name);
+}
+
+export function leadsOn({ step, candidate }: FoundStep, from: Observation, to: Observation) {
+  const standsAlone = twinsOf(candidate, from).length < 2;
+  return standsAlone && changesSomething(step, candidate) && pageChanged(from, to);
+}
+
+const namedBy = (step: PlanStep, candidates: readonly Candidate[]): Candidate | undefined =>
+  meantBy({ ...step, candidateId: null }, candidates) ?? matchByName(candidates, step.target);
+
+export function foundBeforeLeaving(
+  steps: readonly PlanStep[],
+  candidates: readonly Candidate[],
+): FoundStep[] {
+  const found: FoundStep[] = [];
+  for (const step of steps) {
+    const candidate = namedBy(step, candidates);
+    if (candidate) found.push(asFound(step, candidate));
+    if (step.kind !== "fill" && !switches(step, candidate)) break;
+  }
+  return found;
 }

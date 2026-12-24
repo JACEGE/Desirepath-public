@@ -206,7 +206,7 @@ export class PlanLoop {
     const { watch, runner, final } = this.parts;
     watch.arrive(planned.step, current, guard.history.recent());
     const allows: PlanStepArgs["allows"] = async (found) =>
-      (await watch.allows(planned.step, found.candidate)) &&
+      (await watch.allows(planned.step, found, guard.history.recent())) &&
       final.allows({ ...found, history: guard.history }, run.claim, signal);
     return runner.run({ ...planned, goal, current, guard, stepNo: run.steps + 1, allows }, signal);
   }
