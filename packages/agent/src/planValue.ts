@@ -19,6 +19,17 @@ function holdsSecret(text: string, variables: Readonly<Record<string, string>>):
   return whole || new ValueMask(variables).holds(text);
 }
 
+/** Why a step cannot work whatever the page shows: a model made its variable up. */
+export function unknownVariable(
+  { variable }: PlanStep,
+  variables: Readonly<Record<string, string>>,
+): string | undefined {
+  if (variable === undefined || Object.hasOwn(variables, variable)) return undefined;
+  const known = Object.keys(variables).map((name) => `$${name}`);
+  const only = known.length === 0 ? "" : ` (only ${known.join(", ")})`;
+  return `there is no variable $${variable}${only}: write the words of the task that belong here`;
+}
+
 /** The value of a fill/select step, or null when the plan gives none that can be used. */
 export function plannedValue(
   step: PlanStep,

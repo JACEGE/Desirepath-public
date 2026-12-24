@@ -94,6 +94,15 @@ This opens the list (it is a custom one) and picks "Large".`);
     });
   });
 
+  it("runs the script of a model that gave up first, if it is a valid one", () => {
+    const answer = "stuck | the account is wrong. I can attempt it:\n\nScript attempt:\n";
+    expect(parse(`${answer}page.getByRole("combobox").selectOption("1005")`)).toMatchObject({
+      kind: "script",
+      lines: [{ call: { do: "select" } }],
+    });
+    expect(parse(`${answer}page.reload()`)).toMatchObject({ kind: "none" });
+  });
+
   for (const [name, text] of [
     [
       "a sentence between",

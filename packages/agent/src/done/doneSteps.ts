@@ -39,10 +39,13 @@ export function isAbout(step: HistoryEntry, about: { part: string; quote?: strin
 }
 
 /** How the planner's list of done steps words them. */
-const LISTED = /\b(?:clicked|filled|selected in|pressed enter in|with|state changed)\b|["%]/gi;
+const LISTED =
+  /\b(?:clicked|filled|selected in|pressed enter in|with|state changed)\b|->\s*now\b|["%]/gi;
 
 /** Whether all the quoted words are the step's own, copied from the list of done steps or not. */
 export function holds(step: HistoryEntry, quote: string): boolean {
-  const quoted = wordsOf(quote.replace(LISTED, " ")).filter((word) => word !== step.role);
+  const quoted = wordsOf(quote.replace(LISTED, " ")).filter(
+    (word) => word !== step.role && word !== step.now,
+  );
   return quoted.length > 0 && countShared(quoted, stepText(step)) === quoted.length;
 }

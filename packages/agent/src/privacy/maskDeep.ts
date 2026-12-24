@@ -16,6 +16,7 @@ const OWN_WORDS = new Set([
   "source",
   "landmark",
   "outcome",
+  "now",
   "decidedBy",
   "by",
   "do",

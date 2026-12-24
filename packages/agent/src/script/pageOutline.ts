@@ -71,7 +71,7 @@ function frameCalls(prefix: string): string {
 /** What the outline does not say: the format some fields need. */
 export function formatNotes(candidates: readonly Candidate[], mask: ValueMask): string {
   const notes = candidates.flatMap((c) =>
-    c.format ? [`${c.role} "${c.name}" takes ${c.format}`] : [],
+    c.format ? [`${c.role} ${c.nameFrom ? "next to " : ""}"${c.name}" takes ${c.format}`] : [],
   );
   return notes.length === 0 ? "" : mask.text(`\nFormats:\n${notes.join("\n")}`);
 }

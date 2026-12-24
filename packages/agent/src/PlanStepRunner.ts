@@ -5,7 +5,7 @@ import type { ClickGate } from "./ClickGate.js";
 import type { LoopGuard } from "./LoopGuard.js";
 import { type Moved, goBack, openAddress } from "./planBrowserStep.js";
 import type { ElementStep, PlanStepLocator, Search, Target } from "./PlanStepLocator.js";
-import { plannedValue } from "./planValue.js";
+import { plannedValue, unknownVariable } from "./planValue.js";
 import type { RunHistory } from "./RunHistory.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { TraceRecorder } from "./TraceRecorder.js";
@@ -40,11 +40,16 @@ export const MISSING = "is not on the page";
 const onElement = (step: PlanStep): step is ElementStep =>
   step.kind !== "back" && step.kind !== "open";
 
+/**
+ * The page is not as planned (or the step does not work): ask the planner again. `slip` = the plan was
+ * written wrong, and saying so is enough.
+ */
+type Replan = { kind: "replan"; why: string; observation?: Observation; slip?: boolean };
+
 export type PlanStepResult =
   /** `follow` = the plan still fits: go on with its next step. */
   | { kind: "acted"; observation: Observation; progress: boolean; follow: boolean }
-  /** The page is not as planned (or the step does not work): ask the planner again. */
-  | { kind: "replan"; why: string; observation?: Observation }
+  | Replan
   | { kind: "denied" };
 
 /** One planned step: locate, resolve the value, gate, act, observe, record. */
@@ -54,14 +59,13 @@ export class PlanStepRunner {
   async run(args: PlanStepArgs, signal: AbortSignal): Promise<PlanStepResult> {
     const { step } = args;
     if (!onElement(step)) return this.browser(args, signal);
+    const slip = unknownVariable(step, this.parts.variables);
+    if (slip !== undefined) return { ...this.refuse(args, sought(step), slip), slip: true };
     const { planned, guard, onMissing } = args;
     const search = { step, planned, current: args.current, guard, onMissing };
     const { current, target, why } = await this.parts.locator.find(search, signal);
     const here = { ...args, current };
-    if (!target) {
-      const sought = { role: "element", name: step.target, locator: "" };
-      return this.refuse(here, { kind: step.kind, candidate: sought }, why ?? MISSING);
-    }
+    if (!target) return this.refuse(here, sought(step), why ?? MISSING);
     return this.act(here, step, target, signal);
   }
 
@@ -149,7 +153,7 @@ export class PlanStepRunner {
     args: PlanStepArgs,
     entry: Parameters<RunHistory["fail"]>[0],
     why: string,
-  ): PlanStepResult {
+  ): Replan {
     args.guard.history.fail(entry, why === "failed" ? undefined : why);
     return { ...replan(`"${args.step.target}" ${why}`), observation: args.current };
   }
@@ -175,4 +179,10 @@ export class PlanStepRunner {
   }
 }
 
-const replan = (why: string) => ({ kind: "replan" as const, why });
+/** History entry of a step without an element. */
+const sought = ({ kind, target }: ElementStep): Parameters<RunHistory["fail"]>[0] => ({
+  kind,
+  candidate: { role: "element", name: target, locator: "" },
+});
+
+const replan = (why: string): Replan => ({ kind: "replan", why });

@@ -1,5 +1,6 @@
 import { COLLECT_FRAGMENT } from "./collectFragment.js";
 import { FIELD_FRAGMENT } from "./fieldFragment.js";
+import { NEARBY_FRAGMENT } from "./nearbyFragment.js";
 import { ID_ATTRIBUTE } from "./rawCandidate.js";
 import { SIGNATURE_FRAGMENT } from "./tagged.js";
 import { TOGGLE_FRAGMENT } from "./toggleFragment.js";
@@ -88,6 +89,7 @@ recs.forEach(function (r) {
   var twins = elements[r.key] || (elements[r.key] = []);
   r.nth = twins.push(r.el) - 1;
 });
+var exposed = recs.filter(function (r) { return r.exposed; }).map(function (r) { return r.el; });
 var out = [], tagged = [];
 recs.forEach(function (r) {
   if (!r.exposed) return;
@@ -96,12 +98,14 @@ recs.forEach(function (r) {
   var id = 'c' + out.length + '-' + SERIAL;
   tagged.push(r.el);
   var b = found.surface.getBoundingClientRect();
+  var context = contextOf(r);
   out.push({ id: id, role: r.role, name: r.name, actions: r.actions,
     box: { x: b.x, y: b.y, w: b.width, h: b.height },
     nth: r.nth || 0, count: r.key ? elements[r.key].length : 0, xpath: xpathOf(r.el), status: statusOf(r.el, r.role, reached === REACH_LATER),
     editor: isEditorBody(r.el) || undefined,
     landmark: landmarkOf(r.el), form: formOf(r.el, r.role),
-    format: formatOf(r.el), options: optionsOf(r.el), context: contextOf(r) });
+    format: formatOf(r.el), options: optionsOf(r.el), context: context,
+    derived: r.name || context ? undefined : derivedName(r.el, r.role, b, exposed) });
 });
 // Tag after all reads: a write between two layout reads would force a layout per element.
 tagged.forEach(function (el, i) {
@@ -118,5 +122,5 @@ return out;
  */
 export function buildPerceptionScript(serial = 0): string {
   const main = MAIN.replaceAll("__ATTR__", ID_ATTRIBUTE);
-  return `(function () {var SERIAL = ${serial};${SIGNATURE_FRAGMENT}${COLLECT_FRAGMENT}${FIELD_FRAGMENT}${SCRIPT_CLICK_FRAGMENT}${TOGGLE_FRAGMENT}${REACHABILITY_FRAGMENT}${main}})()`;
+  return `(function () {var SERIAL = ${serial};${SIGNATURE_FRAGMENT}${COLLECT_FRAGMENT}${FIELD_FRAGMENT}${SCRIPT_CLICK_FRAGMENT}${TOGGLE_FRAGMENT}${NEARBY_FRAGMENT}${REACHABILITY_FRAGMENT}${main}})()`;
 }

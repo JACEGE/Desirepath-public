@@ -63,9 +63,11 @@ function quoteWeakness(part: string, quote: string, seen: Seen): string | undefi
 }
 
 /** Since when the page has shown the quote, if that is too long to be the work of this run. */
-function sinceWhen(part: string, quote: string, { start, arrived }: Seen): string | undefined {
+function sinceWhen(part: string, quote: string, { now, start, arrived }: Seen): string | undefined {
   if (start && whereShown(start, quote)) return "before you did anything";
   if (TO_GET_THERE.test(part) || !arrived || !whereShown(arrived, quote)) return undefined;
+  // Nothing was changed here: reaching the page is what the run did, and all it says came with that.
+  if (arrived.page.text === now.page.text) return undefined;
   return "when the page opened; which step did it?";
 }
 

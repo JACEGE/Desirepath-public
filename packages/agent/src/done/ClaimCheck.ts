@@ -1,8 +1,13 @@
-import type { DoneProof, HistoryEntry, PlanRequest } from "@desirepath/core";
+import type { DoneProof, HistoryEntry, PartChecker, PlanRequest } from "@desirepath/core";
+import type { Logger } from "@desirepath/decision";
 import type { RunHistory } from "../RunHistory.js";
 import type { Observation } from "../StateObserver.js";
-import { lastingEvidence, weighProof } from "./doneEvidence.js";
+import { cutTask } from "./cutTask.js";
+import { type Doubts, contradictions, lastingEvidence, weighProof } from "./doneEvidence.js";
 import type { PageLog } from "./PageLog.js";
+import { type PartVerdict, weighFindings } from "./partDoubts.js";
+import type { Seen } from "./partEvidence.js";
+import { partProofs } from "./partProofs.js";
 import type { Shown } from "./shown.js";
 
 /** Claims without proof before the run ends, however much it does in between. */
@@ -13,7 +18,7 @@ export type Claim = {
   /** The page the planner judged, and the page as it is now. */
   judged: Observation;
   now: Observation;
-  history: Pick<RunHistory, "recent" | "hasLeft">;
+  history: Pick<RunHistory, "recent" | "all" | "hasLeft">;
 };
 
 export type ClaimVerdict =
@@ -24,10 +29,15 @@ export type ClaimVerdict =
   | { kind: "again" }
   | { kind: "unproven"; reason: string };
 
+type Weighed = Doubts & { proof: readonly DoneProof[] };
+
 /** Decides whether the planner's "done" is believed, and keeps what it has to be told if not. */
 export class ClaimCheck {
   private open: string[] = [];
   private rejected = 0;
+  /** Claims turned down since the last step. */
+  private inARow = 0;
+  private checker: PartChecker | undefined;
 
   constructor(
     private readonly parts: {
@@ -35,17 +45,28 @@ export class ClaimCheck {
       pages: PageLog;
       /** What the planner is shown of a page, with every variable's value masked. */
       request: (observation: Observation, history: readonly HistoryEntry[]) => PlanRequest;
+      /** Finds the proofs itself; without it, or once it fails, the planner has to name them. */
+      checker?: PartChecker;
+      logger: Logger;
     },
-  ) {}
+  ) {
+    this.checker = parts.checker;
+  }
 
-  /** Why the last claim was not believed; empty once new steps ran. */
-  get doubts(): readonly string[] {
-    return this.open;
+  /** What the planner has to know for its next answer. */
+  get asks(): Required<Pick<PlanRequest, "doubts" | "bareDone">> {
+    return { doubts: this.open, bareDone: this.checker !== undefined };
+  }
+
+  /** Asking quickly did not help. A planner that has to name all proofs is slow from the start. */
+  get needsThought(): boolean {
+    return this.inARow > (this.checker ? 1 : 0);
   }
 
   /** The planner went on working instead of claiming again. */
   workedOn(): void {
     this.open = [];
+    this.inARow = 0;
   }
 
   /** The honest end when the planner neither proves its claim nor knows what else to do. */
@@ -53,32 +74,69 @@ export class ClaimCheck {
     return `done was claimed but not proved: ${this.open.join("; ")}`;
   }
 
-  weigh(claim: Claim): ClaimVerdict {
-    const { task, pages, request } = this.parts;
-    const show = (observation: Observation): Shown => request(observation, []);
-    const now = show(claim.now);
+  async weigh(claim: Claim, signal: AbortSignal): Promise<ClaimVerdict> {
+    const seen = this.look(claim);
     const asked = this.open.length > 0;
-    const { atStart } = pages;
-    const arrived = pages.firstSight(claim.now.url);
-    const { missing, odd } = weighProof(task, claim.proof, {
-      now,
-      messages: show(claim.judged).page.alerts ?? "",
-      start: atStart && show(atStart),
-      arrived: arrived && show(arrived),
-      // Numbered as in the list the planner was shown.
-      steps: request(claim.judged, claim.history.recent()).history,
-      asked,
-    });
+    const weighed = await this.weighParts(claim, { ...seen, asked }, signal);
+    // The planner did not know that it had to prove anything.
+    if (!weighed) return { kind: "again" };
+    const { missing, odd, proof } = weighed;
     if (claim.history.hasLeft(claim.now.url)) {
       odd.push("you went back from this very page before, as from a wrong one");
     }
     if (missing.length + odd.length === 0) {
-      return { kind: "proved", evidence: lastingEvidence(claim.proof, now) };
+      return { kind: "proved", evidence: lastingEvidence(proof, seen.now) };
     }
     if (asked && missing.length === 0) return { kind: "doubtful" };
     this.open = [...missing, ...odd];
     this.rejected += 1;
-    const last = asked || this.rejected >= MAX_CLAIMS;
+    const last = this.needsThought || this.rejected >= MAX_CLAIMS;
+    this.inARow += 1;
     return last ? { kind: "unproven", reason: this.reason } : { kind: "again" };
+  }
+
+  private look({ judged, now, history }: Claim): Seen {
+    const { pages, request } = this.parts;
+    const show = (observation: Observation): Shown => request(observation, []);
+    const { atStart } = pages;
+    const arrived = pages.firstSight(now.url);
+    return {
+      now: show(now),
+      messages: show(judged).page.alerts ?? "",
+      start: atStart && show(atStart),
+      arrived: arrived && show(arrived),
+      // Numbered as in the list the planner was shown.
+      steps: request(judged, history.recent()).history,
+    };
+  }
+
+  /** Undefined = the checker failed, and from now on the planner has to name the proofs. */
+  private async weighParts(
+    claim: Claim,
+    seen: Seen & { asked: boolean },
+    signal: AbortSignal,
+  ): Promise<Weighed | undefined> {
+    const { task, logger } = this.parts;
+    if (!this.checker) return { ...weighProof(task, claim.proof, seen), proof: claim.proof };
+    try {
+      const { missing, odd, proof } = await this.findProofs(claim, seen, signal);
+      const against = contradictions(task, seen, [...claim.proof, ...proof]);
+      return { missing: [...missing, ...against.missing], odd: [...odd, ...against.odd], proof };
+    } catch (error) {
+      if (signal.aborted) throw error;
+      logger.warn("checking the parts of the task failed", { error: String(error) });
+      this.checker = undefined;
+      this.workedOn();
+      return undefined;
+    }
+  }
+
+  private async findProofs(claim: Claim, seen: Seen, signal: AbortSignal): Promise<PartVerdict> {
+    const { task, request } = this.parts;
+    const { history: steps, page, candidates } = request(claim.now, claim.history.all());
+    const proofs = partProofs({ now: seen.now, start: seen.start, steps });
+    const asked = { task, parts: cutTask(task), steps, page, candidates, proofs };
+    const findings = (await this.checker?.check(asked, signal)) ?? [];
+    return weighFindings(task, findings, { proof: claim.proof, steps, seen });
   }
 }

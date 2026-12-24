@@ -8,7 +8,7 @@ import {
   type ScriptText,
 } from "@desirepath/core";
 import { NotInLanguage } from "./NotInLanguage.js";
-import { fromPage, scriptLines } from "./scriptLines.js";
+import { afterStuck, fromPage, scriptLines } from "./scriptLines.js";
 import { type Argument, readCalls, type WrittenCall } from "./scriptTokens.js";
 
 export const MAX_SCRIPT_LINES = 8;
@@ -186,7 +186,8 @@ function parseLine(source: string, variableNames: readonly string[]): ScriptLine
   const at = calls.slice(0, -1).map(pointer);
   checkPlace(at, call);
   const unknown = variablesIn({ at, call }).find((name) => !variableNames.includes(name));
-  if (unknown !== undefined) throw new NotInLanguage(`there is no variable $${unknown}`);
+  if (unknown !== undefined)
+    throw new NotInLanguage(`there is no variable $${unknown}, write the text itself`);
   const line = ScriptLineSchema.safeParse({ source, at, call });
   if (line.success) return line.data;
   throw new NotInLanguage(line.error.issues[0]?.message ?? "not valid");
@@ -199,7 +200,12 @@ function parseLine(source: string, variableNames: readonly string[]): ScriptLine
 export function parseScript(answer: string, variableNames: readonly string[]): ScriptAnswer {
   const written = scriptLines(answer);
   const stuck = /^stuck\s*(?:\|\s*(.*))?$/i.exec(written[0] ?? "");
-  if (stuck) return { kind: "none", reason: stuck[1] ?? "" };
+  if (!stuck) return readScript(written, variableNames);
+  const script = readScript(afterStuck(written), variableNames);
+  return script.kind === "script" ? script : { kind: "none", reason: stuck[1] ?? "" };
+}
+
+function readScript(written: readonly string[], variableNames: readonly string[]): ScriptAnswer {
   const script = written.join("\n").slice(0, MAX_ECHO);
   const refuse = (why: string): ScriptAnswer => ({ kind: "refused", script, why });
   if (written.length === 0) return refuse("the script is empty");

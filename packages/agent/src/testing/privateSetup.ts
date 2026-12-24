@@ -3,6 +3,7 @@ import type { Page } from "playwright";
 import {
   CascadeGrounder,
   JevClient,
+  JevPartChecker,
   JevRanker,
   LlmDecisionModel,
   LlmGoalJudge,
@@ -92,6 +93,7 @@ export function wiredDeps(
   return {
     planner: new LlmPlanner({ model }),
     grounder: new CascadeGrounder({ ranker, logger }),
+    partChecker: new JevPartChecker({ client }),
     scripter: new LlmScripter({ model }),
     rungs,
     textFiller: new LlmTextFiller({ model }),

@@ -1,6 +1,7 @@
 import type { Candidate, PlanRequest, SelectOptions } from "@desirepath/core";
 import { omittedNote } from "../selection/omittedNote.js";
 import { describeStatus, historyText } from "./historyText.js";
+import { variablesLine } from "./variablesLine.js";
 
 /** Marker phrase the scripted test models key on. Keep it stable. */
 export const PLAN_MARKER = "TASK: PLAN STEPS";
@@ -8,7 +9,32 @@ export const PLAN_MARKER = "TASK: PLAN STEPS";
 const MAX_TEXT = 1500;
 const MAX_URL = 200;
 
-export const PLAN_SYSTEM = `${PLAN_MARKER}
+/** Without variables their notation is not mentioned: a model would make some up. */
+const valueRule = (variableNames: readonly string[]): string =>
+  variableNames.length === 0
+    ? "the literal text"
+    : `one of the variables ${variableNames.map((n) => `$${n}`).join(", ")}, or the literal text`;
+
+type DoneRule = { line: string; proof: string };
+
+const PROVED_DONE: DoneRule = {
+  line: "done | PART | PROOF   (only when the whole task is complete: one such line for EVERY part of it, nothing else)",
+  proof: `PROOF = "step 2" for the done step that did it, or a few words copied exactly as they stand together on
+the page, which were not there before. For a sort order: the first three values as listed, "$5, $7, $9".`,
+};
+
+/** For a `done` that others check: fewer words to read and to write. */
+const BARE_DONE: DoneRule = {
+  line: "done   (the only line, and only when the whole task is complete)",
+  proof: `Only a sort order the task asks for needs more than the word done: done | PART | "$5, $7, $9" with the first
+three values as listed, or "step 2" for the done step that sorted when the list is no longer open.`,
+};
+
+export function planSystem(req: Pick<PlanRequest, "variableNames" | "bareDone">): string {
+  return systemText(valueRule(req.variableNames), req.bareDone ? BARE_DONE : PROVED_DONE);
+}
+
+const systemText = (values: string, done: DoneRule): string => `${PLAN_MARKER}
 You control a web browser. Plan ALL steps of the task, in order, up to its last one.
 
 Answer with one step per line, starting with the first step at once. Never explain or comment.
@@ -18,16 +44,15 @@ select | ELEMENT | OPTION
 press | ELEMENT   (Enter in a text field, on the same field as the fill)
 open | ADDRESS   (go to an address of this site)
 back | PAGE   (the browser's back button; PAGE = name of the wrong page you leave)
-done | PART | PROOF   (only when the whole task is complete: one such line for EVERY part of it, nothing else)
+${done.line}
 stuck | WHY   (the only line, when nothing shown leads to the task; at most 10 words)
 
 ELEMENT = number and name of a listed element (#4 Login). For an element that only appears later: just
 the name it will most likely carry (Login). For one of several equal names add the item (Add to cart -
-Blue Mug). VALUE and OPTION = $NAME of a variable, or the literal text.
+Blue Mug). VALUE and OPTION = ${values}.
 PART = the task's own words for one thing it wants. A part may only be implied: "the red one, as a gift"
 wants a colour AND the gift option.
-PROOF = "step 2" for the done step that did it, or a few words copied exactly as they stand together on
-the page, which were not there before. For a sort order: the first three values as listed, "$5, $7, $9".
+${done.proof}
 
 Rules:
 - Plan for every part of the task, the implied ones too.
@@ -68,10 +93,16 @@ function untag(text: string): string {
   return text.replace(/<\/?page>/gi, "");
 }
 
-function doubtsText(doubts: readonly string[] | undefined): string {
+const PROVE_THESE = `Plan the steps for what is missing or wrong. Only if a done step or the page does show it, answer for each
+point above: done | PART | PROOF, with PROOF = "step 2" or a few words copied exactly as they stand together
+on the page. For a point that asks for nothing, copy its words: done | <its words> | nothing to do
+`;
+
+function doubtsText({ doubts, bareDone }: PlanRequest): string {
   if (!doubts?.length) return "";
   const lines = doubts.map((doubt) => `- ${untag(doubt)}`).join("\n");
-  return `You answered done, but:\n${lines}\nPlan the steps for what is missing. Only if it is done, answer done again with better proof. For words of the task that ask for nothing: done | WORDS | nothing to do\n`;
+  if (bareDone) return `You answered done, but:\n${lines}\n${PROVE_THESE}`;
+  return `You answered done, but:\n${lines}\nPlan the steps for what is missing. Only if it is done, answer done again with better proof. For words of the task that ask for nothing, copy them: done | <those words> | nothing to do\n`;
 }
 
 /** Options written out per page; of further selects only their number. */
@@ -116,7 +147,6 @@ export function planUserText(args: {
     "Elements:",
     ...describeElements(args.shown),
   ].join("\n");
-  const variables = variableNames.join(", ") || "(none)";
   const hidden = variableNames.some((name) => `${task}\n${content}`.includes(`%${name}%`));
-  return `Task: ${task}\nVariables: ${variables}\n${hidden ? HIDDEN : ""}${historyText(history)}${doubtsText(args.req.doubts)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
+  return `Task: ${task}\n${variablesLine(variableNames)}${hidden ? HIDDEN : ""}${historyText(history)}${doubtsText(args.req)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
 }

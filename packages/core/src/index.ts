@@ -4,6 +4,7 @@ export * from "./decision.js";
 export * from "./errors.js";
 export * from "./history.js";
 export * from "./interfaces.js";
+export * from "./partCheck.js";
 export * from "./plan.js";
 export * from "./route.js";
 export * from "./script.js";

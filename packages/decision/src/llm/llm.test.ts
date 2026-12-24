@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { toGoal } from "@desirepath/core";
 import { JsonlDecisionRecorder } from "../JsonlDecisionRecorder.js";
-import { createFakeLanguageModel } from "../testing/FakeLanguageModel.js";
+import { createFakeLanguageModel, promptText } from "../testing/FakeLanguageModel.js";
 import { candidate, request } from "../testing/fixtures.js";
 import { LlmDecisionModel } from "./LlmDecisionModel.js";
 import { LlmGoalJudge } from "./LlmGoalJudge.js";
@@ -158,6 +158,13 @@ describe("LlmTextFiller", () => {
     const sent = JSON.stringify(fake.doGenerateCalls[0]?.prompt);
     expect(sent).toContain("email");
     expect(sent).not.toContain("s3cret");
+  });
+
+  it("does not speak of variables when there are none", async () => {
+    const fake = createFakeLanguageModel(() => ({ variable: null, value: "Berlin" }));
+    const field = candidate("c3", "textbox", "City", ["fill"]);
+    await new LlmTextFiller({ model: fake }).resolve({ field, goal, variables: {} }, signal);
+    expect(promptText(fake.doGenerateCalls[0]?.prompt ?? [])).not.toContain("Variables:");
   });
 
   it("lets the LLM pick a variable by name", async () => {

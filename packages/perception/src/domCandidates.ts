@@ -8,8 +8,9 @@ export function toCandidate(raw: RawCandidate, place: Placement): Candidate {
   return CandidateSchema.parse({
     id: raw.id,
     role: raw.role,
-    // The locator keeps the real (empty) name; the model still needs something to call an editor.
-    name: raw.name || (raw.editor ? "Rich text editor" : ""),
+    // The locator keeps the real (empty) name; the model still needs something to call the element.
+    name: raw.name || (raw.editor ? "Rich text editor" : (raw.derived?.text ?? "")),
+    nameFrom: raw.derived?.from,
     actions: raw.actions,
     box: { ...raw.box, x: raw.box.x + place.x, y: raw.box.y + place.y },
     source: "dom",

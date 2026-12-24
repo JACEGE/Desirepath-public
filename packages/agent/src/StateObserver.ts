@@ -78,7 +78,12 @@ export class StateObserver {
   private masked(candidates: Candidate[]): Candidate[] {
     const { mask } = this.options;
     if (!mask) return candidates;
-    return candidates.map((c) => (c.options ? { ...c, options: mask.options(c.options) } : c));
+    return candidates.map((c) => {
+      if (!c.options) return c;
+      const options = mask.options(c.options);
+      const chosen = c.nameFrom === "choice" && options.chosen;
+      return { ...c, options, ...(chosen ? { name: chosen.text } : {}) };
+    });
   }
 
   /** What lies over an element that is not offered although the page has it; undefined when nothing does. */

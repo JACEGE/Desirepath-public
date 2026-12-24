@@ -69,6 +69,7 @@ done | paint the fence | The cave is open.`,
 const ANSWERS: Answers = {
   plan: (_text, call) => PLANS[Math.min(call, PLANS.length - 1)],
   rank: (text) => (text.includes("wishes overview") ? "Things I want" : "nothing"),
+  parts: () => "Signed in as",
   script: () => "stuck | not in the page",
   decide: (text) => {
     const nick = /- (\S+) \| textbox \| \\"Nickname\\" \| actions: fill(?! \| filled)/.exec(text);
@@ -124,7 +125,15 @@ describe("the values of the variables", () => {
     expect(await t.page.locator("#wished").innerText()).toBe("Nothing yet.");
     expect(await t.page.locator("#listed").innerText()).toBe("The cave is open.");
     const kinds = new Set(t.wire.sent.map((s) => s.kind));
-    expect([...kinds].sort()).toEqual(["decide", "fill", "plan", "rank", "script", "vision"]);
+    expect([...kinds].sort()).toEqual([
+      "decide",
+      "fill",
+      "parts",
+      "plan",
+      "rank",
+      "script",
+      "vision",
+    ]);
 
     for (const sent of t.wire.sent)
       expect([sent.kind, leaksIn(sent.text)]).toEqual([sent.kind, []]);

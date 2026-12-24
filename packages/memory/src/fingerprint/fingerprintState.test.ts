@@ -21,6 +21,13 @@ describe("fingerprintState", () => {
     expect(b).toEqual(a);
   });
 
+  it("ignores a name that was derived from the text around a field", () => {
+    const field = (name: string) => ({ ...cand("combobox", name), nameFrom: "choice" as const });
+    const hash = (name: string) => fingerprintState("http://x.test", [field(name)]).hash;
+    expect(hash("Ada")).toBe(hash("Tom"));
+    expect(fingerprintState("http://x.test", [cand("combobox", "")]).hash).toBe(hash("Ada"));
+  });
+
   it("ignores candidate order, ids, locators and boxes", () => {
     const shuffled = [...base]
       .reverse()

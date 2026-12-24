@@ -4,7 +4,7 @@ import { CORRECT_A } from "../testing/claims/correctA.js";
 import { CORRECT_B } from "../testing/claims/correctB.js";
 import { FALSE_A } from "../testing/claims/falseA.js";
 import { FALSE_B } from "../testing/claims/falseB.js";
-import { citedSteps } from "./doneSteps.js";
+import { citedSteps, holds } from "./doneSteps.js";
 import { lastingEvidence, missedTargets, showsEvidence, weighProof } from "./doneEvidence.js";
 import type { Shown } from "./shown.js";
 
@@ -42,6 +42,13 @@ describe("done evidence", () => {
     expect(citedSteps("steps 1, 2 and 4")).toEqual([1, 2, 4]);
     expect(citedSteps("steps 2-4")).toEqual([2, 3, 4]);
     expect(citedSteps("Steps to follow")).toEqual([]);
+  });
+
+  it("takes a step quoted with the state it led to, but not with the opposite one", () => {
+    const step = { ...click("Newsletter"), now: "unchecked" as const };
+    expect(holds(step, 'clicked button "Newsletter" -> now unchecked')).toBe(true);
+    expect(holds(step, 'clicked button "Newsletter" -> now checked')).toBe(false);
+    expect(holds(step, "now unchecked")).toBe(false);
   });
 
   it("keeps what the page shows for later runs, where numbers may differ, but not an order", () => {

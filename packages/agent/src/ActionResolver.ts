@@ -19,7 +19,8 @@ export function elementTarget(candidate: Candidate, modelLabel?: string): Action
   const visibleText = candidate.source === "vision" ? textOf(candidate) : undefined;
   return {
     role: candidate.role,
-    name: candidate.name,
+    // What a select shows now is no name to remember it by.
+    name: candidate.nameFrom === "choice" ? "" : candidate.name,
     locator: candidate.locator,
     ...(label ? { label } : {}),
     ...(visibleText ? { visibleText } : {}),

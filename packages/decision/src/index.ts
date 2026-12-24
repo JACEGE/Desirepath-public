@@ -25,6 +25,7 @@ export {
 export { LlmScripter } from "./script/LlmScripter.js";
 export { MAX_SCRIPT_LINES } from "./script/parseScript.js";
 export { SCRIPT_MARKER } from "./script/scriptPrompt.js";
+export { JevPartChecker, type JevPartCheckerOptions } from "./parts/JevPartChecker.js";
 export * from "./ranker/index.js";
 export {
   DEFAULT_MAX_CANDIDATES,

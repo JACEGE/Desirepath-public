@@ -2,6 +2,7 @@ import type { Candidate, HistoryEntry, Transition } from "@desirepath/core";
 import type { ResolvedAction } from "./ActionResolver.js";
 import type { Observation } from "./StateObserver.js";
 import { statusSignature } from "./candidateKeys.js";
+import { stateAfter } from "./stateAfter.js";
 
 /** The planner proves its claims with these, so a long run needs more than the last few. */
 const SHOWN_STEPS = 20;
@@ -121,10 +122,9 @@ export class RunHistory {
       args.contentChanged === true;
     this.lastFill = kind === "fill" ? stepKey(from, candidate) : undefined;
     if (kind !== "goto" && kind !== "back") {
-      const outcome = progress ? "state changed" : "no visible change";
       this.entries.push({
         ...stepEntry({ kind, candidate, resolved, label: args.label }),
-        outcome,
+        ...outcomeOf({ from, to, candidate, kind, progress }),
       });
       this.noteMove({ kind, progress, key: stepKey(from, candidate), hash: to.state.hash });
     }
@@ -147,6 +147,18 @@ export class RunHistory {
  */
 function pixelsChanged(from: Observation, to: Observation): boolean {
   return from.frame !== undefined && to.frame !== undefined && from.frame !== to.frame;
+}
+
+function outcomeOf(step: {
+  from: Observation;
+  to: Observation;
+  candidate: Candidate;
+  kind: HistoryEntry["kind"];
+  progress: boolean;
+}): Pick<HistoryEntry, "outcome" | "now"> {
+  if (!step.progress) return { outcome: "no visible change" };
+  const left = step.kind === "click" ? stateAfter(step.from, step.to, step.candidate) : {};
+  return { outcome: "state changed", ...left };
 }
 
 /** What was typed or chosen: a variable's placeholder, or text that is no variable's value. */

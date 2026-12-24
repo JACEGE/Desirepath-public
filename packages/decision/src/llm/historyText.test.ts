@@ -33,6 +33,13 @@ describe("historyText labels", () => {
     );
   });
 
+  it("says which state a click left a control in", () => {
+    const box = { kind: "click", role: "checkbox", name: "Newsletter" } as const;
+    expect(historyText([{ ...box, outcome: "state changed", now: "unchecked" }])).toContain(
+      '1. clicked checkbox "Newsletter" -> now unchecked',
+    );
+  });
+
   it("shows the model's own description of a vision step next to its position", () => {
     const entry: HistoryEntry = {
       kind: "click",

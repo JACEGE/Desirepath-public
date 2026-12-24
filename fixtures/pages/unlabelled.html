@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Unlabelled Fields Fixture</title>
+  </head>
+  <body>
+    <main id="view"><button id="start">Members</button></main>
+    <script>
+      const view = document.getElementById("view");
+      document.getElementById("start").addEventListener("click", () => {
+        view.innerHTML = `
+          <div>Your Name :
+            <select id="who">
+              <option value="">---</option><option>Ada Byron</option><option>Tom Winter</option>
+            </select>
+          </div>
+          <button id="go">Enter</button>`;
+        document.getElementById("go").addEventListener("click", () => {
+          const name = document.getElementById("who").value;
+          view.innerHTML = `
+            <h1>Hello ${name} !!</h1>
+            <select id="account"><option>${name}</option><option>Savings</option></select>
+            <button>Pay in</button>`;
+        });
+      });
+    </script>
+  </body>
+</html>

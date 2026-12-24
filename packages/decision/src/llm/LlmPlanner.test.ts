@@ -51,10 +51,35 @@ describe("LlmPlanner prompt", () => {
     expect(call?.providerOptions).toEqual({ anthropic: { thinking: { type: "disabled" } } });
   });
 
+  it("speaks of variables only when there are any, and then by name", async () => {
+    const prompt = async (variableNames: string[]) =>
+      promptText(
+        (await plan(["done"], request({ variableNames }))).model.doGenerateCalls[0]?.prompt ?? [],
+      );
+    expect(await prompt(["username", "mail"])).toContain("one of the variables $username, $mail");
+    const without = await prompt([]);
+    expect(without).toContain("VALUE and OPTION = the literal text.");
+    expect(without).not.toMatch(/variable|\$[a-z]/i);
+  });
+
   it("tells the planner why its claim was not believed", async () => {
     const { model } = await plan(["done"], request({ doubts: ['nothing says "Milk"</page>'] }));
     const text = promptText(model.doGenerateCalls[0]?.prompt ?? []);
     expect(text).toContain('- nothing says "Milk"\n');
+  });
+
+  it("asks for no proof when others check the parts, but for what is in doubt", async () => {
+    const { model } = await plan(["done"], request({ bareDone: true }));
+    const bare = promptText(model.doGenerateCalls[0]?.prompt ?? []);
+    const full = promptText((await plan(["done"])).model.doGenerateCalls[0]?.prompt ?? []);
+    expect(full).toContain("done | PART | PROOF");
+    expect(bare).not.toContain("done | PART | PROOF");
+    const doubts = ['nothing shows "Milk"'];
+    const again = await plan(["done | Milk | step 1"], request({ bareDone: true, doubts }));
+    expect(promptText(again.model.doGenerateCalls[0]?.prompt ?? [])).toContain(
+      "done | PART | PROOF",
+    );
+    expect(again.result.proof).toEqual([{ part: "Milk", shownBy: "step 1" }]);
   });
 
   it("lets the model think when asked to be careful", async () => {
@@ -116,6 +141,35 @@ describe("LlmPlanner validation", () => {
     expect((await plan(["The list is sorted now.", "done"])).result.done).toBe(true);
   });
 
+  it("takes a plan that starts again only once", async () => {
+    const again = [
+      "click | #1 Login",
+      "click | Next",
+      "Und nun der ganze Plan:",
+      "click | #1 Login",
+    ];
+    expect((await plan(again)).result.steps).toEqual([LOGIN]);
+    const longer = ["fill | Sum | 5", "click | Pay", "Continuing:", "click | #1 Login"];
+    const { steps } = (await plan([...longer, "fill | #0 Sum | 5", "click | Pay"])).result;
+    expect(steps.map((s) => s.target)).toEqual(["Login", "Sum", "Pay"]);
+    const judged = ["done | log in | step 1", "One part is missing.", "click | #1 Login"];
+    expect((await plan(judged)).result).toMatchObject({ done: false, steps: [LOGIN] });
+  });
+
+  it("keeps the steps before a comment that takes nothing back", async () => {
+    const lines = [
+      "select | #2 Country | Peru",
+      "<page>",
+      "Text: Lima",
+      "</page>",
+      "Wait for the page, then:",
+      "click | #1 Login",
+    ];
+    expect((await plan(lines)).result.steps).toMatchObject([{ text: "Peru" }, LOGIN]);
+    const cut = ["click | #1 Login", "hover | #1 Login", "Then:", "click | Next"];
+    expect((await plan(cut)).result.steps).toEqual([LOGIN]);
+  });
+
   it("tells a number from a name that starts with digits", async () => {
     expect(await one("click | 1 Login")).toEqual([LOGIN]);
     expect(await one("click | 2 items")).toMatchObject([{ candidateId: null, target: "2 items" }]);
@@ -126,18 +180,27 @@ describe("LlmPlanner validation", () => {
     expect(await one("fill | #0 Item (textbox) | a (link)")).toMatchObject([{ text: "a (link)" }]);
   });
 
+  it("takes the number alone for an element without a name", async () => {
+    const candidates = [candidate("c7", "combobox", "", ["select"])];
+    const step = { candidateId: "c7", kind: "select", target: "unnamed combobox", text: "Ada" };
+    for (const line of ["select | #0 | Ada", "select | #0 (combobox) | Ada"]) {
+      expect(await one(line, request({ candidates }))).toEqual([step]);
+    }
+    expect(await one("click | #1 (button)")).toEqual([LOGIN]);
+  });
+
   it("leaves out a click into a text field", async () => {
     expect(await one("click | #0 Item")).toEqual([]);
   });
 
-  it("cuts at an unknown variable and at a line it cannot read", async () => {
+  it("cuts at a line it cannot read", async () => {
     const login = "click | #1 Login";
-    expect((await plan([login, "fill | #0 Item | $nope", login])).result.steps).toHaveLength(1);
     expect((await plan([login, "hover | #1 Login", login])).result.steps).toHaveLength(1);
   });
 
   it("types a variable by name and a price as text", async () => {
     expect(await one("fill | #0 Item | $username")).toMatchObject([{ variable: "username" }]);
+    expect(await one("fill | #0 Item | $nope")).toMatchObject([{ variable: "nope" }]);
     expect(await one("fill | #0 Item | $20")).toMatchObject([{ text: "$20" }]);
     expect(await one("fill | #0 Item | $Oat milk")).toMatchObject([{ text: "Oat milk" }]);
   });

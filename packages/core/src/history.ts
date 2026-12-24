@@ -17,6 +17,10 @@ export const HistoryEntrySchema = z.object({
   text: z.string().optional(),
   /** `failed` = the action could not be carried out (covered, gone, timed out). */
   outcome: z.enum(["state changed", "no visible change", "failed"]),
+  /** What the click left a checkbox, tab or menu in. */
+  now: z
+    .enum(["checked", "unchecked", "selected", "deselected", "expanded", "collapsed"])
+    .optional(),
   /** Why it failed, without any variable's value; page text in it is inside <page> tags. */
   why: z.string().optional(),
 });

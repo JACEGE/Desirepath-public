@@ -8,9 +8,12 @@ const VARIABLE = /^\$([A-Za-z]\w*)$/;
 
 type Placed = Pick<PlanStep, "candidateId" | "kind" | "target">;
 
-/** Name plus card text, so that one of several equal names can still be told apart later. */
-function targetName(c: Candidate, fallback: string): string {
-  if (c.name.trim() === "") return fallback;
+/**
+ * Name plus card text, so that one of several equal names can still be told apart later. An element
+ * without a name is found by its id; it is called by what the model wrote, its card or its role.
+ */
+function targetName(c: Candidate, written: string): string {
+  if (c.name.trim() === "") return written || c.context || `unnamed ${c.role}`;
   return c.context ? `${c.name} (${c.context})` : c.name;
 }
 
@@ -31,8 +34,8 @@ function onElement(found: Candidate, line: ElementLine): Placed | null {
   const only = found.actions.length === 1 ? found.actions[0] : undefined;
   const enter = line.kind === "press" && found.actions.includes("fill");
   const kind = enter || found.actions.includes(line.kind) ? line.kind : only;
-  const target = targetName(found, line.name);
-  return kind === undefined || target === "" ? null : { candidateId: found.id, kind, target };
+  if (kind === undefined) return null;
+  return { candidateId: found.id, kind, target: targetName(found, line.name) };
 }
 
 /** Ties a line to a listed candidate, else to the name to look for; null = neither. */
@@ -42,18 +45,14 @@ function place(line: ElementLine, shown: readonly Candidate[]): Placed | null {
   return line.name === "" ? null : { candidateId: null, kind: line.kind, target: line.name };
 }
 
-/** Adds what to type or choose; null = the step names a variable that does not exist. */
-function withValue(
-  placed: Placed,
-  value: string | undefined,
-  variableNames: readonly string[],
-): PlanStep | null {
+/** Adds what to type or choose. */
+function withValue(placed: Placed, value: string | undefined): PlanStep {
   if (placed.kind !== "fill" && placed.kind !== "select") return placed;
   if (value === undefined) return placed;
   const variable = VARIABLE.exec(value)?.[1];
   // "$Hello there" is a text that wrongly got the sign of a variable; "$20" is a price.
   if (variable === undefined) return { ...placed, text: value.replace(/^\$(?=\p{L})/u, "") };
-  return variableNames.includes(variable) ? { ...placed, variable } : null;
+  return { ...placed, variable };
 }
 
 /** A bare `done` names no part, so it proves nothing. */
@@ -62,11 +61,7 @@ function toProof(line: AnswerLine): DoneProof[] {
   return [{ part: line.name, shownBy: line.value ?? "" }];
 }
 
-function toStep(
-  line: AnswerLine,
-  shown: readonly Candidate[],
-  variableNames: readonly string[],
-): PlanStep | null {
+function toStep(line: AnswerLine, shown: readonly Candidate[]): PlanStep | null {
   if (line.kind === "done" || line.kind === "stuck") return null;
   if (line.kind === "back") {
     return { candidateId: null, kind: "back", target: line.name || "previous page" };
@@ -75,23 +70,23 @@ function toStep(
     return line.name === "" ? null : { candidateId: null, kind: "open", target: line.name };
   }
   const placed = place(line, shown);
-  return placed && withValue(placed, line.value, variableNames);
+  return placed && withValue(placed, line.value);
 }
 
 /**
  * Turns the model's answer into a plan that only refers to what exists. The plan is cut at the
- * first step that cannot be executed, because later steps build on it. Only a leading `done` is a
- * verdict: one after steps merely says where the plan ends.
+ * first step that cannot be read, because later steps build on it. A variable that does not exist
+ * stays in its step: whoever runs the step tells the next plan. Only a leading `done` is a verdict:
+ * one after steps merely says where the plan ends.
  */
 export function validatePlan(
   lines: readonly AnswerLine[],
   shown: readonly Candidate[],
-  variableNames: readonly string[],
 ): PlanResult {
   const steps: PlanStep[] = [];
   for (const line of lines.slice(0, MAX_PLAN_STEPS)) {
     if (line.kind === "click" && isTextField(lookUp(line, shown))) continue;
-    const step = toStep(line, shown, variableNames);
+    const step = toStep(line, shown);
     if (!step) break;
     steps.push(step);
   }

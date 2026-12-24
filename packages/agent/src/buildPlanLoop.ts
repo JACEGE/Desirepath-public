@@ -56,6 +56,8 @@ export function buildPlanLoop(
         task: mask.text(task),
         pages: collect.pages,
         request: (observation, history) => maskDeep(mask, request(observation, history)),
+        checker: deps.partChecker,
+        logger,
       }),
     maxSteps: config.maxSteps,
   });

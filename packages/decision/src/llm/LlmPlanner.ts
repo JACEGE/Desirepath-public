@@ -1,7 +1,7 @@
 import { generateText, type LanguageModel } from "ai";
 import type { PlanRequest, PlanResult, Planner } from "@desirepath/core";
 import { DEFAULT_MAX_CANDIDATES, selectCandidates } from "../selection/selectCandidates.js";
-import { PLAN_SYSTEM, planUserText } from "./planPrompt.js";
+import { planSystem, planUserText } from "./planPrompt.js";
 import { parsePlanLines } from "./planLines.js";
 import { NO_THINKING } from "./structured.js";
 import { validatePlan } from "./validatePlan.js";
@@ -25,11 +25,11 @@ export class LlmPlanner implements Planner {
     });
     const answer = await generateText({
       model: this.options.model,
-      system: PLAN_SYSTEM,
+      system: planSystem(req),
       messages: [{ role: "user", content: planUserText({ req, shown, omitted }) }],
       abortSignal: signal,
       ...(req.careful ? {} : { providerOptions: NO_THINKING }),
     });
-    return validatePlan(parsePlanLines(answer.text), shown, req.variableNames);
+    return validatePlan(parsePlanLines(answer.text), shown);
   }
 }

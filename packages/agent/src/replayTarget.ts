@@ -15,15 +15,14 @@ export function findCandidate(
   target: ActionTarget,
 ): Candidate | undefined {
   if (isVisualTarget(target)) return findVisual(candidates, target);
+  const named = candidates.filter((c) => c.role === target.role && !c.nameFrom);
   const exact =
     candidates.find((c) => c.locator === target.locator && c.role === target.role) ??
-    candidates.find((c) => c.role === target.role && c.name === target.name && c.name !== "");
-  // Unnamed elements are only the same where the locator says so.
+    named.find((c) => c.name === target.name && c.name !== "");
+  // Elements without a name of their own are only the same where the locator says so.
   if (exact || target.name === "") return exact;
   const wanted = normalizeName(target.name);
-  const similar = candidates.filter(
-    (c) => c.role === target.role && normalizeName(c.name) === wanted,
-  );
+  const similar = named.filter((c) => normalizeName(c.name) === wanted);
   return similar.length === 1 ? similar[0] : undefined;
 }
 

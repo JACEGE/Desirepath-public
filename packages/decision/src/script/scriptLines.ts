@@ -27,6 +27,12 @@ export function scriptLines(answer: string): string[] {
   return [...before, ...written.slice(first, last + 1), ...after];
 }
 
+/** What follows a "stuck" from its first call on: some models give up first and then write a script after all. */
+export function afterStuck(lines: readonly string[]): string[] {
+  const first = lines.findIndex((line) => SCRIPT_LINE.test(line));
+  return first < 0 ? [] : lines.slice(first);
+}
+
 /** Adds the `page.` a model left out. */
 export function fromPage(source: string): string {
   const line = source.replace(/^await\s+/, "").replace(/\s*;$/, "");

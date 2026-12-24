@@ -1,6 +1,7 @@
 import type {
   DecisionModel,
   Goal,
+  PartChecker,
   Planner,
   PlanStep,
   Scripter,
@@ -43,6 +44,10 @@ const privatePlanner = (mask: ValueMask, inner: Planner): Planner => ({
 
 const privateGrounder = (mask: ValueMask, inner: StepGrounder): StepGrounder => ({
   ground: (req, signal) => inner.ground(maskDeep(mask, req), signal),
+});
+
+const privatePartChecker = (mask: ValueMask, inner: PartChecker): PartChecker => ({
+  check: (req, signal) => inner.check(maskDeep(mask, req), signal),
 });
 
 /** Selectors stay as written: they never hold what the page was shown to say. */
@@ -143,6 +148,7 @@ export function privateDeps(deps: AgentDeps, variables: Variables): AgentDeps {
   return {
     planner: maybe(deps.planner, (d) => privatePlanner(mask, d)),
     grounder: maybe(deps.grounder, (d) => privateGrounder(mask, d)),
+    partChecker: maybe(deps.partChecker, (d) => privatePartChecker(mask, d)),
     scripter: maybe(deps.scripter, (d) => privateScripter(variables, d)),
     rungs: privateRungs(mask, deps.rungs),
     recoveryRungs: maybe(deps.recoveryRungs, (d) => privateRungs(mask, d)),

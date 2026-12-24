@@ -31,7 +31,7 @@ export const PlanStepSchema = z.object({
   kind: z.enum(["click", "fill", "select", "press", "back", "open"]),
   /** Visible name or short description of the element ("Checkout button"). */
   target: z.string().min(1),
-  /** NAME of a configured variable; its value is never shown to a model. */
+  /** NAME of a variable, perhaps one a model made up; a value is never shown to a model. */
   variable: z.string().optional(),
   /** Literal text to type or option to choose. */
   text: z.string().optional(),
@@ -50,6 +50,8 @@ export type PlanRequest = {
   unlisted?: boolean;
   /** The run is stuck: spend more time on this plan. */
   careful?: boolean;
+  /** Others check the parts of the task: a "done" needs no proof but for what `doubts` name. */
+  bareDone?: boolean;
   /** Why the planner's last "done" was not believed. */
   doubts?: readonly string[];
 };

@@ -24,12 +24,11 @@ export function weighProof(
   const isOrder = (p: DoneProof) =>
     asksForOrder(p.part) || orders.some((o) => countShared(contentWords(o), p.part) > 0);
   const plain = claimed.filter((p) => !(isOrder(p) && listedValues(p.shownBy).length > 1));
-  const { page } = seen.now;
+  const against = contradictions(task, seen, claimed);
   const evidence = [...claimed, ...idle].map((p) => ({
     ...p,
     evidence: idle.includes(p) ? p.part : evidenceText(p, seen.steps),
   }));
-  const earlier = [seen.start, seen.arrived].filter((s) => s !== undefined);
   return {
     missing: [
       ...plain.map((p) => weakness(p, seen)),
@@ -38,18 +37,24 @@ export function weighProof(
       ...unaccounted(task, evidence, seen.steps).map(
         (w) => `no part of its own for ${JSON.stringify(w)}`,
       ),
-      ...pageTrouble(
-        task,
-        page,
-        seen.start?.page,
-        claimed.map((p) => p.shownBy),
-      ),
+      ...against.missing,
     ].filter((doubt) => doubt !== undefined),
     odd: [
       ...idle.map((p) => `${JSON.stringify(p.part)} was taken to ask for nothing`),
       ...missedTargets(seen.steps, task),
-      ...soundsWrong(task, page, earlier),
+      ...against.odd,
     ],
+  };
+}
+
+/** What the page itself says against a success. */
+export function contradictions(task: string, seen: Seen, proof: readonly DoneProof[]): Doubts {
+  const { start, arrived, now } = seen;
+  const earlier = [start, arrived].filter((s) => s !== undefined);
+  const quotes = proof.map((p) => p.shownBy);
+  return {
+    missing: pageTrouble(task, now.page, start?.page, quotes),
+    odd: soundsWrong(task, now.page, earlier),
   };
 }
 

@@ -1,6 +1,7 @@
 import type { Candidate, HistoryEntry } from "@desirepath/core";
 import { omittedNote } from "../selection/omittedNote.js";
 import { describeStatus, historyText } from "./historyText.js";
+import { variablesLine } from "./variablesLine.js";
 
 /** Marker phrases the scripted test models key on. Keep them stable. */
 export const DECIDE_MARKER = "TASK: PICK ELEMENT";
@@ -55,9 +56,12 @@ export const DONE_SYSTEM = `${DONE_MARKER}
 Decide whether the goal has already been achieved, judging from the interactive elements now on the page.
 ${DATA_NOTICE}`;
 
-export const FILL_SYSTEM = `${FILL_MARKER}
-Choose what to type into a form field. If one of the listed variable NAMES fits, answer its name in "variable".
-Otherwise answer a short plausible literal in "value". You never see variable values.
+const FILL_WITH_VARIABLES = `If one of the listed variable NAMES fits, answer its name in "variable".
+Otherwise answer a short plausible literal in "value". You never see variable values.`;
+const FILL_LITERAL = `Answer a short plausible literal in "value" and null in "variable".`;
+
+export const fillSystem = (variableNames: readonly string[]): string => `${FILL_MARKER}
+Choose what to type into a form field. ${variableNames.length > 0 ? FILL_WITH_VARIABLES : FILL_LITERAL}
 ${DATA_NOTICE}`;
 
 export function describeCandidate(c: Candidate): string {
@@ -113,5 +117,5 @@ export function fillUserText(args: {
     offered.length === 0
       ? ""
       : `\nOptions: <page>${offered.join("; ").replace(/[<>]/g, " ")}</page>${more > 0 ? ` and ${more} more` : ""}`;
-  return `Goal: ${args.goal}\nField: <page>${args.field.role} ${JSON.stringify(args.field.name)}</page>${takes}${options}\nVariables: ${args.variableNames.join(", ") || "(none)"}`;
+  return `Goal: ${args.goal}\nField: <page>${args.field.role} ${JSON.stringify(args.field.name)}</page>${takes}${options}\n${variablesLine(args.variableNames)}`;
 }

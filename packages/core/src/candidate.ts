@@ -33,6 +33,8 @@ export const CandidateStatusSchema = z.object({
   disabled: z.boolean().optional(),
   expanded: z.boolean().optional(),
   hasSelection: z.boolean().optional(),
+  /** A tab or option that is the chosen one, a button that stays pressed. */
+  selected: z.boolean().optional(),
   /**
    * The element is in the document but not in the viewport (or clipped by a scroll container).
    * Whether it can be reached is only known after scrolling it into view, at action time. Changes
@@ -75,11 +77,19 @@ export const SelectOptionsSchema = z.object({
 });
 export type SelectOptions = z.infer<typeof SelectOptionsSchema>;
 
+/**
+ * How an element the browser knows no name for got one: the text next to it, the name the page's code
+ * uses, or what a select shows now. No role+name selector finds it by such a name.
+ */
+export const NameSourceSchema = z.enum(["text", "attribute", "choice"]);
+
 /** An interactable element the agent could act on. */
 export const CandidateSchema = z.object({
   id: z.string().min(1),
   role: z.string(),
   name: z.string(),
+  /** Only when `name` is derived: not in the fingerprint, and not enough to find the element again. */
+  nameFrom: NameSourceSchema.optional(),
   actions: z.array(CandidateActionSchema).min(1),
   box: BoxSchema,
   source: CandidateSourceSchema,

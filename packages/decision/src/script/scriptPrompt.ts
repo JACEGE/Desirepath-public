@@ -1,5 +1,6 @@
 import type { ScriptAttempt, ScriptRequest } from "@desirepath/core";
 import { historyText } from "../llm/historyText.js";
+import { variablesLine } from "../llm/variablesLine.js";
 import { MAX_SCRIPT_LINES } from "./parseScript.js";
 
 /** Marker phrase the scripted test models key on. Keep it stable. */
@@ -7,7 +8,14 @@ export const SCRIPT_MARKER = "TASK: SCRIPT ONE STEP";
 
 const MAX_URL = 200;
 
-export const SCRIPT_SYSTEM = `${SCRIPT_MARKER}
+const variableRule = ([name]: readonly string[]): string =>
+  name === undefined
+    ? ""
+    : `
+- "x" may be a variable instead, without quotes: .fill($${name}), page.getByRole("option", { name: $${name} }).
+  Its value is secret: it is shown as $${name} wherever the page contains it.`;
+
+export const scriptSystem = (variableNames: readonly string[]): string => `${SCRIPT_MARKER}
 A browser agent is stuck on ONE step of its task. Write a short script that gets this step done.
 
 Answer with at most ${MAX_SCRIPT_LINES} lines, one call chain per line, each starting with page. Never write a
@@ -24,9 +32,7 @@ Then do exactly one thing with it:
 .press("Enter")   (or Escape, Tab, ArrowDown, ArrowUp, ArrowLeft, ArrowRight, Home, End, PageDown, PageUp)
 .scrollIntoViewIfNeeded()   .waitFor()   .ariaSnapshot()   .innerText()   .inputValue()
 
-Rules:
-- "x" may be a variable instead, without quotes: .fill($email), page.getByRole("option", { name: $country }).
-  Its value is secret: it is shown as $email wherever the page contains it.
+Rules:${variableRule(variableNames)}
 - Only do the stuck step and what it needs (open the list, then pick). The agent does the rest of the task.
 - Every line waits up to 3 seconds for its element. An element must be visible, and the only match.
 - Try another way than the steps that failed: click to open a custom list and click the option, hover to
@@ -47,10 +53,8 @@ function attemptText(attempt: ScriptAttempt, index: number): string {
 }
 
 export function scriptUserText(req: ScriptRequest): string {
-  const variables = req.variableNames.map((n) => `$${n}`).join(", ") || "(none)";
   return `Task: ${req.task}
-Variables: ${variables}
-${historyText(req.history)}Stuck step: ${req.trouble}
+${variablesLine(req.variableNames.map((n) => `$${n}`))}${historyText(req.history)}Stuck step: ${req.trouble}
 ${req.attempts.map(attemptText).join("")}The page now:
 <page>
 URL: ${req.url.slice(0, MAX_URL)}

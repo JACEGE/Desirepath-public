@@ -30,9 +30,9 @@ const NUMBERED = /^(#?)(\d+)\b\s*(.*)$/;
 /** Around a name the model copied with the quotes of the list. */
 const QUOTED = /^"(.*)"$/;
 
-/** The role the list shows behind a name. */
+/** The role the list shows behind a name, or alone for an element without one. */
 const ROLE_SUFFIX =
-  / \((button|link|tab|menuitem|checkbox|radio|switch|option|textbox|searchbox|combobox|generic)\)$/;
+  /(?:^| )\((button|link|tab|menuitem|checkbox|radio|switch|option|textbox|searchbox|combobox|listbox|spinbutton|slider|generic)\)$/;
 
 function cleanName(text: string): string {
   const name = text.replace(ROLE_SUFFIX, "");
@@ -68,30 +68,76 @@ function parseLine(line: string): AnswerLine | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
-const endsPlan = (line: AnswerLine | undefined, run: readonly AnswerLine[]): boolean =>
-  line?.kind === "done" && run[0] !== undefined && run[0].kind !== "done";
+/** A `done` after steps, not a verdict. */
+const endsPlan = (line: AnswerLine | undefined, first: AnswerLine | undefined): boolean =>
+  line?.kind === "done" && first !== undefined && first.kind !== "done";
+
+/** Steps without a comment in between; `cut` = one that cannot be read ended them. */
+type Block = { comments: string[]; steps: AnswerLine[]; cut: boolean };
+
+const emptyBlock = (): Block => ({ comments: [], steps: [], cut: false });
+const isEmpty = ({ steps, cut }: Block): boolean => steps.length === 0 && !cut;
+
+/** A comment that takes back the steps before it: "Wait - ...", "Correction: ...". */
+const TAKEN_BACK =
+  /^\W*(?:wait|no|sorry|oops|actually|hold on|moment|halt|nein)\s*[^\p{L}\p{N}\s]|\b(?:correction|corrected|revised|korrektur|korrigiert)/iu;
+
+/** The same step, whether its element is numbered or not. */
+function sameStep(a: AnswerLine, b: AnswerLine): boolean {
+  const key = (line: AnswerLine) =>
+    [
+      line.kind,
+      line.name.toLowerCase() || ("index" in line ? line.index : ""),
+      "value" in line ? line.value : "",
+    ].join("|");
+  return key(a) === key(b);
+}
+
+/** Whether all the steps come again, in this order. */
+function repeats(steps: readonly AnswerLine[], later: readonly AnswerLine[]): boolean {
+  let found = 0;
+  for (const step of later) {
+    const wanted = steps[found];
+    if (wanted && sameStep(wanted, step)) found += 1;
+  }
+  return found === steps.length;
+}
+
+/** Whether `next` replaces the steps before it: they are a verdict, taken back, or written again. */
+function startsAnew(before: Block, next: Block): boolean {
+  const [first] = before.steps;
+  const [start] = next.steps;
+  if (!first || first.kind === "done" || first.kind === "stuck") return true;
+  if (next.comments.some((comment) => TAKEN_BACK.test(comment))) return true;
+  return (start !== undefined && sameStep(first, start)) || repeats(before.steps, next.steps);
+}
+
+function join(before: Block, next: Block): Block {
+  if (isEmpty(next)) return before;
+  if (startsAnew(before, next)) return next;
+  return before.cut ? before : { ...next, steps: [...before.steps, ...next.steps] };
+}
 
 /**
- * The steps of an answer. A model that comments although told not to does it before or after them, or
- * corrects itself: the last run of steps counts. A step that cannot be read cuts its run, because
- * what follows may depend on it. A `done` after steps only says where the plan ends.
+ * The steps of an answer. A model that comments although told not to does it around its steps: they go on
+ * after a comment, unless it corrects itself and starts again. A step that cannot be read cuts the plan,
+ * because what follows may depend on it. A `done` after steps only says where the plan ends.
  */
 export function parsePlanLines(answer: string): AnswerLine[] {
-  let run: AnswerLine[] = [];
-  let state: "comment" | "steps" | "cut" = "comment";
+  const blocks = [emptyBlock()];
+  let block = blocks[0] ?? emptyBlock();
+  let first: AnswerLine | undefined;
   for (const line of answer.split("\n").map((raw) => raw.trim())) {
     const parsed = parseLine(line);
-    if (line === "" || endsPlan(parsed, run)) continue;
+    if (line === "" || endsPlan(parsed, first)) continue;
     if (!parsed && !STEP.test(line)) {
-      state = "comment";
+      if (!isEmpty(block)) blocks.push((block = emptyBlock()));
+      block.comments.push(line);
       continue;
     }
-    if (state === "comment") {
-      run = [];
-      state = "steps";
-    }
-    if (!parsed) state = "cut";
-    else if (state === "steps") run.push(parsed);
+    if (!parsed) block.cut = true;
+    else if (!block.cut) block.steps.push(parsed);
+    first = block.steps[0];
   }
-  return run;
+  return blocks.reduce(join).steps;
 }

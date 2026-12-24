@@ -130,7 +130,7 @@ export class PlanLoop {
       const verdict = await this.verdict(run, plan, signal);
       if (verdict) return verdict;
       if (plan.steps.length === 0) {
-        run.careful = true;
+        run.careful = needsThought(run, plan);
         continue;
       }
       run.claim.workedOn();
@@ -138,7 +138,7 @@ export class PlanLoop {
       if (followed.end) return followed.end;
       if (this.parts.hasIsDone && run.steps >= run.maxSteps) return OUT_OF_STEPS;
       fruitless = followed.progress ? 0 : fruitless + 1;
-      run.careful = fruitless > 0;
+      run.careful = needsCare(fruitless, followed);
       if (fruitless >= MAX_FRUITLESS_PLANS) {
         return stuck(`no progress with ${MAX_FRUITLESS_PLANS} plans in a row`, run.failed.trouble);
       }
@@ -152,7 +152,8 @@ export class PlanLoop {
     signal: AbortSignal,
   ): Promise<End | undefined> {
     if (plan.done && !this.parts.hasIsDone) return this.weigh(run, plan, signal);
-    if (plan.steps.length === 0 && run.claim.doubts.length > 0) return unproven(run.claim.reason);
+    if (plan.steps.length === 0 && run.claim.asks.doubts.length > 0)
+      return unproven(run.claim.reason);
     if (run.steps >= run.maxSteps) return OUT_OF_STEPS;
     if (!plan.done && plan.steps.length === 0 && run.careful) {
       const why = `the planner sees no way forward: ${plan.reason}`;
@@ -176,11 +177,13 @@ export class PlanLoop {
     // Late answers of the page count, too: an error, a dialog.
     run.observation = await this.parts.observer.observe(signal);
     const claim = { proof: plan.proof ?? [], judged, now: run.observation, history };
-    const verdict = run.claim.weigh(claim);
+    const verdict = await run.claim.weigh(claim, signal);
     if (verdict.kind === "proved") return { ...REACHED, evidence: verdict.evidence };
     if (verdict.kind === "doubtful") return { ...REACHED, doubtful: true };
     if (verdict.kind === "unproven") return unproven(verdict.reason);
-    this.parts.logger.warn("done claimed with doubts", { doubts: run.claim.doubts.join("; ") });
+    this.parts.logger.warn("done claimed with doubts", {
+      doubts: run.claim.asks.doubts.join("; "),
+    });
     return undefined;
   }
 
@@ -189,7 +192,7 @@ export class PlanLoop {
     const request = {
       careful: run.careful,
       unlisted: await this.parts.observer.hasBlindSpots(run.observation),
-      doubts: run.claim.doubts,
+      ...run.claim.asks,
       ...this.parts.request(run.observation, [
         ...run.guard.history.recent(),
         ...(missing ? [missing] : []),
@@ -210,7 +213,7 @@ export class PlanLoop {
     run: PlanRun,
     plan: PlanResult,
     signal: AbortSignal,
-  ): Promise<{ progress: boolean; end?: End }> {
+  ): Promise<{ progress: boolean; end?: End; slip?: boolean }> {
     const planned = run.observation;
     let progress = false;
     for (const step of plan.steps) {
@@ -232,7 +235,8 @@ export class PlanLoop {
         progress ||= result.progress;
         if (await this.isDone(run, signal)) return { progress, end: REACHED };
       }
-      if (why !== undefined) return again ? { progress, end: stuckAgain(run) } : { progress };
+      if (again) return { progress, end: stuckAgain(run) };
+      if (why !== undefined) return { progress, slip: isSlip(result) };
     }
     return { progress };
   }
@@ -257,6 +261,17 @@ export class PlanLoop {
     return (await this.parts.checker.check(args, signal)).done;
   }
 }
+
+const isSlip = (result: PlanStepResult): boolean =>
+  result.kind === "replan" && result.slip === true;
+
+/** A plan that was only written wrong needs no more thought once that is said. */
+const needsCare = (fruitless: number, { slip }: { slip?: boolean }): boolean =>
+  fruitless > 0 && slip !== true;
+
+/** After an answer without steps: a claim that was turned down may get a quick second answer first. */
+const needsThought = ({ claim }: PlanRun, { done }: PlanResult): boolean =>
+  !done || claim.needsThought;
 
 /** Why the plan cannot go on after this step, if it cannot. */
 function failureOf(result: Exclude<PlanStepResult, { kind: "denied" }>): string | undefined {

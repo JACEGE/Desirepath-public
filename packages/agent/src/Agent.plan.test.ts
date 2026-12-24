@@ -52,6 +52,23 @@ describe("plan phase", () => {
     store.close();
   });
 
+  it("says at once that a made-up variable does not exist, and needs no careful plan", async () => {
+    const made: Wanted = { kind: "fill", target: "Email", variable: "EMAIL_ADDRESS" };
+    const deps = planDeps([made], [EMAIL, PASSWORD, SIGN_IN], "done");
+    const page = await open("login.html");
+    const result = await new Agent(page, { ...config, dbPath: ":memory:" }, deps).run("sign in");
+    expect(result).toMatchObject({ success: true, steps: 3, llmCalls: 3 });
+    const { careful, history } = deps.planner.requests[1] ?? {};
+    expect(careful).toBe(false);
+    expect(history).toMatchObject([
+      {
+        name: "Email",
+        outcome: "failed",
+        why: "there is no variable $EMAIL_ADDRESS (only $email, $password): write the words of the task that belong here",
+      },
+    ]);
+  });
+
   it("follows a plan onto the next page, grounding a step that had no id", async () => {
     const page = await open("login.html");
     const orders: Wanted = { kind: "click", target: "Orders" };

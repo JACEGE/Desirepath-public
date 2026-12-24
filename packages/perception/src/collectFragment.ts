@@ -124,6 +124,8 @@ function statusOf(el, role, offscreen) {
   if (role === 'checkbox' || role === 'radio' || role === 'switch' || role === 'menuitemcheckbox' || role === 'menuitemradio') {
     st.checked = typeof el.checked === 'boolean' ? el.checked : el.getAttribute('aria-checked') === 'true';
   }
+  var chosen = el.getAttribute('aria-selected') || el.getAttribute('aria-pressed');
+  if (chosen === 'true' || chosen === 'false') st.selected = chosen === 'true';
   var ex = el.getAttribute('aria-expanded');
   if (ex === 'true' || ex === 'false') st.expanded = ex === 'true';
   else if (el.tagName === 'SUMMARY' && el.parentElement) st.expanded = el.parentElement.open === true;

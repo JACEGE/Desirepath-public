@@ -14,15 +14,15 @@ export function originOf(urlOrOrigin: string): string {
   }
 }
 
-function candidateSignature(c: Pick<Candidate, "role" | "actions" | "name">): string {
+function candidateSignature(c: Pick<Candidate, "role" | "actions" | "name" | "nameFrom">): string {
   const actions = [...new Set(c.actions)].sort().join(",");
-  return `${c.role.toLowerCase()}|${actions}|${normalizeName(c.name)}`;
+  return `${c.role.toLowerCase()}|${actions}|${c.nameFrom ? "" : normalizeName(c.name)}`;
 }
 
 /**
  * Pure fingerprint of a page state: sha256 over the sorted multiset of
  * `role|sortedActions|normalizedName` of its candidates. Order-insensitive;
- * ignores numbers, boxes, locators, ids, scroll position (offscreen) and selected-tab state (a tab view is
+ * ignores derived names, numbers, boxes, locators, ids, scroll position (offscreen) and selected-tab state (a tab view is
  * told apart by the buttons it shows, not by aria-selected).
  */
 export function fingerprintState(

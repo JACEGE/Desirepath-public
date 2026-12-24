@@ -65,3 +65,15 @@ describe("findCandidate for stored detector boxes", () => {
     ).toBeUndefined();
   });
 });
+
+describe("findCandidate for fields with a derived name", () => {
+  const field: Candidate = { ...dom, role: "combobox", name: "Name", locator: "xpath=/a" };
+  const target = { role: "combobox", name: "Name", locator: "xpath=/b" };
+
+  it("trusts their place only, not the name", () => {
+    const derived: Candidate = { ...field, nameFrom: "text" };
+    expect(findCandidate([derived], target)).toBeUndefined();
+    expect(findCandidate([derived], { ...target, locator: "xpath=/a" })).toBe(derived);
+    expect(findCandidate([field], target)).toBe(field);
+  });
+});

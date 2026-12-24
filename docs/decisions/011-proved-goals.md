@@ -21,7 +21,7 @@ again, and code checks:
   speak for two wishes unless its evidence does.
 - A cited step worked. Quoted words stand next to each other on the page (cells of a row: near each other), were not there
   when the run began, and, for a part that changes something, not when that page was first opened either. Words that were
-  there count if a step that worked is about them. The name of a button nobody pressed proves nothing.
+  there count if a step that worked is about them. On a page where nothing was changed since it opened, all it says counts: reaching it was the deed. The name of a button nobody pressed proves nothing.
 - An order is proved by values: the page lists them in a row (equal distances among values of their kind), and they run the
   way the task asks. Numbers, dates, ages and names are compared; "most popular" has no values and falls back to its step.
 - The page does not contradict: no new open question in a dialog, no new message about a problem, no error status.
