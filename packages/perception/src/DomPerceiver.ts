@@ -14,7 +14,11 @@ const DEFAULT_TIMEOUT_MS = 5000;
 /** Counts document evaluations of this process, across all perceivers. */
 let evaluations = 0;
 
-export type DomPerceiverOptions = { timeoutMs?: number };
+export type DomPerceiverOptions = {
+  timeoutMs?: number;
+  /** Writes nothing into the page. The ids it gives are not found there. */
+  silent?: boolean;
+};
 
 /**
  * Perceives the exposed, enabled interactive elements of the whole document in ONE page.evaluate, plus
@@ -24,9 +28,11 @@ export type DomPerceiverOptions = { timeoutMs?: number };
  */
 export class DomPerceiver implements Perceiver {
   private readonly timeoutMs: number;
+  private readonly tags: boolean;
 
-  constructor(options: DomPerceiverOptions = {}) {
-    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  constructor({ timeoutMs = DEFAULT_TIMEOUT_MS, silent = false }: DomPerceiverOptions = {}) {
+    this.timeoutMs = timeoutMs;
+    this.tags = !silent;
   }
 
   async perceive(page: PageHandle, signal: AbortSignal): Promise<Candidate[]> {
@@ -39,7 +45,7 @@ export class DomPerceiver implements Perceiver {
 
   /** Raw records of the top document, then of each usable frame. */
   private async documents(page: PageHandle): Promise<FrameDoc<RawCandidate[]>[]> {
-    const script = () => buildPerceptionScript(++evaluations);
+    const script = () => buildPerceptionScript(++evaluations, this.tags);
     const [top, frames] = await Promise.all([
       page.evaluate(script()),
       walkFrames(page, async (frame) => RawCandidatesSchema.parse(await frame.evaluate(script()))),

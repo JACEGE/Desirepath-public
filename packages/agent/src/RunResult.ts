@@ -1,6 +1,7 @@
 import type { DecidedBy, StateFingerprint, Transition } from "@desirepath/core";
 import type { GoalRoute } from "@desirepath/memory";
 import type { Observation } from "./StateObserver.js";
+import type { StepClock } from "./StepClock.js";
 
 /**
  * What one run cost and saved. `byRung` counts executed steps by the rung that decided them IN THIS
@@ -26,6 +27,8 @@ export type RunMetrics = {
   byRung: Record<DecidedBy, number>;
   /** Wall time of each executed step (decision + action + settle), in order. */
   stepMs: number[];
+  /** What the run waited for, in ms per phase; a little time belongs to none. */
+  phaseMs: StepClock["phases"];
 };
 
 /** A finished run before metrics are attached (StepLoop / RunOrchestrator output). */
@@ -33,7 +36,7 @@ export type RunOutcome = {
   success: boolean;
   /** Actions executed successfully. */
   steps: number;
-  /** LLM requests made: decisions, goal checks, text fills. */
+  /** LLM requests made: decisions, goal checks, text fills. One asked ahead in vain is not in it. */
   llmCalls: number;
   transitions: Transition[];
   /** Why the run stopped, e.g. "goal reached", "max steps", "no decision: ...". */

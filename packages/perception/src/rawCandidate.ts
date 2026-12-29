@@ -26,7 +26,6 @@ export const RawCandidateSchema = z.object({
   status: CandidateStatusSchema.optional(),
   format: z.string().optional(),
   options: SelectOptionsSchema.optional(),
-  secret: z.literal(true).optional(),
   context: z.string().optional(),
   row: RowSchema.optional(),
   landmark: LandmarkSchema.optional(),

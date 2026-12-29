@@ -159,6 +159,7 @@ function toRecord(a: {
     estimatedCalls: usage.estimatedCalls,
     steps: outcome.steps,
     ...(outcome.rungs ? { rungs: outcome.rungs } : {}),
+    ...(outcome.phaseMs ? { phaseMs: outcome.phaseMs } : {}),
     reason: outcome.reason,
     ...(check.ok
       ? {}

@@ -2,6 +2,7 @@ import type {
   DecisionModel,
   Goal,
   PartChecker,
+  PlanResult,
   Planner,
   PlanStep,
   Scripter,
@@ -39,12 +40,22 @@ function realStep(mask: ValueMask, step: PlanStep): PlanStep {
   return { ...step, target, ...(text === undefined ? {} : { text: mask.reveal(text) }) };
 }
 
-const privatePlanner = (mask: ValueMask, inner: Planner): Planner => ({
-  plan: async (req, signal) => {
-    const plan = await inner.plan(maskDeep(mask, req), signal);
-    return { ...plan, steps: plan.steps.map((step) => realStep(mask, step)) };
-  },
-});
+function privatePlanner(mask: ValueMask, inner: Planner): Planner {
+  const real = (plan: PlanResult): PlanResult => ({
+    ...plan,
+    steps: plan.steps.map((step) => realStep(mask, step)),
+  });
+  const ahead = inner.ahead?.bind(inner);
+  return {
+    plan: async (req, signal) => real(await inner.plan(maskDeep(mask, req), signal)),
+    ...(ahead && {
+      ahead: (req, signal) => {
+        const asked = ahead(maskDeep(mask, req), signal);
+        return (later) => asked(maskDeep(mask, later))?.then(real);
+      },
+    }),
+  };
+}
 
 const privateGrounder = (mask: ValueMask, inner: StepGrounder): StepGrounder => ({
   ground: (req, signal) => inner.ground(maskDeep(mask, req), signal),

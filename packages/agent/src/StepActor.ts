@@ -6,7 +6,7 @@ import { refuseHumanCheck } from "./humanCheck.js";
 import type { Logger } from "@desirepath/decision";
 import type { Candidate } from "@desirepath/core";
 import type { Executor, ExecResult, ExecStep } from "./Executor.js";
-import type { StepClock } from "./StepClock.js";
+import { StepClock } from "./StepClock.js";
 import type { ContentWait } from "./ContentWait.js";
 import { NetworkWatch } from "./NetworkWatch.js";
 import { RENDER_GRACE_MS, markContent, waitForContent } from "./routeSettle.js";
@@ -35,6 +35,8 @@ export function changesFormState(exec: ExecStep, role: Candidate["role"]): boole
 
 /** Runs one action under side-effect monitoring and waits for the page to settle. */
 export class StepActor {
+  private readonly clock: StepClock;
+
   constructor(
     private readonly options: {
       page: Page;
@@ -42,13 +44,15 @@ export class StepActor {
       timeouts: ActTimeouts;
       /** Adaptive settle tuning; defaults to DEFAULT_SETTLE. */
       settle?: SettleOptions;
-      /** Records one lap per successful action (per-step latency metric). */
+      /** Records one lap per successful action, and what the action and the page took. */
       clock?: StepClock;
       logger: Logger;
       /** Shared by the actors of a run. */
       content?: ContentWait;
     },
-  ) {}
+  ) {
+    this.clock = options.clock ?? new StepClock();
+  }
 
   async act(args: { exec: ExecStep; role: string }, signal: AbortSignal): Promise<ActOutcome> {
     const { page, executor, timeouts } = this.options;
@@ -79,18 +83,20 @@ export class StepActor {
     const urlBefore = page.url();
     const network = new NetworkWatch();
     network.start(page);
-    const result = await args.work();
+    const { clock } = this;
+    const result = await clock.during("act", args.work());
     const options = this.options.settle ?? DEFAULT_SETTLE;
     const limits = { signal, timeoutMs: timeouts.settleMs };
-    await waitForSettle({ page, options, network }, limits)
+    const settled = waitForSettle({ page, options, network }, limits)
       .then(() => waitForContent({ page, options, network, urlBefore }, limits))
       .then(() => (actedIn ? waitForSettle({ page: actedIn, options }, limits) : undefined))
       .catch((error: unknown) => logger.warn("settle failed", { error: String(error) }))
       .finally(() => network.stop());
-    const busy = result.ok && (await this.late(signal));
+    await clock.during("settle", settled);
+    const busy = result.ok && (await clock.during("settle", this.late(signal)));
     const report = monitoring ? await monitor.stop().catch(() => undefined) : undefined;
     if (!result.ok) return { ok: false, error: result.error, why: result.why };
-    this.options.clock?.lap();
+    clock.lap();
     return {
       ok: true,
       durationMs: Math.round(performance.now() - started),

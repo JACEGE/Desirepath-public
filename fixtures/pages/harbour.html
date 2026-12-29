@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Harbour</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        padding: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Harbour</h1>
+    <p id="news">Ships leave from berth 4.</p>
+    <button type="button" id="times">Timetable</button>
+    <a href="#today" id="today">Ships today</a>
+    <a href="harbour-start.html">Way to town</a>
+    <p id="state"></p>
+    <script>
+      // The picture takes as long as the server likes. "?news" writes a line anew once the page has loaded,
+      // and what shows the times only works 400 ms after that, as when a framework takes a page over at last.
+      // window.__log tells in which order the page was whole and used, and whether it was written into before.
+      const byId = (id) => document.getElementById(id);
+      const log = (window.__log = []);
+      const written = () => /data-[a-z-]*="c\d/.test(document.body.outerHTML);
+      addEventListener("load", () => {
+        log.push(written() ? "written into" : "whole");
+        setTimeout(() => {
+          for (const id of ["times", "today"]) byId(id).onclick = showTimes;
+        }, 400);
+        if (location.search === "?news") byId("news").textContent = "Berth 4 is closed today.";
+      });
+      const showTimes = () => {
+        log.push("used");
+        byId("state").textContent = "First ship at 7:15";
+      };
+    </script>
+    <img src="harbour.png" alt="" />
+  </body>
+</html>

@@ -18,7 +18,6 @@ export function toCandidate(raw: RawCandidate, place: Placement): Candidate {
     status: place.offscreen ? { ...raw.status, offscreen: true } : raw.status,
     format: raw.format,
     options: raw.options,
-    secret: raw.secret,
     context: raw.context,
     row: raw.row,
     landmark: raw.landmark,

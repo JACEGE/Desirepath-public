@@ -12,7 +12,7 @@ export type FinishContext = {
   startedAt: number;
   store: RunStore;
   urls: StateUrlLog;
-  clock: Pick<StepClock, "laps">;
+  clock: Pick<StepClock, "laps" | "phases">;
   /** The run did something no replay could repeat. */
   gap: { open: boolean };
   config: Pick<AgentConfig, "shortcuts">;
@@ -58,6 +58,7 @@ export async function finishRun(outcome: RunOutcome, ctx: FinishContext): Promis
     llmCalls: outcome.llmCalls,
     byRung,
     stepMs: [...ctx.clock.laps],
+    phaseMs: { ...ctx.clock.phases },
   };
   return { ...outcome, recoveries: outcome.recoveries ?? 0, metrics };
 }

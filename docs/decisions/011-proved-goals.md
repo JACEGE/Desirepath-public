@@ -33,7 +33,7 @@ second claim counts but the run is `doubtful`. Without doubts there is no extra 
 
 **What is stored** (`memory/src/routing/goalRoute.ts`, table `goal_routes`). The loop-erased steps of a run that ended in
 success without doubts, replayed steps before a handover included, dead ends that recovery left excluded. Not stored:
-doubtful runs, and runs that typed a number neither the goal nor a variable holds (which texts are kept: 020). With the route go the state the page
+doubtful runs, and runs that typed a text neither the goal nor a variable holds (which ones count as from the goal: 020). With the route go the state the page
 settled in and those proofs that can be read on that page (variable values masked; digits are ignored when comparing).
 
 **Replay.** Only the leading steps that just navigated may be replaced by a cheaper way (Dijkstra, goto). From the first

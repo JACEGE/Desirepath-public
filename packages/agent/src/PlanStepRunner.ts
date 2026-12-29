@@ -34,8 +34,17 @@ export type PlanStepArgs = {
   stepNo: number;
   /** The step's element is not there yet: the time spent looking again can be used. */
   onMissing?: Search["onMissing"];
+  /** The step is about to be done. */
+  onActing: (step: Acting) => void;
   /** Asked once the step's element is found, before anything is done to it; false = plan again. */
   allows: (found: { action: Action; candidate: Candidate; now: Observation }) => Promise<boolean>;
+};
+
+export type Acting = {
+  from: Observation;
+  candidate: Candidate;
+  resolved: ResolvedAction;
+  label?: string;
 };
 
 const MISSING = "is not on the page";
@@ -119,18 +128,17 @@ export class PlanStepRunner {
     }
     const verdict = await this.parts.gate.check({ action, candidate, phase: "step" });
     if (verdict !== "ok") return { kind: "denied" };
+    const acting: Acting = { from: current, candidate, resolved, ...labelOf(candidate) };
+    args.onActing(acting);
     const acted = await actAndRecord(
       this.partsFor(candidate),
       {
+        ...acting,
         goal: args.goal,
-        from: current,
-        candidate,
-        resolved,
         decidedBy,
         history: guard.history,
         trace: this.parts.trace,
         stepNo: args.stepNo,
-        ...labelOf(candidate),
       },
       signal,
     );
@@ -217,7 +225,7 @@ export class PlanStepRunner {
       return { action: { kind, target }, exec: { kind, locator, elementId }, usedLlm: false };
     }
     const { variables, task } = this.parts;
-    const planned = plannedValue(step, variables, { task, secret: candidate.secret });
+    const planned = plannedValue(step, variables, task);
     if (!planned) return null;
     const action: Action = {
       kind,

@@ -25,7 +25,7 @@ function xpathOf(el) {
   }
   return '/' + parts.join('/');
 }
-deepElements(document).forEach(function (e) { e.removeAttribute('__ATTR__'); });
+if (TAGS) deepElements(document).forEach(function (e) { e.removeAttribute('__ATTR__'); });
 var ROW = 'li,tr,article,[role=listitem],[role=row],[role=article],fieldset,section';
 var isShort = new Map();
 var CONTEXT_MAX_BOX = 300;
@@ -114,12 +114,12 @@ recs.forEach(function (r) {
     nth: r.nth || 0, count: r.key ? elements[r.key].length : 0, xpath: xpathOf(r.el), status: statusOf(r.el, r.role, reached === REACH_LATER),
     editor: isEditorBody(r.el) || undefined,
     landmark: landmarkOf(r.el), form: formOf(r.el, r.role),
-    format: formatOf(r.el), options: optionsOf(r.el), secret: r.el.type === 'password' || undefined, context: context,
+    format: formatOf(r.el), options: optionsOf(r.el), context: context,
     derived: r.name || context ? undefined : derivedName(r.el, r.role, b, exposed) });
 });
 addRows(out, tagged, elements);
 // Tag after all reads: a write between two layout reads would force a layout per element.
-tagged.forEach(function (el, i) {
+if (TAGS) tagged.forEach(function (el, i) {
   var id = out[i].id;
   el.setAttribute('__ATTR__', id);
   el.__desirepath = id + '|' + signatureOf(el);
@@ -129,9 +129,10 @@ return out;
 
 /**
  * Builds the full in-page script (an expression evaluating to the raw candidate array). `serial`
- * is part of every candidate id, so that no two evaluations (snapshots, frames) share one.
+ * is part of every candidate id, so that no two evaluations (snapshots, frames) share one. Without
+ * `tags` nothing is written into the page.
  */
-export function buildPerceptionScript(serial = 0): string {
+export function buildPerceptionScript(serial = 0, tags = true): string {
   const main = MAIN.replaceAll("__ATTR__", ID_ATTRIBUTE);
-  return `(function () {var SERIAL = ${serial};${SIGNATURE_FRAGMENT}${COLLECT_FRAGMENT}${FIELD_FRAGMENT}${SCRIPT_CLICK_FRAGMENT}${TOGGLE_FRAGMENT}${NEARBY_FRAGMENT}${COVER_FRAGMENT}${REACHABILITY_FRAGMENT}${ROW_FRAGMENT}${main}})()`;
+  return `(function () {var SERIAL = ${serial}, TAGS = ${tags};${SIGNATURE_FRAGMENT}${COLLECT_FRAGMENT}${FIELD_FRAGMENT}${SCRIPT_CLICK_FRAGMENT}${TOGGLE_FRAGMENT}${NEARBY_FRAGMENT}${COVER_FRAGMENT}${REACHABILITY_FRAGMENT}${ROW_FRAGMENT}${main}})()`;
 }

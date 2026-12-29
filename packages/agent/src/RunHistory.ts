@@ -125,6 +125,14 @@ export class RunHistory {
     return !movedOn;
   }
 
+  /** The last steps as they will be listed once this one has worked. */
+  withStep(
+    step: Pick<Executed, "from" | "to" | "candidate" | "resolved" | "label">,
+  ): HistoryEntry[] {
+    const entry = entryOf({ ...step, progress: true, busy: false });
+    return [...this.entries, entry].slice(-SHOWN_STEPS);
+  }
+
   /** Records an executed step; returns whether it had any visible effect. */
   record(args: {
     from: Observation;
@@ -150,10 +158,7 @@ export class RunHistory {
       args.contentChanged === true;
     this.lastFill = kind === "fill" ? stepKey(from, candidate) : undefined;
     if (kind !== "goto" && kind !== "back" && kind !== "wait") {
-      this.entries.push({
-        ...stepEntry({ kind, candidate, resolved, label: args.label }),
-        ...outcomeOf({ from, to, candidate, kind, progress, busy: args.busy === true }),
-      });
+      this.entries.push(entryOf({ ...args, progress, busy: args.busy === true }));
       this.noteMove({ kind, progress, key: stepKey(from, candidate), hash: to.state.hash });
     }
     this.stalled = progress ? 0 : this.stalled + 1;
@@ -169,19 +174,24 @@ export class RunHistory {
   }
 }
 
-function outcomeOf(step: {
+type Executed = {
   from: Observation;
   to: Observation;
   candidate: Candidate;
-  kind: HistoryEntry["kind"];
+  resolved: ResolvedAction;
+  label?: string;
   progress: boolean;
   busy: boolean;
-}): Pick<HistoryEntry, "outcome" | "now" | "why"> {
-  if (!step.progress) {
-    return { outcome: "no visible change", ...(step.busy ? { why: STILL_AT_WORK } : {}) };
+};
+
+function entryOf({ from, to, candidate, resolved, label, progress, busy }: Executed): HistoryEntry {
+  const kind = resolved.action.kind as HistoryEntry["kind"];
+  const step = stepEntry({ kind, candidate, resolved, label });
+  if (!progress) {
+    return { ...step, outcome: "no visible change", ...(busy ? { why: STILL_AT_WORK } : {}) };
   }
-  const left = step.kind === "click" ? stateAfter(step.from, step.to, step.candidate) : {};
-  return { outcome: "state changed", ...left };
+  const left = kind === "click" ? stateAfter(from, to, candidate) : {};
+  return { ...step, outcome: "state changed", ...left };
 }
 
 /** What was typed or chosen: a variable's placeholder, or text that is no variable's value. */

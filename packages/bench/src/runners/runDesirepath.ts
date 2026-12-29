@@ -39,6 +39,7 @@ export async function runDesirepath(
       claimedDone: result.success,
       steps: result.steps,
       rungs: { ...result.metrics.byRung },
+      phaseMs: result.metrics.phaseMs,
       reason: result.reason,
       wallMs: Math.round(performance.now() - started),
     };

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import "../packages/research/register.mjs";
 
 const { renderAhead } = await import("../packages/bench/src/ahead/aheadReport.ts");
+const { phaseTable } = await import("../packages/bench/src/phaseReport.ts");
 const { RunRecordSchema } = await import("../packages/bench/src/store/record.ts");
 
 const files = process.argv.slice(2);
@@ -12,5 +13,8 @@ if (files.length === 0) {
 for (const file of files) {
   const lines = readFileSync(file, "utf8").split("\n").filter(Boolean);
   const records = lines.map((line) => RunRecordSchema.parse(JSON.parse(line)));
-  console.log(`${file}\n\n${renderAhead(records)}\n`);
+  const phases = phaseTable(records) ?? "No run in the file tells.";
+  console.log(
+    `${file}\n\nWhere the seconds go, mean per run:\n\n${phases}\n\n${renderAhead(records)}\n`,
+  );
 }

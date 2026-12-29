@@ -1,4 +1,4 @@
-import type { Goal, HistoryEntry, PlanRequest, PlanResult, Planner } from "@desirepath/core";
+import type { Goal, HistoryEntry, PlanRequest, PlanResult } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
 import type { DatasetRecorder } from "./DatasetRecorder.js";
 import type { DenialLog } from "./DenialLog.js";
@@ -15,7 +15,6 @@ import type { StuckSteps } from "./StuckSteps.js";
 import type { TraceRecorder } from "./TraceRecorder.js";
 
 export type PlanLoopParts = {
-  planner: Planner;
   runner: Pick<PlanStepRunner, "run">;
   observer: Pick<StateObserver, "observe" | "hasBlindSpots">;
   /** Asks the caller's isDone only: without one the planner gives the verdict. */

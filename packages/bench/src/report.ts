@@ -1,4 +1,5 @@
 import { aggregate, type Cell } from "./aggregate.js";
+import { phaseTable } from "./phaseReport.js";
 import { COLD_ONLY, type RunRecord, type SystemId } from "./store/record.js";
 import { median } from "./stats.js";
 import type { Summary } from "./stats.js";
@@ -107,6 +108,8 @@ export function renderTables(records: readonly RunRecord[], tasks: readonly stri
   const cells = aggregate(records);
   const headline = records.filter((r) => r.task !== SIDE_CASE);
   const parts = [`### Overview (all tasks except ${SIDE_CASE})\n\n${overviewTable(headline)}\n`];
+  const phases = phaseTable(headline);
+  if (phases) parts.push(`### Where the seconds of desirepath go (mean per run)\n\n${phases}\n`);
   for (const id of tasks.filter((t) => t !== SIDE_CASE)) {
     const mine = cells.filter((c) => c.task === id);
     if (mine.length > 0) parts.push(`### ${id}\n\n${taskTable(mine)}\n`);

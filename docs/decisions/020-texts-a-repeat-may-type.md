@@ -1,44 +1,50 @@
 # 020 - Which typed texts a repeat may type again
 
-Status: accepted (2026-12-29). Changes one sentence of 011: a run whose text is not word for word in the task is no longer thrown
-away.
+Status: accepted (2026-12-29). Changes one sentence of 011: a run is no longer thrown away because a text of the task was written in
+another form.
 
 ## Problem
 
 In the last full benchmark (run `jev1`, 50 repeats) 34 repeats ran without Haiku and took 1.0 s on average. The other 16 took
 16.9 s on average, 89 % of the time of all repeats, and none of them used a single learned step. 12 of the 16 followed a first
-run that had been right. Its route had not been stored.
+run that had been right. Its route had not been stored or was not found again; the records do not say why.
 
-A route was dropped as soon as one field got a text that is not word for word in the task: `12/24/2026` for "24 December
-2026", the option `Price (low to high)` for "cheapest first", a cleared field, a friendly message. The records do not say which
-of the 12 were lost for this reason; it is the one that could be reproduced.
+One reason could be reproduced: a route was dropped as soon as one field got a text that is not word for word in the task, such as
+`12/24/2026` for "24 December 2026".
 
-## Rules
+## Rule
 
-`agent/src/textOrigin.ts` tells what a typed text is made of:
+`agent/src/fromTask.ts` tells whether a text says nothing but what the task says. Such a text is stored and typed again without a question:
 
-| Typed text                                                                                         | Stored | At the repeat                                               |
-| -------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------- |
-| the words and numbers of the task in any order and form: dates, `1250` for `1,250`, a grouped IBAN | yes    | typed again                                                 |
-| an option of a list                                                                                | yes    | chosen again if its words are the task's, else Jev is asked |
-| words the planner chose itself                                                                     | yes    | Jev is asked first                                          |
-| a number the task does not give: read off a page, computed, or taken from today's date             | no     | the planner does the task again                             |
-| a password the planner made up                                                                     | no     | the planner does the task again                             |
-| the value of a variable                                                                            | never  | its name is stored, as before                               |
+| Kept                                                           | Example                                           |
+| -------------------------------------------------------------- | ------------------------------------------------- |
+| a part of the task, whatever its case                          | as before                                         |
+| the same signs in other groups                                 | `1250` for "1,250", an IBAN without its spaces    |
+| the same day, when text and task both name day, month and year | `12/24/2026` for "24 December 2026"               |
+| words of the task in another order, options of a list included | `Price (low to high)` for "by price, low to high" |
 
-Jev gets the question of 013, one step at a time (0.2 s): does this step do what the task asks on this page? An objection, an
-error or no Jev hands over to the planner before anything is typed.
+Everything else still keeps the run from being stored: the planner's own words, an option the task only describes, a number or a sign
+the task does not give, a field that was only emptied. Numbers alone are never put together from several of the task: `9:30` is
+not in "30 minutes before the train at 9".
 
-A field that was emptied counts as the task's own text.
+## Tried on the same day and taken back: the planner's own words
 
-## What it costs, and what can go wrong
+The first version also kept texts and options the planner had chosen itself and asked Jev about them at every repeat. All tests were
+green. An independent review found, each 3 of 3 times, with a Jev that has no objection:
 
-- A repeat with texts of the planner's own takes 0.2 s more for each of them. Before, it took a whole new run.
-- An option whose name says nothing about why it was chosen ("Standard" for "the cheapest") rests on Jev when the page has changed.
-- Words read off a page without a number in them ("Dear Mrs Miller") are taken for the planner's own. Jev sees the page and the
-  task, but how often it notices another name was not measured.
-- The graph file can now hold sentences the planner wrote.
+| Task                                             | Repeat before              | Repeat of the first version |
+| ------------------------------------------------ | -------------------------- | --------------------------- |
+| "Answer the newest message", in own words        | answers the new message    | answers the old one again   |
+| "Book the first free appointment", with a reason | Friday 8:00, which is free | Monday 9:00 again           |
+| "for tomorrow", as a weekday in a list           | Saturday                   | Wednesday again             |
+| Take out a voucher that has run out              | leaves the good one        | takes the good one out      |
+
+It also wrote into the graph file what never belongs there: a recovery phrase shown on a page, a one-time password in Arabic digits, a
+password the planner had made up.
+
+**Why no patch:** a text of the planner's own is a sign that the task was not the same as its words. Whoever writes "Many thanks" has read
+something first, and what was read may be another thing next time. A route holds what was chosen and not why.
 
 ## Not known
 
-How many of the 12 repeats this brings back. The next benchmark tells: repeats without a Haiku call, 34 of 50 before.
+How many of the 12 repeats this brings back. The next benchmark prints for every repeat that needed Haiku why it did.

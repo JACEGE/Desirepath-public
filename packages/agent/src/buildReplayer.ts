@@ -37,14 +37,26 @@ export function buildReplayer(args: {
   const maxQuietMs = Math.min(config.settle.maxQuietMs, REPLAY_MAX_QUIET_MS);
   const settling = { ...config, settle: { ...config.settle, maxQuietMs } };
   const actor = buildStepActor(page, settling, { logger, ...collect });
-  const { mask, content } = collect;
+  const { mask, content, clock } = collect;
   const observer = new StateObserver(page, perceiver, {
     urls: collect.urls,
     pages: collect.pages,
     mask,
+    clock,
   });
   const wait = new PageWait({ page, observer, content, mask });
   const { variables } = config;
+  const { task } = args;
+  const fits = fitsTask({ checker: deps.stepChecker, task, logger });
+  const proves = replayProof({
+    page,
+    isDone: deps.isDone,
+    config,
+    task,
+    pages: collect.pages,
+    checker: deps.partChecker,
+    logger,
+  });
   return new Replayer({
     graph,
     planner: new RoutePlanner(graph),
@@ -53,21 +65,12 @@ export function buildReplayer(args: {
     runner: new EdgeRunner({
       actor,
       variables,
-      task: args.task,
       gate: collect.gate,
-      fitsTask: fitsTask({ checker: deps.stepChecker, task: args.task, logger }),
+      fitsTask: (...asked) => clock.during("jev", fits(...asked)),
       wait,
       logger,
     }),
-    proves: replayProof({
-      page,
-      isDone: deps.isDone,
-      config,
-      task: args.task,
-      pages: collect.pages,
-      checker: deps.partChecker,
-      logger,
-    }),
+    proves: (...asked) => clock.during("proof", proves(...asked)),
     maxReplans: config.maxReplans,
     logger,
   });

@@ -10,6 +10,8 @@ export type AgentOutcome = {
   steps: number;
   /** Steps by deciding rung (desirepath only). */
   rungs?: Record<string, number>;
+  /** What the run waited for, in ms per phase (desirepath only). */
+  phaseMs?: Record<string, number>;
   reason: string;
   /** Goal start to finish; browser launch and the first page load are excluded. */
   wallMs: number;

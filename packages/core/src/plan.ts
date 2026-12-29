@@ -79,8 +79,13 @@ export type PlanResult = {
 };
 
 /** Plans as many steps as can be foreseen with one model call. */
+/** The plan that was asked for ahead, for a request that reads the same to the model; else undefined. */
+export type AskedAhead = (req: PlanRequest) => Promise<PlanResult> | undefined;
+
 export interface Planner {
   plan(req: PlanRequest, signal: AbortSignal): Promise<PlanResult>;
+  /** Puts a question that will most likely come up soon. */
+  ahead?(req: PlanRequest, signal: AbortSignal): AskedAhead;
 }
 
 export type GroundRequest = {

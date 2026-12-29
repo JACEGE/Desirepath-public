@@ -9,6 +9,7 @@ import { hashPath, hashRows } from "./knownPlace.js";
 import { maskDeep } from "./privacy/maskDeep.js";
 import type { ValueMask } from "./script/ValueMask.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
+import type { StepClock } from "./StepClock.js";
 
 export type Observation = {
   candidates: Candidate[];
@@ -46,6 +47,7 @@ export type StateObserverOptions = {
   hybrid?: boolean;
   /** Hides variable values in the options of selects, which models get to read. */
   mask?: ValueMask;
+  clock?: Pick<StepClock, "during">;
 };
 
 /** perceive + fingerprint: the agent's view of "where am I". Optionally logs each state's URL. */
@@ -57,7 +59,12 @@ export class StateObserver {
   ) {}
 
   /** Throws HumanCheckError when the site asks for proof of a human. */
-  async observe(signal: AbortSignal): Promise<Observation> {
+  observe(signal: AbortSignal): Promise<Observation> {
+    const look = this.look(signal);
+    return this.options.clock?.during("look", look) ?? look;
+  }
+
+  private async look(signal: AbortSignal): Promise<Observation> {
     const [perceived, page] = await Promise.all([
       this.perceiver.perceive(this.page, signal),
       collectEvidence(this.page),

@@ -29,6 +29,35 @@ const field = (name: string): Candidate => ({
 });
 
 describe("a planner behind the filter", () => {
+  it("is asked ahead in the same way, if it can be", async () => {
+    const seen: PlanRequest[] = [];
+    const plan = async () => ({
+      done: false,
+      steps: [{ candidateId: null, kind: "click" as const, target: "%firstName%'s list" }],
+      reason: "",
+    });
+    const ahead = (req: PlanRequest) => {
+      seen.push(req);
+      return (later: PlanRequest) => {
+        seen.push(later);
+        return plan();
+      };
+    };
+    const request: PlanRequest = {
+      task: "open ADA's list",
+      page: { url: "http://x/", title: "Ada", text: "Hi Ada", digest: "d" },
+      candidates: [],
+      variableNames: Object.keys(variables),
+      history: [],
+    };
+    const { planner } = privacy.deps({ ...throwingDeps(), planner: { plan, ahead } });
+    const early = await planner?.ahead?.(request, signal)(request);
+    expect(early?.steps).toMatchObject([{ target: "Ada's list" }]);
+    expect(seen).toHaveLength(2);
+    expect(JSON.stringify(seen)).not.toMatch(/ada\b/i);
+    expect(privacy.deps({ ...throwingDeps(), planner: { plan } }).planner?.ahead).toBeUndefined();
+  });
+
   it("sees names of variables, and its steps come back with what the page says", async () => {
     const seen: PlanRequest[] = [];
     const wanted = [

@@ -7,7 +7,7 @@ const ElementActionSchema = z.object({
   target: ActionTargetSchema,
   /** Placeholder such as "%email%", never a real value. */
   value: z.string().optional(),
-  /** Text a repeat may type again: from the task ("Thor Hammer") or the planner's own. Never a variable's value. */
+  /** Text from the goal ("Thor Hammer"), perhaps written in another way, so it may be stored. Never a variable's value. */
   literal: z.string().optional(),
   pathHash: z.string().optional(),
 });

@@ -1,5 +1,7 @@
-import type { Goal, HistoryEntry, PlanResult } from "@desirepath/core";
+import type { Goal, HistoryEntry, PlanRequest, PlanResult } from "@desirepath/core";
+import type { EarlyQuestion } from "./EarlyQuestion.js";
 import { LoopGuard } from "./LoopGuard.js";
+import type { Observation } from "./StateObserver.js";
 import {
   type Followed,
   type PlanLoopParts,
@@ -14,12 +16,14 @@ import {
 } from "./PlanRun.js";
 import { PlanAhead, type Planned } from "./PlanAhead.js";
 import {
+  type Acting,
   type PlanStepArgs,
   type PlanStepResult,
   failureOf,
   missingEntry,
 } from "./PlanStepRunner.js";
 import { DENIED, type End, OUT_OF_STEPS, REACHED, stuck, unproven } from "./RunResult.js";
+import type { StepClock } from "./StepClock.js";
 import type { LoopStart } from "./StepLoop.js";
 import { staysOnPlan } from "./steps/planChecks.js";
 import { StuckSteps } from "./StuckSteps.js";
@@ -32,7 +36,13 @@ const MAX_FRUITLESS_PLANS = 2;
  * in one attempt: history and blocked steps come with the start.
  */
 export class PlanLoop {
-  constructor(private readonly parts: PlanLoopParts) {}
+  constructor(
+    private readonly parts: PlanLoopParts & {
+      clock: Pick<StepClock, "during">;
+      /** Uses the time a page takes to load. */
+      early: EarlyQuestion;
+    },
+  ) {}
 
   async run(goal: Goal, signal: AbortSignal, start: LoopStart = {}): Promise<PlanOutcome> {
     this.parts.watch.missing = [];
@@ -54,6 +64,7 @@ export class PlanLoop {
     await this.parts.dataset.capture(0);
     const end = await this.drive(run, signal).finally(() => {
       run.ahead.drop();
+      this.parts.early.drop();
       this.parts.watch.drop();
     });
     return {
@@ -70,7 +81,7 @@ export class PlanLoop {
     if (await this.isDone(run, signal)) return REACHED;
     for (;;) {
       const ahead = run.ahead.take(run.observation);
-      const plan = await (ahead ?? this.plan(run, signal));
+      const plan = await this.parts.clock.during("planner", ahead ?? this.plan(run, signal));
       if (typeof plan === "string") return stuck(plan);
       const verdict = await this.verdict(run, plan, signal);
       if (verdict) return verdict;
@@ -148,7 +159,7 @@ export class PlanLoop {
     // Late answers of the page count, too: an error, a dialog.
     run.observation = await this.parts.observer.observe(signal);
     const claim = { proof: plan.proof ?? [], judged, now: run.observation, history };
-    const verdict = await run.claim.weigh(claim, signal);
+    const verdict = await this.parts.clock.during("proof", run.claim.weigh(claim, signal));
     this.parts.watch.missing = run.claim.asks.doubts;
     if (verdict.kind === "proved") return { ...REACHED, evidence: verdict.evidence };
     if (verdict.kind === "doubtful") return { ...REACHED, doubtful: true };
@@ -161,25 +172,49 @@ export class PlanLoop {
 
   /** `missing` = a step that is about to be given up, not in the history yet. */
   private async plan(run: PlanRun, signal: AbortSignal, missing?: HistoryEntry): Promise<Planned> {
-    const request = {
-      careful: run.careful,
-      unlisted: await this.parts.observer.hasBlindSpots(run.observation),
-      ...run.claim.asks,
-      objections: this.parts.watch.objections,
-      ...this.parts.final.asks(run.guard.history.all().length),
-      ...this.parts.request(run.observation, [
-        ...run.guard.history.recent(),
-        ...(missing ? [missing] : []),
-      ]),
-    };
+    const { history } = run.guard;
+    const steps = [...history.recent(), ...(missing ? [missing] : [])];
+    const about = { careful: run.careful, ...run.claim.asks };
+    const request = await this.question(run.observation, steps, history.all().length, about);
     run.llmCalls += 1;
     try {
-      return await this.parts.planner.plan(request, signal);
+      return await this.parts.early.plan(request, signal);
     } catch (error) {
       if (signal.aborted) throw error;
       this.parts.logger.warn("planning failed", { error: String(error) });
       return `planning failed: ${String(error)}`;
     }
+  }
+
+  private async question(
+    on: Observation,
+    steps: readonly HistoryEntry[],
+    done: number,
+    about: Pick<PlanRequest, "careful" | "doubts" | "bareDone">,
+  ): Promise<PlanRequest> {
+    return {
+      unlisted: await this.parts.observer.hasBlindSpots(on),
+      ...about,
+      objections: this.parts.watch.objections,
+      ...this.parts.final.asks(done),
+      ...this.parts.request(on, steps),
+    };
+  }
+
+  /** When the planner will be asked after this step: a page that loads slowly is time enough to answer. */
+  private askEarly(
+    run: PlanRun,
+    { steps: planned, complete }: PlanResult,
+    { i, acting }: { i: number; acting: Acting },
+    signal: AbortSignal,
+  ): void {
+    if (i < planned.length - 1 || complete || this.parts.hasIsDone) return;
+    const { history } = run.guard;
+    const about = { careful: false, ...run.claim.asks, doubts: [] };
+    this.parts.early.watch((to) => {
+      const steps = history.withStep({ ...acting, to });
+      return this.question(to, steps, history.all().length + 1, about);
+    }, signal);
   }
 
   /** Runs the plan's steps until it is used up, the page no longer fits it or a step seems wrong. */
@@ -191,7 +226,9 @@ export class PlanLoop {
     let left = plan.steps.length;
     for (const [i, step] of plan.steps.slice(0, run.maxSteps - run.steps).entries()) {
       const onMissing = this.planAhead(run, !progress, signal);
-      const result = await this.runStep(run, { step, planned, onMissing }, signal);
+      const onActing = (acting: Acting) => this.askEarly(run, plan, { i, acting }, signal);
+      const result = await this.runStep(run, { step, planned, onMissing, onActing }, signal);
+      this.parts.early.settled();
       if (result.kind === "denied") return { progress, end: DENIED };
       const page = result.observation ?? run.observation;
       run.observation = page;
@@ -211,19 +248,20 @@ export class PlanLoop {
       if (again) return { progress, end: stuckAgain(run) };
       if (why !== undefined) return { progress, slip: isSlip(result), free: isFree(result) };
     }
-    return { progress, objected: await watch.passed(), left };
+    const objected = await this.parts.clock.during("jev", watch.passed());
+    return { progress, objected, left };
   }
 
   private runStep(
     run: PlanRun,
-    planned: Pick<PlanStepArgs, "step" | "planned" | "onMissing">,
+    planned: Pick<PlanStepArgs, "step" | "planned" | "onMissing" | "onActing">,
     signal: AbortSignal,
   ): Promise<PlanStepResult> {
     const { goal, observation: current, guard } = run;
-    const { watch, runner, final } = this.parts;
+    const { watch, runner, final, clock } = this.parts;
     watch.arrive(planned.step, current, guard.history.recent());
     const allows: PlanStepArgs["allows"] = async (found) =>
-      (await watch.allows(planned.step, found, guard.history.recent())) &&
+      (await clock.during("jev", watch.allows(planned.step, found, guard.history.recent()))) &&
       final.allows({ ...found, history: guard.history }, run.claim, signal);
     return runner.run({ ...planned, goal, current, guard, stepNo: run.steps + 1, allows }, signal);
   }

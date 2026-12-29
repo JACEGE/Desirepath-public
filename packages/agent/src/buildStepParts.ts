@@ -36,6 +36,7 @@ export function buildStepParts(args: LoopWiring, options: { hybrid: boolean }) {
     pages: collect.pages,
     hybrid: options.hybrid,
     mask,
+    clock: collect.clock,
   });
   return {
     observer,

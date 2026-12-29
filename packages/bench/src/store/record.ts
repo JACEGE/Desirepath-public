@@ -38,6 +38,7 @@ const RunFields = z.object({
   estimatedCalls: z.number(),
   steps: z.number(),
   rungs: z.record(z.string(), z.number()).optional(),
+  phaseMs: z.record(z.string(), z.number()).optional(),
   reason: z.string(),
   /** Why it did not succeed, when it did not. */
   failureReason: z.string().optional(),
