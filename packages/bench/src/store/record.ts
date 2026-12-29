@@ -39,6 +39,7 @@ const RunFields = z.object({
   steps: z.number(),
   rungs: z.record(z.string(), z.number()).optional(),
   phaseMs: z.record(z.string(), z.number()).optional(),
+  repeat: z.object({ stopped: z.string().optional(), notKept: z.string().optional() }).optional(),
   reason: z.string(),
   /** Why it did not succeed, when it did not. */
   failureReason: z.string().optional(),

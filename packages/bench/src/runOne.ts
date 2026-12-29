@@ -160,6 +160,7 @@ function toRecord(a: {
     steps: outcome.steps,
     ...(outcome.rungs ? { rungs: outcome.rungs } : {}),
     ...(outcome.phaseMs ? { phaseMs: outcome.phaseMs } : {}),
+    ...(outcome.repeat ? { repeat: outcome.repeat } : {}),
     reason: outcome.reason,
     ...(check.ok
       ? {}

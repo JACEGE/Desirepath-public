@@ -35,7 +35,8 @@ export class RunOrchestrator {
       ...this.parts.recovery?.carry,
     };
     const loop = await this.parts.loop(goal, signal, first, 0);
-    const replayed = { ...replayResult(replay), path: replay.transitions };
+    const { transitions: path, reason: handedOver } = replay;
+    const replayed = { ...replayResult(replay), path, handedOver };
     return this.retryWhileStuck({ goal, signal }, combine(replayed, loop), loop);
   }
 
@@ -116,6 +117,7 @@ function combine(previous: RunOutcome, next: LoopOutcome): RunOutcome {
     path: [...(previous.path ?? []), ...next.transitions],
     outdated: previous.outdated,
     refuted: previous.refuted,
+    handedOver: previous.handedOver,
     goalState: next.final?.state,
     evidence: next.evidence,
     doubtful: next.doubtful,

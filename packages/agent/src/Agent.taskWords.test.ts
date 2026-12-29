@@ -27,6 +27,7 @@ async function learnThenRepeat(task: string, step: Wanted) {
     second: second.done,
     success: second.result.success,
     asked: asked.length,
+    notKept: first.result.metrics.repeat.notKept,
   };
 }
 
@@ -50,6 +51,7 @@ describe("a repeat", () => {
   ])("types again what the task gives in another form: %s", async (task, step, sent) => {
     const run = await learnThenRepeat(task, step);
     expect(run).toEqual({ first: [sent], second: [sent], success: true, asked: 0 });
+    expect(run.notKept).toBeUndefined();
   });
 
   it.each<[string, string, Wanted]>([
@@ -65,5 +67,6 @@ describe("a repeat", () => {
     const run = await learnThenRepeat(`Send a gift card with ${what}`, step);
     expect(run.first).toHaveLength(1);
     expect(run).toMatchObject({ second: [], success: false, asked: 0 });
+    expect(run.notKept).toBe("it typed something a repeat must not type");
   });
 });

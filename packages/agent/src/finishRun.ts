@@ -44,7 +44,7 @@ export async function finishRun(outcome: RunOutcome, ctx: FinishContext): Promis
       ctx.store.recordGoalRun(ctx.goal, { steps: outcome.steps, durationMs }),
     );
   }
-  await guarded(ctx.logger, () => updateRoutes(outcome, ctx));
+  const notKept = await guarded(ctx.logger, () => updateRoutes(outcome, ctx));
   await guarded(ctx.logger, () => keepAddresses(ctx));
   const metrics: RunMetrics = {
     steps: outcome.steps,
@@ -59,6 +59,7 @@ export async function finishRun(outcome: RunOutcome, ctx: FinishContext): Promis
     byRung,
     stepMs: [...ctx.clock.laps],
     phaseMs: { ...ctx.clock.phases },
+    repeat: { stopped: outcome.handedOver, notKept },
   };
   return { ...outcome, recoveries: outcome.recoveries ?? 0, metrics };
 }
@@ -66,17 +67,21 @@ export async function finishRun(outcome: RunOutcome, ctx: FinishContext): Promis
 /**
  * What may be replayed next time: the steps of a run whose success nothing speaks against. A known
  * route this run had to depart from is dropped as soon as the goal was reached another way, one that
- * did not prove the goal at once.
+ * did not prove the goal at once. Returns why nothing is kept, when there was something to learn.
  */
-async function updateRoutes(outcome: RunOutcome, ctx: FinishContext): Promise<void> {
+async function updateRoutes(outcome: RunOutcome, ctx: FinishContext): Promise<string | undefined> {
   for (const route of outcome.refuted ?? []) await ctx.store.forgetGoalRoute(ctx.goal, route);
-  if (!outcome.success || !outcome.path) return;
+  if (!outcome.success) return "the goal was not reached";
+  if (!outcome.path) return undefined;
   for (const route of outcome.outdated ?? []) await ctx.store.forgetGoalRoute(ctx.goal, route);
-  if (outcome.doubtful || ctx.gap.open) return;
+  if (outcome.doubtful) return "the end stayed in doubt";
+  if (ctx.gap.open) return "it did a step no repeat can do";
   const urlOf = (state: StateFingerprint) => ctx.urls.urlOf(state);
   const { evidence = [], goalState } = outcome;
   const route = goalRoute(outcome.path, { evidence, goalState, urlOf });
-  if (route) await ctx.store.recordGoalRoute(ctx.goal, route);
+  if (!route) return "it typed something a repeat must not type";
+  await ctx.store.recordGoalRoute(ctx.goal, route);
+  return undefined;
 }
 
 /** The basis of shortcuts: a later run may go straight to a page it knows. */

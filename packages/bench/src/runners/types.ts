@@ -12,6 +12,8 @@ export type AgentOutcome = {
   rungs?: Record<string, number>;
   /** What the run waited for, in ms per phase (desirepath only). */
   phaseMs?: Record<string, number>;
+  /** Why it could not simply repeat, and why nothing was learned (desirepath only). */
+  repeat?: { stopped?: string | undefined; notKept?: string | undefined };
   reason: string;
   /** Goal start to finish; browser launch and the first page load are excluded. */
   wallMs: number;

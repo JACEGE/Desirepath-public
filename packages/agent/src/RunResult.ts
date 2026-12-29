@@ -29,6 +29,8 @@ export type RunMetrics = {
   stepMs: number[];
   /** What the run waited for, in ms per phase; a little time belongs to none. */
   phaseMs: StepClock["phases"];
+  /** `stopped` = why what was learned before did not carry this run to its end; `notKept` = why nothing was learned. */
+  repeat: { stopped?: string | undefined; notKept?: string | undefined };
 };
 
 /** A finished run before metrics are attached (StepLoop / RunOrchestrator output). */
@@ -41,6 +43,8 @@ export type RunOutcome = {
   transitions: Transition[];
   /** Why the run stopped, e.g. "goal reached", "max steps", "no decision: ...". */
   reason: string;
+  /** Why a repeat had to hand over to the model. */
+  handedOver?: string | undefined;
   /** Recovery attempts made (back to a known good state, then retry); absent = none. */
   recoveries?: number;
   /** The page the run ended on. */

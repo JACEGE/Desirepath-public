@@ -118,6 +118,8 @@ describe("Agent replay (rung 1)", () => {
     const deps = scriptedDeps([{ role: "button", name: "Continue" }], "Log out");
     const second = await new Agent(page, config, { ...deps, store }).run("log in");
     expect(second.success).toBe(true);
+    expect(first.metrics.repeat.notKept).toBeUndefined();
+    expect(second.metrics.repeat.stopped).toMatch(/^no known route/);
     expect(second.transitions.map((t) => t.decidedBy)).toEqual(["graph", "graph", "graph", "llm"]);
     const clicks = await page.evaluate<string[]>("window.__clicks");
     expect(clicks).toEqual(["Sign in", "Continue"]);
