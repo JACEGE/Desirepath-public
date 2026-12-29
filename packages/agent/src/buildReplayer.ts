@@ -1,6 +1,6 @@
 import type { Page } from "playwright";
 import { silentLogger } from "@desirepath/decision";
-import { RoutePlanner } from "@desirepath/memory";
+import { RoutePlanner, type StateUrl, shortcutsIn } from "@desirepath/memory";
 import type { AgentDeps } from "./AgentDeps.js";
 import type { AgentConfig } from "./config.js";
 import { buildPerceiver } from "./buildPerceiver.js";
@@ -29,11 +29,14 @@ export function buildReplayer(args: {
   collect: RunCollectors;
   /** The goal as the user wrote it. */
   task: string;
+  /** Where the pages of earlier runs are. */
+  known: readonly StateUrl[];
 }): Replayer {
   const { page, config, deps, store, collect } = args;
   const logger = deps.logger ?? silentLogger;
   const perceiver = buildPerceiver(config, deps);
   const graph = store.loadGraph();
+  const places = config.shortcuts.enabled ? args.known : [];
   const maxQuietMs = Math.min(config.settle.maxQuietMs, REPLAY_MAX_QUIET_MS);
   const settling = { ...config, settle: { ...config.settle, maxQuietMs } };
   const actor = buildStepActor(page, settling, { logger, ...collect });
@@ -59,7 +62,7 @@ export function buildReplayer(args: {
   });
   return new Replayer({
     graph,
-    planner: new RoutePlanner(graph),
+    planner: new RoutePlanner(graph, {}, shortcutsIn(graph, places, config.shortcuts)),
     store,
     observer,
     runner: new EdgeRunner({

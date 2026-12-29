@@ -1,6 +1,6 @@
 import type { DecidedBy, StateFingerprint } from "@desirepath/core";
 import type { Logger } from "@desirepath/decision";
-import { deriveShortcuts, dropAmbiguousUrls, goalRoute } from "@desirepath/memory";
+import { goalRoute } from "@desirepath/memory";
 import type { AgentConfig } from "./config.js";
 import type { RunMetrics, RunOutcome, RunResult } from "./RunResult.js";
 import type { StepClock } from "./StepClock.js";
@@ -30,7 +30,7 @@ export function countByRung(outcome: Pick<RunOutcome, "transitions">): Record<De
 
 /**
  * Post-run bookkeeping that never fails the run: metrics (saved steps/time vs the learning run),
- * remembering what a model-driven successful run cost, and persisting URL shortcuts.
+ * remembering what a model-driven successful run cost, and where the pages of this run are.
  */
 export async function finishRun(outcome: RunOutcome, ctx: FinishContext): Promise<RunResult> {
   const durationMs = Math.round(performance.now() - ctx.startedAt);
@@ -45,7 +45,7 @@ export async function finishRun(outcome: RunOutcome, ctx: FinishContext): Promis
     );
   }
   await guarded(ctx.logger, () => updateRoutes(outcome, ctx));
-  await guarded(ctx.logger, () => persistShortcuts(ctx));
+  await guarded(ctx.logger, () => keepAddresses(ctx));
   const metrics: RunMetrics = {
     steps: outcome.steps,
     replayedSteps: byRung.graph,
@@ -79,16 +79,10 @@ async function updateRoutes(outcome: RunOutcome, ctx: FinishContext): Promise<vo
   if (route) await ctx.store.recordGoalRoute(ctx.goal, route);
 }
 
-/** Stores this run's state URLs and derives goto edges from every known state to every stable-URL state. */
-async function persistShortcuts(ctx: FinishContext): Promise<void> {
-  const { store, config } = ctx;
+/** The basis of shortcuts: a later run may go straight to a page it knows. */
+async function keepAddresses({ store, config, urls }: FinishContext): Promise<void> {
   if (!config.shortcuts.enabled) return;
-  for (const entry of ctx.urls.entries()) await store.recordStateUrl(entry);
-  const shortcuts = deriveShortcuts(store.loadGraph(), dropAmbiguousUrls(await store.stateUrls()), {
-    gotoDurationMs: config.shortcuts.gotoDurationMs,
-    successRate: config.shortcuts.successRate,
-  });
-  for (const edge of shortcuts) await store.upsertTransition(edge);
+  for (const entry of urls.entries()) await store.recordStateUrl(entry);
 }
 
 async function guarded<T>(logger: Logger, work: () => Promise<T>): Promise<T | undefined> {

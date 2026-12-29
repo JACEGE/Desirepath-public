@@ -1,5 +1,5 @@
-import { transitionKey, type StateFingerprint, type Transition } from "@desirepath/core";
-import { type NavigationGraph } from "../graph/NavigationGraph.js";
+import type { StateFingerprint, Transition } from "@desirepath/core";
+import type { NavigationGraph } from "../graph/NavigationGraph.js";
 import { stateKey } from "../graph/stateKey.js";
 
 /** A state together with the URL it was reached at (known to the caller, not part of the fingerprint). */
@@ -83,43 +83,37 @@ export function dropAmbiguousUrls(urls: readonly StateUrl[]): StateUrl[] {
 }
 
 /**
- * Pure: derives `goto` edges to every state whose URL is stable, from every
- * other state of the same origin in the graph. Edges already present are
- * skipped. The caller upserts the result (graph and/or store).
+ * Gives the `goto` edges that leave a state: to every other known state of its origin whose URL is stable. A
+ * goto costs the same from everywhere, so a way never gets shorter by taking one later than at its start.
+ * None leaves a page that was not in the graph: what the task means there may be something else.
  */
-export function deriveShortcuts(
-  graph: NavigationGraph,
+export function shortcutsIn(
+  graph: Pick<NavigationGraph, "allStates">,
   urls: readonly StateUrl[],
   opts: ShortcutOptions = {},
-): Transition[] {
+): (from: StateFingerprint) => Transition[] {
   const {
     gotoDurationMs = DEFAULT_GOTO_DURATION_MS,
     successRate = DEFAULT_SHORTCUT_SUCCESS_RATE,
     now = new Date(),
   } = opts;
-  const out: Transition[] = [];
-  const seen = new Set<string>();
-  const states = graph.allStates();
-  for (const { state: to, url } of urls) {
-    if (!isStableUrl(url)) continue;
-    for (const from of states) {
-      if (from.origin !== to.origin || stateKey(from) === stateKey(to)) continue;
-      const t: Transition = {
-        from,
-        goal: "goto",
-        action: { kind: "goto", url },
-        to,
-        sideEffect: false,
-        requires: false,
-        cost: { medianDurationMs: gotoDurationMs, successRate },
-        stats: { hits: 0, failures: 0, lastSeen: now.toISOString() },
-        decidedBy: "graph",
-      };
-      const key = transitionKey(t);
-      if (seen.has(key) || graph.get(key)) continue;
-      seen.add(key);
-      out.push(t);
-    }
-  }
-  return out;
+  const known = new Set(graph.allStates().map(stateKey));
+  const stable = dropAmbiguousUrls(urls).filter(({ url }) => isStableUrl(url));
+  return (from) => {
+    if (!known.has(stateKey(from))) return [];
+    const others = stable.filter(
+      ({ state }) => state.origin === from.origin && stateKey(state) !== stateKey(from),
+    );
+    return others.map(({ state, url }) => ({
+      from,
+      goal: "goto",
+      action: { kind: "goto", url },
+      to: state,
+      sideEffect: false,
+      requires: false,
+      cost: { medianDurationMs: gotoDurationMs, successRate },
+      stats: { hits: 0, failures: 0, lastSeen: now.toISOString() },
+      decidedBy: "graph",
+    }));
+  };
 }

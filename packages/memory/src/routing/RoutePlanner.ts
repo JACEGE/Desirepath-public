@@ -1,9 +1,10 @@
-import type {
-  Goal,
-  Route,
-  RoutePlanner as RoutePlannerPort,
-  StateFingerprint,
-  Transition,
+import {
+  type Goal,
+  type Route,
+  type RoutePlanner as RoutePlannerPort,
+  type StateFingerprint,
+  type Transition,
+  transitionKey,
 } from "@desirepath/core";
 import type { GoalRoute, NavigationGraph } from "../graph/NavigationGraph.js";
 import { stateKey } from "../graph/stateKey.js";
@@ -33,6 +34,8 @@ export class RoutePlanner implements RoutePlannerPort {
   constructor(
     private readonly graph: NavigationGraph,
     private readonly costOptions: CostOptions = {},
+    /** Ways nobody has walked yet: see shortcutsIn. */
+    private readonly shortcuts: (from: StateFingerprint) => Transition[] = () => [],
   ) {}
 
   async plan(from: StateFingerprint, goal: Goal): Promise<PlannedRoute | null> {
@@ -70,7 +73,7 @@ export class RoutePlanner implements RoutePlannerPort {
       if (done.has(key)) continue;
       done.add(key);
       if (key === end) return { from, to, steps: pathTo(end, prev), expectedCostMs: top.priority };
-      for (const edge of this.graph.outgoing(top.value).filter(usable)) {
+      for (const edge of this.leaving(top.value, key === start).filter(usable)) {
         const next = stateKey(edge.to);
         const cost = top.priority + edgeCost(edge.cost, this.costOptions);
         if (cost < (dist.get(next) ?? Infinity)) {
@@ -81,6 +84,13 @@ export class RoutePlanner implements RoutePlannerPort {
       }
     }
     return null;
+  }
+
+  private leaving(state: StateFingerprint, isStart: boolean): Transition[] {
+    const walked = this.graph.outgoing(state);
+    if (!isStart) return walked;
+    const isNew = (edge: Transition) => this.graph.get(transitionKey(edge)) === undefined;
+    return [...walked, ...this.shortcuts(state).filter(isNew)];
   }
 
   /** The shortest way to the first step that matters, then the recorded rest. */

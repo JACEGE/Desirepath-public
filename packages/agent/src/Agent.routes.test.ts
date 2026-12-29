@@ -140,6 +140,8 @@ describe("M5 goto shortcuts (spa-tabs hash routes)", () => {
       "open orders",
     );
     expect(first.metrics.steps).toBe(3);
+    const stored = store.loadGraph().allTransitions();
+    expect(stored.map((t) => t.action.kind)).toEqual(["click", "click", "click"]);
 
     const page = await open("spa-tabs.html");
     const second = await new Agent(page, shortcuts, { ...throwingDeps(), store }).run(
@@ -148,7 +150,7 @@ describe("M5 goto shortcuts (spa-tabs hash routes)", () => {
     expect(names(second)).toEqual(["goto #/orders"]);
     expect(second).toMatchObject({ success: true, steps: 1, llmCalls: 0 });
     expect(await page.getByRole("button", { name: "Track order" }).isVisible()).toBe(true);
-    // the measured goto replaces the prior: its stats now include the replay
+    // the goto that was taken is in the graph now, with what came of it
     const home = first.transitions[0]?.from ?? fail();
     const goto = (await store.outgoing(home)).find(
       (t) => t.action.kind === "goto" && t.action.url.endsWith("#/orders"),

@@ -1,4 +1,7 @@
-import { transitionKey } from "@desirepath/core";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { toGoal, transitionKey } from "@desirepath/core";
 import { describe, expect, it } from "vitest";
 import { edge, fp } from "../testing/builders.js";
 import { LiteralValueError } from "./placeholders.js";
@@ -92,6 +95,29 @@ describe("SqliteGraphStore", () => {
     expect(g.get(transitionKey(t))?.cost.medianDurationMs).toBe(200);
     await store.forgetGoalRoute("login", route);
     expect(store.loadGraph().goalRoutes("login")).toEqual([other]);
+  });
+});
+
+describe("a file from before shortcuts were computed", () => {
+  it("loses those nobody ever took", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "desirepath-store-"));
+    const path = join(dir, "graph.db");
+    const goto = (to: string, hits: number) => ({
+      ...edge("home", to),
+      goal: toGoal("goto"),
+      action: { kind: "goto" as const, url: `http://shop.test/${to}` },
+      stats: { hits, failures: 0, lastSeen: "2026-12-11T00:00:00.000Z" },
+    });
+    const before = new SqliteGraphStore(path);
+    for (const t of [goto("cart", 0), goto("orders", 1), edge("home", "cart")]) {
+      await before.upsertTransition(t);
+    }
+    before.close();
+    const after = new SqliteGraphStore(path);
+    const left = await after.outgoing(fp("home"));
+    expect(left.map((t) => `${t.action.kind} ${t.to.hash}`)).toEqual(["goto orders", "click cart"]);
+    after.close();
+    rmSync(dir, { recursive: true });
   });
 });
 

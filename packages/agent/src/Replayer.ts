@@ -228,15 +228,21 @@ export class Replayer {
       stats: { hits: 1, failures: 0, lastSeen: new Date().toISOString() },
       decidedBy: "graph",
     };
-    this.o.graph.upsert(observed);
     run.done.push(observed);
-    await this.o.store.upsertTransition(observed).catch((error: unknown) => {
+    await this.add(observed);
+  }
+
+  private async add(edge: Transition): Promise<void> {
+    this.o.graph.upsert(edge);
+    await this.o.store.upsertTransition(edge).catch((error: unknown) => {
       this.o.logger.warn("could not store observed edge", { error: String(error) });
     });
   }
 
+  /** A shortcut nobody took before is not in the graph yet. */
   private async record(edge: Transition, outcome: { ok: boolean; durationMs: number }) {
     const key = transitionKey(edge);
+    if (!this.o.graph.get(key)) await this.add(edge);
     this.o.graph.recordOutcome(key, outcome);
     await this.o.store.recordOutcome(key, outcome).catch((error: unknown) => {
       this.o.logger.warn("could not record replay outcome", { error: String(error) });

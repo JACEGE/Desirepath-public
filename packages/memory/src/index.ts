@@ -21,7 +21,7 @@ export { goalRoute } from "./routing/goalRoute.js";
 export {
   type ShortcutOptions,
   type StateUrl,
-  deriveShortcuts,
   dropAmbiguousUrls,
+  shortcutsIn,
   isStableUrl,
 } from "./routing/shortcuts.js";

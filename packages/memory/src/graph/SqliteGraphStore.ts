@@ -17,6 +17,10 @@ import { migrate } from "./migrate.js";
 import type { StateUrl } from "../routing/shortcuts.js";
 import { type GoalRun, readGoalRun, readStateUrls, saveGoalRun, saveStateUrl } from "./sidecars.js";
 
+/** Until 2026-12-29 a goto edge was stored from every state to every address: 32,760 for 60 goals. */
+const DROP_UNUSED_SHORTCUTS =
+  "DELETE FROM transitions WHERE goal = 'goto' AND hits = 0 AND failures = 0";
+
 /** SQLite-backed GraphStore. Pass ":memory:" for tests. */
 export class SqliteGraphStore implements GraphStore {
   private readonly db: Database.Database;
@@ -26,6 +30,7 @@ export class SqliteGraphStore implements GraphStore {
     try {
       migrate(this.db);
       this.db.pragma("journal_mode = WAL");
+      this.db.exec(DROP_UNUSED_SHORTCUTS);
     } catch (error) {
       this.db.close();
       throw error;

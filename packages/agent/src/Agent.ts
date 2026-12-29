@@ -56,12 +56,13 @@ export class Agent {
     const deps = privacy.deps(this.deps);
     const store = privacy.store(this.store);
     const { variables } = config;
+    const known = await store.stateUrls();
     const collect = createCollectors({ page, confirm: deps.confirm, logger, variables });
     const { urls, clock, gap } = collect;
     const wiring = { page, config, deps, store, goal, task: goalText, collect };
     const orchestrator = new RunOrchestrator({
       logger,
-      replayer: buildReplayer({ page, config, deps, store, collect, task: goalText }),
+      replayer: buildReplayer({ page, config, deps, store, collect, task: goalText, known }),
       loop: (g, s, start, attempt) =>
         buildLoop({ ...wiring, escalated: attempt > 0 }).run(g, s, start),
       recovery: buildRecovery({ page, config, deps, store, collect }),

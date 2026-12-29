@@ -43,8 +43,11 @@ Replay also resolves a stored target by role + fingerprint-normalized name when 
 ## 2. goto shortcuts
 
 - `StateObserver` logs the first stable URL (`isStableUrl`) per observed state (`StateUrlLog`). After each run
-  (`finishRun`) these are persisted in the new SQLite table `state_urls` (first sighting wins), then
-  `deriveShortcuts` upserts `goto` edges from every known state of the same origin to every stable-URL state.
+  (`finishRun`) these are persisted in the new SQLite table `state_urls` (first sighting wins). When a repeat looks for its
+  way, `shortcutsIn` gives the `goto` edges from the page it is on to every stable-URL state of the same origin. Only the
+  one that is taken is stored, with what came of it.
+- **None leaves a page the graph does not know.** "Archive the newest message" on an inbox that changed must not jump to the
+  message of the last time. With shortcuts from there one more shop test would have been solved; the planner does it instead.
 - **Hash-only URLs count as stable** (`#/orders`): on an SPA the hash is the route and a goto is a same-document
   navigation. Hashes with volatile `key=value` params (token, ...) stay unstable.
 - **Ambiguous URLs are dropped** (`dropAmbiguousUrls`): a URL seen for more than one state (login form and the
@@ -54,7 +57,9 @@ Replay also resolves a stored target by role + fingerprint-normalized name when 
   measured duration and success rate take over, and a goto that lands in the wrong state is a normal deviation
   (failure counted, re-plan). With the default prior, short click routes win; the browser test lowers the prior to show
   a 3-click route replaced by one goto.
-- Scale: S states x U URLs edges; fine for the intended graph sizes, prune later if needed.
+- Scale (2026-12-29): until then an edge was stored from every state to every address. 30 goals on one site gave 8,280
+  edges and 0.23 s of loading and saving in every run, 60 goals 32,760 edges and 0.8 s. Now it is 0.01 s for either. Unused edges of
+  older files are deleted when the file is opened.
 
 ## 3. Adaptive settle
 

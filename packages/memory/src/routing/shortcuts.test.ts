@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NavigationGraph } from "../graph/NavigationGraph.js";
 import { edge, fp } from "../testing/builders.js";
 import { RoutePlanner } from "./RoutePlanner.js";
-import { deriveShortcuts, dropAmbiguousUrls, isStableUrl } from "./shortcuts.js";
+import { isStableUrl, shortcutsIn } from "./shortcuts.js";
 
 describe("isStableUrl", () => {
   it.each([
@@ -29,45 +29,47 @@ describe("isStableUrl", () => {
   ])("rejects %s", (u) => expect(isStableUrl(u)).toBe(false));
 });
 
-describe("deriveShortcuts", () => {
-  const g = new NavigationGraph();
-  g.upsert(edge("home", "products"));
-  g.upsert(edge("products", "detail"));
-  g.upsert(edge("other", "elsewhere"));
-  g.set(
-    { ...edge("x", "y"), from: fp("x", "http://other.test"), to: fp("y", "http://other.test") },
-    [],
-  );
+describe("shortcutsIn", () => {
+  const PRODUCTS = { state: fp("products"), url: "http://shop.test/products" };
+  const DETAIL = { state: fp("detail"), url: "http://shop.test/p/1" };
+  const slow = (from: string, to: string) => {
+    const step = edge(from, to);
+    return { ...step, cost: { ...step.cost, medianDurationMs: 4000 } };
+  };
+  const shop = () => {
+    const graph = new NavigationGraph();
+    graph.set(slow("home", "products"), []);
+    graph.set(slow("products", "detail"), []);
+    return graph;
+  };
 
-  it("adds goto edges from every same-origin state to stable URLs only", () => {
-    const out = deriveShortcuts(g, [
-      { state: fp("products"), url: "http://shop.test/products" },
-      { state: fp("detail"), url: "http://shop.test/p?token=abc" },
+  it("lead to every other state of the origin whose address is stable and its own", () => {
+    const leaving = shortcutsIn(shop(), [
+      PRODUCTS,
+      { state: fp("home"), url: "http://shop.test/" },
+      { state: fp("secret"), url: "http://shop.test/p?token=abc" },
+      { state: fp("y", "http://other.test"), url: "http://other.test/y" },
+      { state: fp("sign-in"), url: "http://shop.test/account" },
+      { state: fp("account"), url: "http://shop.test/account" },
     ]);
-    const sources = out.map((t) => t.from.hash).sort();
-    expect(sources).toEqual(["detail", "elsewhere", "home", "other"]);
-    expect(out.every((t) => t.to.hash === "products" && t.action.kind === "goto")).toBe(true);
-    expect(out.every((t) => t.from.origin === "http://shop.test")).toBe(true);
+    expect(leaving(fp("home"))).toMatchObject([
+      { from: fp("home"), to: fp("products"), action: { kind: "goto", url: PRODUCTS.url } },
+    ]);
   });
 
-  it("lets the planner use them and skips existing edges", () => {
-    const shortcuts = deriveShortcuts(g, [{ state: fp("detail"), url: "http://shop.test/p/1" }]);
-    const g2 = new NavigationGraph();
-    for (const t of g.allTransitions())
-      g2.set({ ...t, cost: { ...t.cost, medianDurationMs: 9000 } }, []);
-    for (const t of shortcuts) g2.upsert(t);
-    const route = new RoutePlanner(g2).planTo(fp("home"), fp("detail"));
-    expect(route?.steps).toHaveLength(1);
-    expect(route?.steps[0]?.action.kind).toBe("goto");
-    expect(deriveShortcuts(g2, [{ state: fp("detail"), url: "http://shop.test/p/1" }])).toEqual([]);
+  it("do not leave a page nobody knows", () => {
+    expect(shortcutsIn(shop(), [PRODUCTS])(fp("news"))).toEqual([]);
   });
-});
 
-describe("dropAmbiguousUrls", () => {
-  it("drops URLs shared by several states (login form and dashboard on one page)", () => {
-    const a = { state: fp("a"), url: "http://shop.test/login" };
-    const b = { state: fp("b"), url: "http://shop.test/login" };
-    const c = { state: fp("c"), url: "http://shop.test/orders" };
-    expect(dropAmbiguousUrls([a, b, c])).toEqual([c]);
+  it("are used where they are cheaper, but not in place of one that was tried", () => {
+    const graph = shop();
+    const planner = () => new RoutePlanner(graph, {}, shortcutsIn(graph, [DETAIL]));
+    const [direct, ...more] = planner().planTo(fp("home"), fp("detail"))?.steps ?? [];
+    expect(direct?.action).toEqual({ kind: "goto", url: DETAIL.url });
+    expect(more).toEqual([]);
+    if (!direct) throw new Error("no way");
+    graph.set({ ...direct, cost: { medianDurationMs: 1500, successRate: 0.0001 } }, []);
+    const onFoot = planner().planTo(fp("home"), fp("detail"));
+    expect(onFoot?.steps.map((step) => step.action.kind)).toEqual(["click", "click"]);
   });
 });
