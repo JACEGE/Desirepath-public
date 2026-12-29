@@ -26,7 +26,7 @@ async function open(query: string, { field = PASSWORD, value = SECRET, ...more }
   const start = new StartPage(page);
   await start.remember();
   const secrets = new SecretAddresses(start, logger);
-  const executor = new Executor(page, undefined, undefined, secrets);
+  const executor = new Executor(page, undefined, start, secrets);
   const act = (step: ExecStep, signal = new AbortController().signal) =>
     executor.execute(step, { signal, timeoutMs: more.timeoutMs ?? 5000 });
   await page.goto(`${h.server.baseUrl}/late-sign-in.html?${query}`);

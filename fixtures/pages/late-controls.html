@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Late controls</title>
+  </head>
+  <body>
+    <h1>Late controls</h1>
+    <button type="button" id="button">Button</button>
+    <div role="button" tabindex="0" id="box"><span>Box</span></div>
+    <a href="#" id="nowhere">Link that leads nowhere</a>
+    <p id="around"><button type="button" id="inside">Heard around it</button></p>
+    <late-button id="component"></late-button>
+    <form id="form"><button>Send</button></form>
+    <a href="#more" id="anchor">Jump to more</a>
+    <a href="harbour-start.html" id="leaving">Leave</a>
+    <label id="label"><input type="checkbox" id="tick" /> Tick</label>
+    <details id="more">
+      <summary>More</summary>
+      <p>Nothing more</p>
+    </details>
+    <script>
+      // "?late=" tells how many ms after the page has loaded a script takes over what needs one; without it, never.
+      // "?heard" listens at the document from the start, "?marked" marks the button as a framework does.
+      // window.__used tells what was used.
+      const byId = (id) => document.getElementById(id);
+      const used = (window.__used = []);
+      const asks = new URLSearchParams(location.search);
+      const use = (name) => (event) => {
+        event.preventDefault();
+        used.push(name);
+      };
+      customElements.define(
+        "late-button",
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({ mode: "open" }).innerHTML =
+              "<button type='button'>Component</button>";
+          }
+        },
+      );
+      const takeOver = () => {
+        for (const id of ["button", "box", "nowhere", "around"])
+          byId(id).addEventListener("click", use(id));
+        byId("component").shadowRoot.firstChild.addEventListener("click", use("component"));
+      };
+      if (asks.has("late"))
+        addEventListener("load", () => setTimeout(takeOver, Number(asks.get("late"))));
+      if (asks.has("heard"))
+        document.addEventListener("click", ({ target }) => used.push(target.id));
+      if (asks.has("marked")) byId("button").__props = {};
+    </script>
+  </body>
+</html>

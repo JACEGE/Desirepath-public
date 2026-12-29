@@ -2,7 +2,7 @@ import type { Page } from "playwright";
 import { ENTER_FRAME } from "@desirepath/perception";
 import { type Limits, withLimits } from "./abort.js";
 import { ActionError } from "./ActionError.js";
-import { awaitTakenForm } from "./awaitTakenForm.js";
+import { awaitTaken } from "./awaitTaken.js";
 import { chooseOption } from "./chooseOption.js";
 import { clickFast, revealForInput } from "./fastClick.js";
 import { fillField } from "./fillField.js";
@@ -40,7 +40,7 @@ export class Executor {
     /** Hides variable values in what the page says about a failure. */
     private readonly mask = new ValueMask({}),
     /** Keeps the back button within the run. */
-    private readonly start?: Pick<StartPage, "refusal">,
+    private readonly start?: Pick<StartPage, "refusal" | "session">,
     private readonly secrets?: SecretAddresses,
   ) {}
 
@@ -97,9 +97,9 @@ export class Executor {
 
   private async whenTaken(step: ElementStep, limits: Limits): Promise<Target> {
     const found = await resolveTarget(this.page, step, limits);
-    const session = this.secrets?.session;
+    const session = this.start?.session;
     if (!session) return found;
-    const waited = await awaitTakenForm(session, { ...found, kind: step.kind }, limits);
+    const waited = await awaitTaken(session, { ...found, kind: step.kind }, limits);
     if (waited === 0) return found;
     const left = { ...limits, timeoutMs: limits.timeoutMs - waited };
     return resolveTarget(this.page, step, left);

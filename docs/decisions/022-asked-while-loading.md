@@ -50,5 +50,7 @@ A question that turns out wrong is paid for: about $0.0004, at most once per pha
 
 ## Not known
 
+A link counts as plain by its address alone. If a late script turns it into something else, it is followed all the same.
+
 How many real pages load for longer than 150 ms after their content is there, and on how many of them the content stays the
 same. The time log of the next benchmark tells how long pages settle.

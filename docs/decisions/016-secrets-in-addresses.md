@@ -20,7 +20,7 @@ moment later, a frame, a shadow root, or an address the page writes itself. Afte
 
 A secret of fewer than 6 characters only counts under the name of its field: a card code 123 does not touch `?page=123`.
 
-**Wait before pressing** (`awaitTakenForm.ts`). With the password taken out nobody is signed in either. So a click on the button
+**Wait before pressing** (`awaitTaken.ts`). With the password taken out nobody is signed in either. So a click on the button
 that sends such a form, or Enter in it, waits until the page has taken the form: somebody listens to the button, the form or what
 is around it, or a script has marked one of them as its own, as React does once it runs a page. That somebody listens at the
 whole document says nothing: counters and trackers do, too. It takes 1.5 s at most, and a third of the step's time at most. Then
