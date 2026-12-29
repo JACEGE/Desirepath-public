@@ -11,7 +11,7 @@ import { ScriptStep, type ScriptStepParts } from "./ScriptStep.js";
 
 const MAX_READ = 3_000;
 
-export type ScriptRunArgs = {
+type ScriptRunArgs = {
   goal: Goal;
   lines: readonly ScriptLine[];
   observation: Observation;

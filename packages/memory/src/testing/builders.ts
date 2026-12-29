@@ -10,14 +10,14 @@ export function fp(name: string, origin = "http://shop.test"): StateFingerprint 
   return { version: FINGERPRINT_VERSION, origin, hash: name };
 }
 
-export function click(name: string): Action {
+function click(name: string): Action {
   return {
     kind: "click",
     target: { role: "link", name, locator: `getByRole('link',{name:'${name}'})` },
   };
 }
 
-export type EdgeOpts = Partial<
+type EdgeOpts = Partial<
   Pick<Transition, "sideEffect" | "requires" | "goal" | "action" | "decidedBy">
 > & { ms?: number; rate?: number; hits?: number };
 

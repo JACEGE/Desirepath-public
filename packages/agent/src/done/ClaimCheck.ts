@@ -21,7 +21,7 @@ import type { Shown } from "./shown.js";
 /** Claims without proof before the run ends, however much it does in between. */
 const MAX_CLAIMS = 3;
 
-export type Claim = {
+type Claim = {
   proof: readonly DoneProof[];
   /** The page the planner judged, and the page as it is now. */
   judged: Observation;
@@ -29,7 +29,7 @@ export type Claim = {
   history: Pick<RunHistory, "recent" | "all" | "hasLeft">;
 };
 
-export type ClaimVerdict =
+type ClaimVerdict =
   /** `evidence`: what a replay has to find again on the final page. */
   | { kind: "proved"; evidence: string[] }
   /** Proved, but odd enough that it must not be replayed. */

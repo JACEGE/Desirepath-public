@@ -15,18 +15,18 @@ import { DEFAULT_SETTLE, type SettleOptions, waitForSettle } from "./settle.js";
 /** `why` = the reason in words a model may read; `error` may quote what was typed. */
 export type Failure = { ok: false; error: string; why?: string | undefined };
 
-export type ActOutcome =
+type ActOutcome =
   /** `busy` = the page still says that it is at work on it. */
   { ok: true; durationMs: number; sideEffect: boolean; busy?: boolean } | Failure;
 
-export type ActTimeouts = { actionMs: number; settleMs: number };
+type ActTimeouts = { actionMs: number; settleMs: number };
 
 const FORM_STATE_ROLES = new Set(["checkbox", "radio", "switch"]);
 
 /**
  * Whether the action changes page state that the fingerprint cannot see: typing, selecting and
  * toggling inputs. Such steps are self-loops in the graph; flagging them keeps loop erasure from
- * dropping them (PLAN: "form fill" counts as a side effect).
+ * dropping them.
  */
 export function changesFormState(exec: ExecStep, role: Candidate["role"]): boolean {
   if (exec.kind === "fill" || exec.kind === "select" || exec.kind === "press") return true;

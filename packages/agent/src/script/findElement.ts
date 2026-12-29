@@ -6,7 +6,7 @@ import type { ValueMask } from "./ValueMask.js";
 const SHOWN_MATCHES = 5;
 const SHOWN_TEXT = 60;
 
-export type ValueOf = (text: ScriptText) => string;
+type ValueOf = (text: ScriptText) => string;
 
 function onElement(scope: Page | FrameLocator | Locator): Locator {
   if ("filter" in scope) return scope;

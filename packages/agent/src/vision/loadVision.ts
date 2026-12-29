@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import type { Logger } from "@desirepath/decision";
 import type { VisionPerceiver } from "@desirepath/vision";
 
-export type LoadVisionOptions = {
+type LoadVisionOptions = {
   /** ONNX model path; default: $DESIREPATH_UIDETR_MODEL or ~/.cache/desirepath/models/ui-detr-1-576.onnx. */
   modelPath?: string;
   logger: Logger;

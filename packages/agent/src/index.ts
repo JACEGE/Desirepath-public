@@ -6,7 +6,6 @@ export {
   type AgentConfig,
   type AgentConfigInput,
 } from "./config.js";
-export { NotImplementedError } from "./errors.js";
 export { Executor, type ExecResult, type ExecStep } from "./Executor.js";
 export { DatasetRecorder, type DatasetOptions } from "./DatasetRecorder.js";
 export { irreversibleReason, type ConfirmFn } from "./irreversible.js";

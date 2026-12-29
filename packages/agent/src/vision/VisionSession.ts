@@ -10,7 +10,7 @@ import { TextScan } from "./TextScan.js";
 /** One vision capture: numbered candidates, the set-of-marks screenshot, and the raw pixels behind it. */
 export type VisionFrame = VisionCapture;
 
-export type VisionSessionOptions = {
+type VisionSessionOptions = {
   logger?: Logger;
   /** ONNX model path override (see loadVisionPerceiver). */
   modelPath?: string;

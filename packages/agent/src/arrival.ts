@@ -15,7 +15,7 @@ import type { Observation, StateObserver } from "./StateObserver.js";
 const PATIENCE_MS = 2000;
 const PAUSE_MS = 100;
 
-export type Expected = {
+type Expected = {
   before: Observation;
   edge: Transition;
   /** The state the step led to when it was recorded. */

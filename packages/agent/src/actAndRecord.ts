@@ -29,7 +29,7 @@ export type GatedStep = {
   label?: string;
 };
 
-export type Acted =
+type Acted =
   /** `busy` = without progress so far, but the page is still at work on it. */
   { ok: true; to: Observation; progress: boolean; busy: boolean } | Failure;
 

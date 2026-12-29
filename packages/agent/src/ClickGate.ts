@@ -9,7 +9,7 @@ import type { Contradictions } from "./steps/Contradictions.js";
  * or held back while what was done contradicts the task. */
 export type Verdict = "ok" | "denied" | "repeat" | "held";
 
-export type ClickGateOptions = {
+type ClickGateOptions = {
   /** Asked before an irreversible click; absent = every such click is denied. */
   confirm?: ConfirmFn;
   /** What speaks against the run so far. */

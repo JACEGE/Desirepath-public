@@ -61,7 +61,7 @@ function cutPattern(value: string): RegExp | undefined {
 }
 
 type Known = { name: string; value: string; cut: RegExp | undefined };
-export type Span = { start: number; end: number };
+type Span = { start: number; end: number };
 
 /**
  * Puts a variable's name in place of its value in every text that leaves the agent, also when the page

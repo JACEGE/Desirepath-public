@@ -28,7 +28,7 @@ const span = (s: Summary, digits = 0, scale = 1): string =>
 const label = (c: Cell): string => named(c.system, c.run);
 
 /** Markdown table for one task: one row per system and run. */
-export function taskTable(cells: readonly Cell[]): string {
+function taskTable(cells: readonly Cell[]): string {
   const rows = [...cells].sort(
     (a, b) => ORDER.indexOf(a.system) - ORDER.indexOf(b.system) || a.run - b.run,
   );
@@ -49,7 +49,7 @@ export function taskTable(cells: readonly Cell[]): string {
 }
 
 /** Pooled over all tasks: success n/N, median wall time and total cost per system and run. */
-export function overviewTable(records: readonly RunRecord[]): string {
+function overviewTable(records: readonly RunRecord[]): string {
   const rows: string[] = [];
   for (const system of ORDER) {
     for (const run of [1, 2] as const) {
@@ -74,7 +74,7 @@ export function overviewTable(records: readonly RunRecord[]): string {
 }
 
 /** Who found the docs target first: median ms / LLM calls until the checker first passed. */
-export function firstFoundTable(records: readonly RunRecord[]): string {
+function firstFoundTable(records: readonly RunRecord[]): string {
   const rows = ORDER.flatMap((system) => {
     const rs = records.filter(
       (r) => r.system === system && r.run === 1 && r.firstFoundMs !== undefined,
@@ -94,7 +94,7 @@ export function firstFoundTable(records: readonly RunRecord[]): string {
   );
 }
 
-export function failureList(cells: readonly Cell[]): string {
+function failureList(cells: readonly Cell[]): string {
   return cells
     .filter((c) => c.failures.length > 0)
     .map((c) => `- ${c.task} / ${label(c)}: ${c.failures.join("; ")}`)

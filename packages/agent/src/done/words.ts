@@ -15,7 +15,7 @@ export function contentWords(text: string): string[] {
 }
 
 /** Same word, or the same but for its ending ("start", "started"). */
-export function sameWord(a: string, b: string): boolean {
+function sameWord(a: string, b: string): boolean {
   if (a === b) return true;
   const shorter = Math.min(a.length, b.length);
   if (shorter < 4 || /\d/.test(a + b)) return false;

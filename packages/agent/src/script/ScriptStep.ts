@@ -27,12 +27,12 @@ export type ScriptStepParts = Omit<ActParts, "actor"> & {
   lineMs: number;
 };
 
-export type ScriptStepArgs = Pick<GatedStep, "goal" | "history" | "trace" | "stepNo"> & {
+type ScriptStepArgs = Pick<GatedStep, "goal" | "history" | "trace" | "stepNo"> & {
   call: ScriptAct;
   element: ElementHandle;
 };
 
-export type ScriptStepResult = { to: Observation; progress: boolean } | "denied" | "nothing to do";
+type ScriptStepResult = { to: Observation; progress: boolean } | "denied" | "nothing to do";
 
 const FORM_CALLS = new Set<ScriptAct["do"]>([
   "check",

@@ -1,5 +1,5 @@
 /** What a run stands still for: a model, the page, or its own look at the page. */
-export type Phase = "planner" | "jev" | "act" | "settle" | "look" | "proof";
+type Phase = "planner" | "jev" | "act" | "settle" | "look" | "proof";
 
 /** Wall time per executed step (decision + action + settle), and per phase of the run. */
 export class StepClock {

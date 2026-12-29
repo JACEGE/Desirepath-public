@@ -1,6 +1,6 @@
 # 004 - Rung 4 (vision, set-of-marks) in the agent cascade
 
-Status: accepted (2026-12-12). Implements the "Addendum - vision model" of PLAN.md.
+Status: accepted (2026-12-12).
 
 ## Wiring
 

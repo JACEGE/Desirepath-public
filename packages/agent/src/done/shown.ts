@@ -25,7 +25,7 @@ export function cleanQuote(quote: string): string {
 }
 
 /** What was copied in one go: a quote of several cells or lines comes with separators. */
-export function piecesOf(quote: string): string[] {
+function piecesOf(quote: string): string[] {
   return cleanQuote(quote)
     .split(SEPARATOR)
     .filter((piece) => wordsOf(piece).length > 0);
@@ -53,7 +53,7 @@ function elementText(c: Shown["candidates"][number]): string {
   return [c.name, c.role, c.context ?? "", ...statusLabels(c.status)].join(" ");
 }
 
-export type Where = "text" | "element" | undefined;
+type Where = "text" | "element" | undefined;
 
 /** Where the page shows the quote. `mask` = numbers may differ, as they do between two good runs. */
 export function whereShown(shown: Shown, quote: string, mask = false): Where {

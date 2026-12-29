@@ -1,7 +1,7 @@
 import type { Candidate, MarkedScreenshot } from "@desirepath/core";
 
 /** What a model may put in the `mark` field: the number (asked for), or a string it copied. */
-export type MarkAnswer = number | string;
+type MarkAnswer = number | string;
 
 function byNumber(text: string, marks: MarkedScreenshot["marks"]): string | undefined {
   const digits = /^(?:mark\s*)?#?(\d+)$/i.exec(text)?.[1];

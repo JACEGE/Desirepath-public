@@ -17,7 +17,7 @@ export type EdgeRun =
   | { kind: "unresolvable"; why: string }
   | { kind: "denied" };
 
-export type EdgeRunnerOptions = {
+type EdgeRunnerOptions = {
   actor: Pick<StepActor, "act" | "answer">;
   variables: Readonly<Record<string, string>>;
   /** The run's irreversible-click gate (shared with the decision loop); denies every risky click when absent. */

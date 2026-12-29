@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import "../packages/research/register.mjs";
+import "./register.mjs";
 
 const { renderAhead } = await import("../packages/bench/src/ahead/aheadReport.ts");
 const { phaseTable } = await import("../packages/bench/src/phaseReport.ts");

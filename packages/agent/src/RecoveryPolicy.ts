@@ -9,7 +9,7 @@ import { avoidKey } from "./candidateKeys.js";
 import { type RecoveryTarget, recoveryTargets } from "./recoveryTargets.js";
 import type { RunStore } from "./privacy/PrivateStore.js";
 
-export type RecoveryPolicyOptions = {
+type RecoveryPolicyOptions = {
   maxAttempts: number;
   /** Loop steps allowed in the whole run (config.maxSteps), shared by all attempts. */
   maxSteps: number;
@@ -21,7 +21,7 @@ export type RecoveryPolicyOptions = {
   logger: Logger;
 };
 
-export type RecoveryDecision =
+type RecoveryDecision =
   /** `index`: how many steps of the trail still count; the rest was the dead end. */
   | { kind: "retry"; start: LoopStart; target: string; index: number }
   | { kind: "skip"; why: string };

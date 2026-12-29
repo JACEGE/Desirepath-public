@@ -39,7 +39,7 @@ export type Augmenting = {
   hasBlindSpots?(page: Page, candidates: readonly Candidate[]): Promise<boolean>;
 };
 
-export type StateObserverOptions = {
+type StateObserverOptions = {
   urls?: StateUrlLog;
   /** Remembers what the pages looked like at first. */
   pages?: PageLog;

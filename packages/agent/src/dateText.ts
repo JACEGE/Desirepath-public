@@ -1,7 +1,7 @@
 type Day = { year: number; month: number; day: number };
 
 /** "can be read in two ways" is a different problem than "is no date". */
-export type DayReading = Day | "ambiguous" | undefined;
+type DayReading = Day | "ambiguous" | undefined;
 
 const LANGUAGES = ["en", "de", "fr", "es", "it", "nl"];
 

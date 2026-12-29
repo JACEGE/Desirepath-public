@@ -7,10 +7,10 @@ import { RunHistory } from "./RunHistory.js";
 import type { RecoveryPolicy } from "./RecoveryPolicy.js";
 import type { LoopStart } from "./StepLoop.js";
 
-export type OrchestratorParts = {
+type OrchestratorParts = {
   replayer: Pick<Replayer, "run">;
   logger: Logger;
-  /** Runs the M3 cascade loop from the given start; `attempt` > 0 is a recovery retry. */
+  /** Runs the cascade loop from the given start; `attempt` > 0 is a recovery retry. */
   loop: (
     goal: Goal,
     signal: AbortSignal,

@@ -11,7 +11,7 @@ import type { ScriptStepParts } from "./ScriptStep.js";
 /** One script and two corrections for one stuck step. */
 const MAX_SCRIPTS = 3;
 
-export type ScriptTurnParts = Pick<ScriptStepParts, "page" | "mask" | "variables" | "task"> & {
+type ScriptTurnParts = Pick<ScriptStepParts, "page" | "mask" | "variables" | "task"> & {
   scripter: Scripter;
   runner: Pick<ScriptRunner, "run">;
   /** Shared by all turns of a run. */
@@ -19,7 +19,7 @@ export type ScriptTurnParts = Pick<ScriptStepParts, "page" | "mask" | "variables
   logger: Logger;
 };
 
-export type ScriptTurnArgs = {
+type ScriptTurnArgs = {
   goal: Goal;
   /** The step that does not work, and why. */
   trouble: string;

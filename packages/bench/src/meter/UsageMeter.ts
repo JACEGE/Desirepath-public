@@ -1,7 +1,7 @@
 import { addUsage, anthropicCost, jevCost, NO_USAGE, type TokenUsage } from "./pricing.js";
 
 /** What one run consumed, measured at the HTTP layer (the same for every system under test). */
-export type RunUsage = TokenUsage & {
+type RunUsage = TokenUsage & {
   llmCalls: number;
   jevCalls: number;
   jevInputTokens: number;

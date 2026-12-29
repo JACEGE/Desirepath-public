@@ -5,7 +5,7 @@ export function median(xs: readonly number[]): number {
   return s.length % 2 === 1 ? (s[mid] ?? NaN) : ((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2;
 }
 
-export const mean = (xs: readonly number[]): number =>
+const mean = (xs: readonly number[]): number =>
   xs.length === 0 ? NaN : xs.reduce((a, b) => a + b, 0) / xs.length;
 
 export type Summary = { n: number; median: number; min: number; max: number; mean: number };

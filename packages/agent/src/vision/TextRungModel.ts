@@ -6,7 +6,7 @@ import { confidentText } from "./visibleText.js";
  * Text rungs that answered below this confidence while the page has visual (pixel-only) candidates
  * hand over to the multimodal rung: the right control may be one they cannot see.
  */
-export const ESCALATE_BELOW = 0.7;
+const ESCALATE_BELOW = 0.7;
 
 /**
  * Rungs 2 and 3 reason about names. DOM candidates go through as they are; visual candidates

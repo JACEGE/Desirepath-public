@@ -6,7 +6,7 @@ import type { StepActor } from "./StepActor.js";
 import { type RecoveryTarget, irreversibleStep } from "./recoveryTargets.js";
 import type { RunStore } from "./privacy/PrivateStore.js";
 
-export type NavigatorParts = {
+type NavigatorParts = {
   actor: Pick<StepActor, "act">;
   observer: Pick<StateObserver, "observe">;
   runner: Pick<EdgeRunner, "run">;

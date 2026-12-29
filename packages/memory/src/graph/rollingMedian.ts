@@ -1,4 +1,4 @@
-export const DURATION_WINDOW = 20;
+const DURATION_WINDOW = 20;
 
 export function median(values: readonly number[]): number {
   if (values.length === 0) return 0;

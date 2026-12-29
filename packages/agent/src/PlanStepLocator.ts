@@ -25,7 +25,7 @@ export type Search = {
 /** `why` = what keeps an element that is not found from being used, when that is known. */
 type Found = { current: Observation; target: Target | null; why?: string | undefined };
 
-export type PlanStepLocatorParts = {
+type PlanStepLocatorParts = {
   observer: Pick<StateObserver, "observe" | "enrich" | "hasBlindSpots" | "coveredBy">;
   grounder: StepGrounder;
   denials: DenialLog;

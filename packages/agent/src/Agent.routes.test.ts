@@ -40,7 +40,7 @@ async function learnWandering(config: AgentConfigInput = {}) {
   return { store, first };
 }
 
-describe("M5 loop erasure (spa-tabs)", () => {
+describe("loop erasure (spa-tabs)", () => {
   it("replays Home -> Account -> Orders instead of the 4 recorded steps", async () => {
     const { store, first } = await learnWandering();
     expect(first.success).toBe(true);
@@ -85,7 +85,7 @@ describe("M5 loop erasure (spa-tabs)", () => {
   });
 });
 
-describe("M5 cheaper of two routes (spa-tabs)", () => {
+describe("cheaper of two routes (spa-tabs)", () => {
   /** Learns Home -> Account -> Orders, then adds a direct Home -> Orders edge with the given stats. */
   async function withDirectEdge(stats: { hits: number; failures: number; ms: number }) {
     const store = new SqliteGraphStore(":memory:");
@@ -129,7 +129,7 @@ describe("M5 cheaper of two routes (spa-tabs)", () => {
   });
 });
 
-describe("M5 goto shortcuts (spa-tabs hash routes)", () => {
+describe("goto shortcuts (spa-tabs hash routes)", () => {
   const shortcuts = { shortcuts: { gotoDurationMs: 20, successRate: 1 } };
   const long = [tab("Products"), tab("Account"), tab("Orders")];
 
@@ -176,7 +176,7 @@ describe("M5 goto shortcuts (spa-tabs hash routes)", () => {
   });
 });
 
-describe("M5 side-effect detour kept (list-filter)", () => {
+describe("side-effect detour kept (list-filter)", () => {
   const cartVisible = (page: Page) => page.locator("#cart-view").isVisible();
 
   /**

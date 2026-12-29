@@ -3,7 +3,7 @@ import { visiblyChanged } from "./pageChange.js";
 import type { Observation, StateObserver } from "./StateObserver.js";
 import type { StepActor } from "./StepActor.js";
 
-export type Effect = {
+type Effect = {
   to: Observation;
   /** The page was still at work on the step when it was no longer waited for. */
   busy: boolean;

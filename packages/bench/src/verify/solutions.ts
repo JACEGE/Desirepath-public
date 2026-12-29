@@ -2,7 +2,7 @@ import type { Page } from "playwright";
 import { isSortedAscending, parseMoney } from "../tasks/checkHelpers.js";
 
 /** A scripted solution split in two: after `partial` the task must still fail, after `finish` it must pass. */
-export type Solution = {
+type Solution = {
   taskId: string;
   partial: (page: Page) => Promise<void>;
   finish: (page: Page) => Promise<void>;

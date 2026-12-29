@@ -6,7 +6,7 @@ const FALLBACK_MS = 1000;
 
 export type Target = { target: Locator; timeout: number };
 
-export type TargetStep = { locator: string; elementId?: string };
+type TargetStep = { locator: string; elementId?: string };
 
 /**
  * The live element of a step. In order: the element perception tagged; the one a fresh look finds

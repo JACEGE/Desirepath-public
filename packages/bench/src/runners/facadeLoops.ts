@@ -2,7 +2,7 @@ import { pageNow, withPageState } from "./pageStateFacade.js";
 import type { FacadeTools } from "./stagehandFacade.js";
 import type { RunContext } from "./types.js";
 
-export type FacadeLoop = { facade: FacadeTools; prompt: string; cached: boolean };
+type FacadeLoop = { facade: FacadeTools; prompt: string; cached: boolean };
 export type FacadeLoopName = "published" | "tuned";
 type LoopContext = Pick<RunContext, "task" | "page">;
 

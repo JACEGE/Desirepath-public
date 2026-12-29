@@ -1,4 +1,4 @@
-// Enforces the package dependency rules from docs/PLAN.md.
+// Enforces the package dependency rules from docs/architecture.md.
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join } from "node:path";

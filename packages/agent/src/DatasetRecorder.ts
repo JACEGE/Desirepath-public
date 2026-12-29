@@ -18,7 +18,7 @@ export type DatasetOptions = {
 };
 
 /**
- * M8 data-collection hook (docs/roadmap.md): screenshot + labelled boxes per step, as training
+ * Data-collection hook: screenshot + labelled boxes per step, as training
  * data for the future layout/element detector. No-op unless enabled; never fails a run.
  */
 export class DatasetRecorder {

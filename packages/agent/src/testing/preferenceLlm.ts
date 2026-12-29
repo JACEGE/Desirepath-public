@@ -23,7 +23,7 @@ function pick(prompt: string, preferred: readonly string[]): string | null {
  * none is), so it behaves the same on a retry unless the page offers something else. Keeps every
  * decision prompt for assertions.
  */
-export function preferenceLlm(preferred: readonly string[]) {
+function preferenceLlm(preferred: readonly string[]) {
   const prompts: string[] = [];
   const model = createFakeLanguageModel((prompt) => {
     if (prompt.includes(DONE_MARKER)) return { done: false, reason: "see isDone" };

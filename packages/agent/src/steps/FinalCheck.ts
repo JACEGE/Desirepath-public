@@ -9,7 +9,7 @@ import type { Contradictions } from "./Contradictions.js";
 /** Final steps held back in one plan phase before the run ends as not finished. */
 const MAX_HELD = 3;
 
-export type FinalStep = {
+type FinalStep = {
   action: Action;
   candidate: Candidate;
   now: Observation;

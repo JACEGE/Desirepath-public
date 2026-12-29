@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 import { LIMITS } from "./runners/types.js";
 
-export type BrowserSession = {
+type BrowserSession = {
   page: Page;
   cdpUrl: string;
   close: () => Promise<void>;

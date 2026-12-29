@@ -13,5 +13,8 @@ datasets/
 *.db-wal
 *.db-journal
 .bench/
+packages/bench/results/
+CLAUDE.local.md
+.claude/
 .bench-state/
 *.db.v*.bak

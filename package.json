@@ -1,6 +1,8 @@
 {
   "name": "desirepath",
   "private": true,
+  "description": "A browser agent for Playwright that learns routes and repeats them without a model",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "pnpm -r --if-present build",
@@ -12,7 +14,8 @@
     "loc": "node scripts/loc.mjs",
     "live": "DESIREPATH_LIVE=1 vitest run packages/agent/src/live --reporter=verbose",
     "bench": "pnpm --filter @desirepath/bench bench",
-    "research": "node --experimental-transform-types --disable-warning=ExperimentalWarning --import ./packages/research/register.mjs packages/research/src/main.ts"
+    "research": "node --experimental-transform-types --disable-warning=ExperimentalWarning --import ./scripts/register.mjs packages/research/src/main.ts",
+    "try": "node --experimental-transform-types --disable-warning=ExperimentalWarning packages/agent/scripts/try.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

@@ -5,7 +5,7 @@ export type Thresholds = Record<DecidedBy, number>;
 
 export const DEFAULT_THRESHOLDS: Thresholds = {
   graph: 1,
-  /** PLAN rung 2: ranker confidence < 0.8 falls through to the LLM. */
+  /** Ranker confidence < 0.8 falls through to the LLM. */
   ranker: 0.8,
   /**
    * Was 0.5. Live run: "log in" behind a cookie dialog, Haiku reported 0.35 for the (correct) dismiss

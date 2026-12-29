@@ -13,7 +13,7 @@ import type { Observation, StateObserver } from "./StateObserver.js";
 import type { TraceRecorder } from "./TraceRecorder.js";
 import { textOf } from "./vision/visibleText.js";
 
-export type PlanStepParts = Omit<ActParts, "observer"> & {
+type PlanStepParts = Omit<ActParts, "observer"> & {
   observer: Pick<StateObserver, "observe" | "enrich" | "linkOrigins">;
   locator: Pick<PlanStepLocator, "find">;
   gate: ClickGate;

@@ -34,7 +34,7 @@ function clip(text: string | undefined): string | undefined {
 }
 
 /** Last steps, names and labels clipped like candidate names. Entries hold placeholders, never values. */
-export function stepsText(history: readonly HistoryEntry[] | undefined): string | undefined {
+function stepsText(history: readonly HistoryEntry[] | undefined): string | undefined {
   const recent = (history ?? []).slice(-SHOWN_STEPS).map((e) => ({
     ...e,
     name: clip(e.name) ?? "",
@@ -53,7 +53,7 @@ export type JevRankerOptions = {
   logger?: Logger;
 };
 
-export function describeCandidate(c: Candidate): string {
+function describeCandidate(c: Candidate): string {
   const name = c.name.replace(/\s+/g, " ").trim().slice(0, 80);
   const flags = statusLabels(c.status);
   const suffix = flags.length > 0 ? ` (${flags.join(",")})` : "";

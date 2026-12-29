@@ -7,7 +7,7 @@ export const asText = (value: unknown): string =>
   typeof value === "string" ? value : (JSON.stringify(value, null, 2) ?? String(value));
 
 /** The facade's three tools as AI SDK tools, answering like its MCP server does. */
-export function facadeToolSet(contract: FacadeContract, facade: FacadeTools): ToolSet {
+function facadeToolSet(contract: FacadeContract, facade: FacadeTools): ToolSet {
   const spec = (name: "run" | "snapshot" | "screenshot") => {
     const found = contract.FACADE_TOOLS.find((t) => t.name === name);
     if (!found) throw new Error(`facade has no ${name} tool`);

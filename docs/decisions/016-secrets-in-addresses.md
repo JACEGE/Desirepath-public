@@ -54,4 +54,3 @@ page one has to guess what it is about to do. All these cases are tests now.
 - One-time codes are left out on purpose: they are used up within minutes, and their mark is a common trick against autofill on
   search fields.
 - A form without a secret whose script is late is still sent too early: what was typed is lost, and it may go into the address.
-  Waiting until a control is usable is step B1 in `docs/combination.md`.

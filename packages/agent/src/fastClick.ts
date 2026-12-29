@@ -4,7 +4,7 @@ import { ActionError } from "./ActionError.js";
 import { coveredBy } from "./coveredBy.js";
 
 /** Scrolls the element into view and says whether it can be acted on. Never throws (busy on error). */
-export async function reveal(target: Locator, timeout: number): Promise<Reveal> {
+async function reveal(target: Locator, timeout: number): Promise<Reveal> {
   const state = await target.evaluate(REVEAL_PROBE, undefined, { timeout }).catch(() => "busy");
   return RevealSchema.catch("busy").parse(state);
 }

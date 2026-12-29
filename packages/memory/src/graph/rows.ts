@@ -1,7 +1,7 @@
 import { type Transition, TransitionSchema, ActionSchema } from "@desirepath/core";
 import { z } from "zod";
 
-export const TransitionRowSchema = z.object({
+const TransitionRowSchema = z.object({
   key: z.string(),
   from_version: z.union([z.literal(1), z.literal(2)]),
   origin: z.string(),
@@ -20,7 +20,7 @@ export const TransitionRowSchema = z.object({
   last_seen: z.string(),
   decided_by: z.string(),
 });
-export type TransitionRow = z.infer<typeof TransitionRowSchema>;
+type TransitionRow = z.infer<typeof TransitionRowSchema>;
 
 const jsonStrings = z.string().transform((s) => z.array(z.string()).parse(JSON.parse(s)));
 

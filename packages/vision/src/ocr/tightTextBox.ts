@@ -1,7 +1,7 @@
 export type Color = readonly [number, number, number];
 export type Rgb = { data: Uint8Array; width: number; height: number };
 /** The ink's bounding box and the colour of the background around it. */
-export type Rect = { left: number; top: number; width: number; height: number; fill: Color };
+type Rect = { left: number; top: number; width: number; height: number; fill: Color };
 
 /** Colour distance (max channel difference) from the background above which a pixel counts as ink. */
 const INK = 56;

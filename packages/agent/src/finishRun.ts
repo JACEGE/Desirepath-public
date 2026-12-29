@@ -7,7 +7,7 @@ import type { StepClock } from "./StepClock.js";
 import type { StateUrlLog } from "./StateUrlLog.js";
 import type { RunStore } from "./privacy/PrivateStore.js";
 
-export type FinishContext = {
+type FinishContext = {
   goal: string;
   startedAt: number;
   store: RunStore;
@@ -22,7 +22,7 @@ export type FinishContext = {
 const EMPTY_RUNGS: Record<DecidedBy, number> = { graph: 0, ranker: 0, llm: 0, vision: 0 };
 
 /** Counts executed steps by the rung that decided them in this run. */
-export function countByRung(outcome: Pick<RunOutcome, "transitions">): Record<DecidedBy, number> {
+function countByRung(outcome: Pick<RunOutcome, "transitions">): Record<DecidedBy, number> {
   const byRung = { ...EMPTY_RUNGS };
   for (const t of outcome.transitions) byRung[t.decidedBy] += 1;
   return byRung;

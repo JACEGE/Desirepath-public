@@ -4,14 +4,14 @@ import type { ConfirmFn } from "../irreversible.js";
 import type { RunResult } from "../RunResult.js";
 import { createDefaultDeps, type ProviderEnv } from "../providers/index.js";
 
-export type DemoScenario = {
+type DemoScenario = {
   name: string;
   /** Page under fixtures/pages. */
   page: string;
   goal: string;
   /** The goal check for this page (an LLM judge is used when omitted). */
   isDone?: (page: Page) => Promise<boolean>;
-  /** Run 2 may call a model: a moved irreversible visual control is never replayed blindly (ADR 008). */
+  /** Run 2 may call a model: a moved irreversible visual control is never replayed blindly (docs/decisions/008). */
   replayMayAskModel?: boolean;
   /** Irreversible-action policy of this scenario; denied by default when omitted. */
   confirm?: ConfirmFn;
@@ -60,7 +60,7 @@ export const SCENARIOS: readonly DemoScenario[] = [
   },
 ];
 
-export type DemoRow = { run: number; scenario: string; jevCalls: number; result: RunResult };
+type DemoRow = { run: number; scenario: string; jevCalls: number; result: RunResult };
 
 const q = (xs: readonly number[], p: number): number => {
   const sorted = [...xs].sort((a, b) => a - b);

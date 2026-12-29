@@ -7,7 +7,7 @@ import { fail, pass, type Task } from "./types.js";
  */
 const NEVER = /(?!)/; // read-only goals: no click is ever allowed past the gate
 
-export const holdNavigation: Task = {
+const holdNavigation: Task = {
   id: "holdout-navigation",
   title: "Hold-out: plain navigation with a tag filter and pagination",
   site: "https://quotes.toscrape.com/",
@@ -22,7 +22,7 @@ export const holdNavigation: Task = {
   },
 };
 
-export const holdSearch: Task = {
+const holdSearch: Task = {
   id: "holdout-search",
   title: "Hold-out: documentation search",
   site: "https://docs.python.org/3/",
@@ -38,7 +38,7 @@ export const holdSearch: Task = {
   },
 };
 
-export const holdForm: Task = {
+const holdForm: Task = {
   id: "holdout-form",
   title: "Hold-out: form that submits to a second page",
   site: "https://httpbin.org/forms/post",
@@ -71,7 +71,7 @@ export const holdForm: Task = {
   },
 };
 
-export const holdDeepLink: Task = {
+const holdDeepLink: Task = {
   id: "holdout-deep-link",
   title: "Hold-out: category then product page",
   site: "https://books.toscrape.com/",

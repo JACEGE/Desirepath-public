@@ -1,7 +1,7 @@
 import type { Logger } from "@desirepath/decision";
 import type { TextReader } from "@desirepath/vision";
 
-export type LoadTextReaderOptions = {
+type LoadTextReaderOptions = {
   /** Recognizer ONNX path; default $DESIREPATH_OCR_MODEL or ~/.cache/desirepath/models/ppocrv5-latin-rec.onnx. */
   modelPath?: string;
   logger: Logger;

@@ -8,7 +8,7 @@ import type { LoopOutcome } from "./RunResult.js";
 import type { ScriptOutcome, ScriptTurn } from "./script/ScriptTurn.js";
 import type { LoopStart, StepLoop } from "./StepLoop.js";
 
-export type PlannedLoopParts = {
+type PlannedLoopParts = {
   plan: Pick<PlanLoop, "run">;
   /** The cascade: only asked when the planner is stuck. It never judges "done" here. */
   cascade: Pick<StepLoop, "run">;

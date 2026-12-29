@@ -29,7 +29,7 @@ import { type Check, partAbout } from "./stepCheck.js";
 const MAX_WAIT_MS = 600;
 const MAX_OBJECTING_ANSWERS = 4;
 
-export type StepWatchParts = {
+type StepWatchParts = {
   /** Without one every step is fine. */
   checker: StepChecker | undefined;
   /** What a model is shown of a page. */

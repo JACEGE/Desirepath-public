@@ -4,7 +4,7 @@ import { FACADE_LOOPS, type FacadeLoopName } from "./facadeLoops.js";
 import { loadFacade } from "./stagehandFacade.js";
 import { LIMITS, type AgentOutcome, type RunContext } from "./types.js";
 
-export const STAGEHAND_V4_MODEL = "claude-haiku-5-5";
+const STAGEHAND_V4_MODEL = "claude-haiku-5-5";
 
 /** Keeps variable values out of stored records. */
 export const redact = (text: string, variables: Readonly<Record<string, string>>): string =>

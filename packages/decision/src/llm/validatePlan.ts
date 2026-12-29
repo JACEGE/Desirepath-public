@@ -2,7 +2,7 @@ import type { Candidate, DoneProof, PlanResult, PlanStep } from "@desirepath/cor
 import { containsWords, sameWords, shareWord } from "../grounding/matchByName.js";
 import type { AnswerLine, ElementLine, PlanAnswer } from "./planLines.js";
 
-export const MAX_PLAN_STEPS = 15;
+const MAX_PLAN_STEPS = 15;
 
 const VARIABLE = /^\$([A-Za-z]\w*)$/;
 

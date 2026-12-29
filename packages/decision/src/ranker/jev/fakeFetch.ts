@@ -1,4 +1,4 @@
-export type SentBody = {
+type SentBody = {
   model: string;
   state: unknown;
   questions: Record<
@@ -6,7 +6,7 @@ export type SentBody = {
     { type: string; instructions: string; criteria: Record<string, string | null> }
   >;
 };
-export type Captured = { url: string; init: RequestInit; body: SentBody };
+type Captured = { url: string; init: RequestInit; body: SentBody };
 
 /** Test helper: a fetch that records the request and replies with a canned Response. */
 export function fakeFetch(respond: () => Response | Promise<Response>) {

@@ -1,7 +1,7 @@
 import { monthOf, readDay } from "./dateText.js";
 
 /** The value a native field takes, or why the text given is not clearly one. */
-export type FieldValue = { value: string } | "ambiguous" | "unreadable";
+type FieldValue = { value: string } | "ambiguous" | "unreadable";
 
 const two = (n: number): string => String(n).padStart(2, "0");
 const orUnreadable = (value: string | undefined): FieldValue =>

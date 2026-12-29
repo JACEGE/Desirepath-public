@@ -27,7 +27,7 @@ const READ_PAGE = `({
 const PRODUCT = /"@type"\s*:\s*\[?\s*"(Product|ProductGroup|Offer|AggregateOffer)"/;
 
 /** Product/Offer JSON-LD first (most reliable for price and stock), then the visible text. */
-export function composeText(jsonLd: readonly string[], visible: string): string {
+function composeText(jsonLd: readonly string[], visible: string): string {
   const data = jsonLd
     .filter((block) => PRODUCT.test(block))
     .map((block) => block.replace(/\s+/g, " ").trim())

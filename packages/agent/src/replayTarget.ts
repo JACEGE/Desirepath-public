@@ -5,7 +5,7 @@ import type { ExecStep } from "./Executor.js";
 import { calledName, frameOf } from "./knownPlace.js";
 import { hasLetters, sameText, textOf } from "./vision/visibleText.js";
 
-export type Known = { candidate: Candidate; sure: boolean } | { why: string };
+type Known = { candidate: Candidate; sure: boolean } | { why: string };
 
 const NOT_TOLD_APART = "nothing tells which of several equal controls was learned";
 const ROW_GONE = "the row of the learned control is not on this page";

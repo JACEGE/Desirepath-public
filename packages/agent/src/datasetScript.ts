@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-export const LANDMARKS = ["banner", "navigation", "main", "dialog", "contentinfo"] as const;
+const LANDMARKS = ["banner", "navigation", "main", "dialog", "contentinfo"] as const;
 
-export const LabelledBoxSchema = z.object({
+const LabelledBoxSchema = z.object({
   /** xywh in screenshot pixels (CSS px x devicePixelRatio). */
   box: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }),
   role: z.string(),
@@ -10,7 +10,6 @@ export const LabelledBoxSchema = z.object({
   /** In viewport and not covered by another element. */
   visible: z.boolean(),
 });
-export type LabelledBox = z.infer<typeof LabelledBoxSchema>;
 
 /** In-page script: every interactive element with a non-empty box, its role, landmark, visibility. */
 export const COLLECT_LABELLED_BOXES = String.raw`(() => {

@@ -10,7 +10,7 @@ const EntrySchema = z.object({
   /** true when the response had no usage and a conservative estimate was booked */
   estimated: z.boolean(),
 });
-export type LedgerEntry = z.infer<typeof EntrySchema>;
+type LedgerEntry = z.infer<typeof EntrySchema>;
 
 /**
  * Persistent API-cost ledger (JSON lines, one entry per paid request, appended immediately so an

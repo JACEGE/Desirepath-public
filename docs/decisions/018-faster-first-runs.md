@@ -83,8 +83,6 @@ be wrong, and the review found the next one.
 beside it, and use the plan only if the whole page asks the same question. That can be no worse than today and saves up to
 Haiku's 0.7 s per question on heavy pages. Not built; the prompt is in `docs/roadmap.md`.
 
-The rejected code is `docs/combination/early.patch`, the pages that broke it are in `docs/combination/lab.patch`.
-
 ## Not known
 
 Nothing here was run with the real models or on real sites. How often Haiku closes a complete plan with `done`, and whether the two

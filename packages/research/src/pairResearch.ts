@@ -15,7 +15,7 @@ export type PairDeps = {
 
 export type PairOutcome = { status: "ok" | "blocked" | "failed"; reason: string; offers: Offer[] };
 
-export function goalFor(item: Item): string {
+function goalFor(item: Item): string {
   const facts = item.mustHave.length > 0 ? ` It must be: ${item.mustHave.join("; ")}.` : "";
   const other = item.alternatives.length > 0 ? ` Also fine: ${item.alternatives.join("; ")}.` : "";
   return (

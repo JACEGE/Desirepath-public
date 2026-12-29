@@ -25,7 +25,7 @@ const LETTER = /[\p{L}\p{N}]/u;
 
 /** `why` = it did not come, in words the planner may read;
  * `first` = nothing was waited for on this page before. */
-export type Waited = {
+type Waited = {
   to: Observation;
   came: boolean;
   why?: string;

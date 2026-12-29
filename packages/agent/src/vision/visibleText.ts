@@ -1,9 +1,9 @@
 import type { Candidate } from "@desirepath/core";
 
 /** Mean character probability from which OCR text counts as readable (waives the fail-closed gate, identifies a control on replay). */
-export const READABLE_CONFIDENCE = 0.6;
+const READABLE_CONFIDENCE = 0.6;
 /** From which a text rung may choose a visual candidate by its text without asking the multimodal rung. */
-export const CONFIDENT_CONFIDENCE = 0.85;
+const CONFIDENT_CONFIDENCE = 0.85;
 
 /** At least two letters or digits: a caption or label somebody can act on. */
 export function hasLetters(text: string | undefined): boolean {

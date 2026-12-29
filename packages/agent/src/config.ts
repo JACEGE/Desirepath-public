@@ -31,7 +31,7 @@ export const AgentConfigSchema = z.object({
       maxQuietMs: positiveMs.default(1_500),
     })
     .prefault({}),
-  /** goto shortcut edges to every state with a stable URL (docs/decisions/003-self-loops.md, PLAN: Shortcuts). */
+  /** goto shortcut edges to every state with a stable URL (docs/decisions/003-self-loops.md). */
   shortcuts: z
     .object({
       enabled: z.boolean().default(true),
@@ -64,7 +64,7 @@ export const AgentConfigSchema = z.object({
   maxSteps: z.number().int().positive().default(15),
   /** Cascade steps per turn when the planner is stuck, before it is asked again. */
   planFallbackSteps: z.number().int().positive().default(4),
-  /** M8 hook: save screenshot + labelled boxes after every step. Off by default. */
+  /** Save screenshot + labelled boxes after every step. Off by default. */
   collectVisionData: z.boolean().default(false),
   /** SQLite file for the navigation graph; ":memory:" for throwaway runs. */
   dbPath: z.string().default("desirepath.db"),

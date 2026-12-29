@@ -41,7 +41,7 @@ export type TargetSearch = {
   hasRoute: (state: StateFingerprint) => boolean;
 };
 
-export type TargetChoice = {
+type TargetChoice = {
   targets: RecoveryTarget[];
   /** The latest irreversible step on the trail; set when it ruled out older targets. */
   blockedBy?: Transition;

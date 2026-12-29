@@ -17,7 +17,7 @@ type Price = { input: number; output: number; cacheRead: number; cacheWrite: num
 const SHORT: Price = { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 };
 const LONG: Price = { input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625 };
 const LONG_PROMPT_TOKENS = 100_000;
-export const JEV_INPUT_PER_M = 0.042;
+const JEV_INPUT_PER_M = 0.042;
 
 export const NO_USAGE: TokenUsage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 

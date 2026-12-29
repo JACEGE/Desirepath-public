@@ -49,7 +49,7 @@ export function leaksIn(text: string): string[] {
 }
 
 /** The closed component and the drawing of private.html, which only pixels show. */
-export function privateEyes(page: Page): { detector: Detector; reader: TextReader } {
+function privateEyes(page: Page): { detector: Detector; reader: TextReader } {
   const detector: Detector = {
     detect: async () => {
       const boxes = await Promise.all(

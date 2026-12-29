@@ -4,7 +4,7 @@ import type { RunRecord } from "./store/record.js";
  * Smoke results that must not be counted (TASKS.md change log gives the story of each rule).
  * `file` is the results file the record came from.
  */
-export function invalidReason(file: string, r: RunRecord): string | undefined {
+function invalidReason(file: string, r: RunRecord): string | undefined {
   if (file !== "smoke.jsonl") return undefined;
   if (r.task === "tables") return "checker bug: read an empty Due column for every system";
   if (r.task === "iframe-editor" && r.system !== "desirepath") {
@@ -16,7 +16,7 @@ export function invalidReason(file: string, r: RunRecord): string | undefined {
   return undefined;
 }
 
-export type Split = { valid: RunRecord[]; invalid: { record: RunRecord; reason: string }[] };
+type Split = { valid: RunRecord[]; invalid: { record: RunRecord; reason: string }[] };
 
 export function splitInvalid(files: Readonly<Record<string, readonly RunRecord[]>>): Split {
   const out: Split = { valid: [], invalid: [] };

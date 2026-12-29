@@ -8,7 +8,7 @@ import { type Turn, nameGrounder, scriptedPlanner } from "./scriptedPlan.js";
 import { throwingDeps } from "./throwingDeps.js";
 
 /** The real scripter on a fake model that gives one answer per call; the last one repeats. */
-export function answeringScripter(answers: readonly string[]) {
+function answeringScripter(answers: readonly string[]) {
   const model = createFakeLanguageModel((_prompt, i) => answers[Math.min(i, answers.length - 1)]);
   const prompts = () => model.doGenerateCalls.map((call) => promptText(call.prompt));
   return { scripter: new LlmScripter({ model }), prompts };

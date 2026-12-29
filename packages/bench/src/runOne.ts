@@ -23,7 +23,7 @@ export type Shared = {
   cdpPort: number;
 };
 
-export type RunSpec = { task: Task; system: SystemId; rep: number; run: 1 | 2; stateDir: string };
+type RunSpec = { task: Task; system: SystemId; rep: number; run: 1 | 2; stateDir: string };
 
 const FACADE_LOOP: Partial<Record<SystemId, FacadeLoopName>> = {
   "stagehand-v4": "published",

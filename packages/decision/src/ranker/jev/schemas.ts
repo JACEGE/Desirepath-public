@@ -15,13 +15,12 @@ export type JevRequest = {
   questions: Record<string, JevChoiceQuestion>;
 };
 
-export const JevChoiceAnswerSchema = z.object({
+const JevChoiceAnswerSchema = z.object({
   type: z.literal("choice"),
   choice: z.string(),
   confidence: z.number().min(0).max(1),
   probabilities: z.record(z.string(), z.number().min(0).max(1)),
 });
-export type JevChoiceAnswer = z.infer<typeof JevChoiceAnswerSchema>;
 
 export const JevResponseSchema = z.object({
   model: z.string(),

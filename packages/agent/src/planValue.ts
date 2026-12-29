@@ -3,7 +3,7 @@ import { placeholderFor } from "@desirepath/decision";
 import { ValueMask } from "./script/ValueMask.js";
 import { isFromTask } from "./fromTask.js";
 
-export type PlannedValue = {
+type PlannedValue = {
   /** What gets typed. */
   value: string;
   /** `%name%`, recorded as the action's value. */

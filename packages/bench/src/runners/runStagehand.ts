@@ -5,9 +5,9 @@ import { stagehand375BodyPatch } from "./anthropicPatch.js";
 import { LIMITS, type AgentOutcome, type RunContext } from "./types.js";
 
 /** Stagehand 3.7.5 on the local Chromium, agent mode, Haiku 5.5. See docs/benchmark.md for the choices. */
-export const STAGEHAND_MODEL = "anthropic/claude-haiku-5-5";
+const STAGEHAND_MODEL = "anthropic/claude-haiku-5-5";
 
-export type StagehandMode = "plain" | "cached";
+type StagehandMode = "plain" | "cached";
 
 const humanize = (name: string): string =>
   name

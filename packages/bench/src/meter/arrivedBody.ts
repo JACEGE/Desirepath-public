@@ -1,4 +1,4 @@
-export type ArrivedBody = { text: string; complete: boolean };
+type ArrivedBody = { text: string; complete: boolean };
 
 export async function readArrived(response: Response): Promise<ArrivedBody> {
   const decoder = new TextDecoder();

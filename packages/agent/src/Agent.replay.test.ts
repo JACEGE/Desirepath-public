@@ -67,10 +67,6 @@ describe("Agent replay (rung 1)", () => {
     expect(
       JSON.stringify(await store.outgoing(first.result.transitions[2]?.from ?? fail())),
     ).not.toContain("hunter2");
-    // eslint-disable-next-line no-console
-    console.log(
-      `per-step latency: LLM run ${Math.round(first.ms / 3)}ms, replay ${Math.round(second.ms / 3)}ms`,
-    );
     store.close();
   });
 

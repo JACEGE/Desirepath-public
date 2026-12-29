@@ -15,7 +15,7 @@ import { actAndRecord } from "./actAndRecord.js";
 import { verbatimGoal } from "./verbatimGoal.js";
 import type { ClickGate, Verdict } from "./ClickGate.js";
 
-export type StepLoopParts = {
+type StepLoopParts = {
   observer: StateObserver;
   decision: DecisionModel;
   resolver: ActionResolver;
