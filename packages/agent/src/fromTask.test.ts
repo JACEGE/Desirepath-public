@@ -4,7 +4,6 @@ import { isFromTask } from "./fromTask.js";
 describe("isFromTask", () => {
   it.each([
     ["ada lovelace", "Search for Ada Lovelace"],
-    ["Smith, John", "Register John Smith"],
     ["Price (low to high)", "Sort by price, low to high"],
     ["1250", "Transfer 1,250 euros"],
     ["1250", "Überweise 1.250 Euro"],
@@ -23,6 +22,13 @@ describe("isFromTask", () => {
   it.each([
     ["All the best", "Write a friendly message"],
     ["Medium", "Order a shirt in M"],
+    ["Table 4", "Reserve a table for 4 people near the window"],
+    ["4", "Book a table for 14 May"],
+    ["5 March 2027", "Book a table for 5 people in March 2027 on the first free Friday"],
+    ["2027-05-02", "Book the cheapest day in May 2027 to fly to Rome for 2 adults"],
+    ["2 pm", "Buy 2 seats for the first show after 1 pm"],
+    ["1250", "Reserve rooms 12, 50 and 51"],
+    ["Lovelace, Ada", "Register Ada Lovelace"],
     ["Wednesday", "Book a table for tomorrow"],
     ["2026-12-30", "Book a table for tomorrow"],
     ["12/24/2027", "Book a table for 24 December 2026"],

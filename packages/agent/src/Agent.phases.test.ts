@@ -13,7 +13,7 @@ beforeAll(async () => {
 });
 afterAll(async () => h.close());
 
-const TASK = "Send a gift card for a wedding, in gold";
+const TASK = "Send a gift card for a wedding, gold";
 const DELAY = 150;
 
 /** Every model answers after the same time. */

@@ -1,41 +1,63 @@
 import { monthOf, readDay } from "./dateText.js";
 
-const isNumber = (token: string): boolean => /^\p{N}/u.test(token);
-const plain = (number: string): string => number.replace(/^0+(?=\d)/, "");
+/** Stand between the numbers of a written day: "24th of December", "24 de diciembre". */
+const JOINS = /^(?:st|nd|rd|th|er|of|de)$/;
+const BETWEEN_WORDS = "[^\\p{L}\\p{N}]{0,3}";
+/** "0176 / 123" is one number, "12, 50" are two. */
+const BETWEEN_DIGITS = `(?!, )${BETWEEN_WORDS}`;
 
-function tokensOf(text: string): string[] {
-  const written = text.normalize("NFKC").toLowerCase();
-  const tokens = written.match(/[\p{L}\p{M}]+|\p{N}+/gu) ?? [];
-  return tokens.map((token) => (isNumber(token) ? plain(token) : token));
+const isNumber = (text: string): boolean => /^\p{N}/u.test(text);
+
+/** A number only counts as a whole: "4" is not in "14 May". */
+function stands(pattern: string, text: string, task: string): boolean {
+  const before = isNumber(text) ? "(?<!\\p{N})" : "";
+  const after = /\p{N}$/u.test(text) ? "(?!\\p{N})" : "";
+  return new RegExp(before + pattern + after, "iu").test(task);
 }
 
-/** The same signs in other groups: "1250" for "1,250", "DE8937040044" for "DE89 3704 0044". */
+const isPart = (text: string, task: string): boolean =>
+  stands(text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"), text, task);
+
+/** The same signs in other groups: "1250" for "1,250", "Price (low to high)" for "price, low to high". */
 function isRegrouped(text: string, task: string): boolean {
   const signs = text.match(/[\p{L}\p{M}\p{N}]/gu) ?? [];
   if (signs.length < 4 || signs.length > task.length) return false;
-  const written = signs.join("[^\\p{L}\\p{N}]{0,3}");
-  return new RegExp(`(?<![\\p{L}\\p{N}-])${written}(?![\\p{L}\\p{N}])`, "iu").test(task);
+  const pattern = signs.reduce((before, sign, i) => {
+    const isInNumber = isNumber(sign) && isNumber(signs[i - 1] ?? "");
+    return before + (isInNumber ? BETWEEN_DIGITS : BETWEEN_WORDS) + sign;
+  });
+  return stands(`(?<![\\p{L}\\p{N}-])${pattern}(?![\\p{L}\\p{N}])`, "", task);
 }
 
-/** The day the task names, in the way a field wants it: "2026-12-24" for "24 December 2026". */
+/** The days a text writes out, each as its three numbers: "24.12.2026", "24th of December 2026". */
+function daysIn(text: string): string[] {
+  const tokens =
+    text
+      .normalize("NFKC")
+      .toLowerCase()
+      .match(/[\p{L}\p{M}]+|\p{N}+/gu) ?? [];
+  const numbers = tokens
+    .filter((token) => !JOINS.test(token))
+    .map((token) =>
+      isNumber(token) ? token.replace(/^0+(?=\d)/, "") : monthOf(token)?.toString(),
+    );
+  return numbers.flatMap((_, i) => {
+    const three = numbers.slice(i, i + 3);
+    return three.length < 3 || three.includes(undefined) ? [] : [three.toSorted().join("-")];
+  });
+}
+
 function isDayOf(text: string, task: string): boolean {
   if (readDay(text) === undefined) return false;
-  const numbersIn = (tokens: readonly string[]): string[] =>
-    tokens.map((token) => (isNumber(token) ? token : String(monthOf(token))));
-  const named = new Set(numbersIn(tokensOf(task)));
-  return numbersIn(tokensOf(text)).every((number) => named.has(number));
+  const [day = ""] = daysIn(text);
+  return daysIn(task).includes(day);
 }
 
 /**
- * Whether a text says nothing but what the task says, however it is written. Only then a repeat may type it
+ * Whether the task itself says a text, in one piece, however it is written. Only then a repeat may type it
  * again: anything else was read off a page, worked out, chosen, or taken from the day of the run.
  */
 export function isFromTask(text: string, task: string): boolean {
   if (text.trim() === "") return false;
-  if (task.toLowerCase().includes(text.toLowerCase())) return true;
-  if (isRegrouped(text, task) || isDayOf(text, task)) return true;
-  const typed = tokensOf(text);
-  const asked = new Set(tokensOf(task));
-  // Numbers alone may be put together to something else: 9:30 for "30 minutes before 10".
-  return typed.some((token) => !isNumber(token)) && typed.every((token) => asked.has(token));
+  return isPart(text, task) || isRegrouped(text, task) || isDayOf(text, task);
 }

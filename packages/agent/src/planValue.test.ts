@@ -20,7 +20,7 @@ describe("plannedValue", () => {
 
   it("records a literal only when it comes from the goal", () => {
     const task = "Search for Ada Lovelace";
-    for (const text of ["ada lovelace", "Lovelace, Ada"]) {
+    for (const text of ["ada lovelace", "Ada-Lovelace"]) {
       const planned = plannedValue(fill({ text }), variables, task);
       expect(planned).toEqual({ value: text, typed: text, literal: text });
     }

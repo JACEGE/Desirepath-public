@@ -16,16 +16,15 @@ One reason could be reproduced: a route was dropped as soon as one field got a t
 
 `agent/src/fromTask.ts` tells whether a text says nothing but what the task says. Such a text is stored and typed again without a question:
 
-| Kept                                                           | Example                                           |
-| -------------------------------------------------------------- | ------------------------------------------------- |
-| a part of the task, whatever its case                          | as before                                         |
-| the same signs in other groups                                 | `1250` for "1,250", an IBAN without its spaces    |
-| the same day, when text and task both name day, month and year | `12/24/2026` for "24 December 2026"               |
-| words of the task in another order, options of a list included | `Price (low to high)` for "by price, low to high" |
+| Kept                                                            | Example                                                            |
+| --------------------------------------------------------------- | ------------------------------------------------------------------ |
+| a part of the task, whatever its case                           | as before, but a number only as a whole: `4` is not in "14 May"    |
+| the same signs in other groups                                  | `1250` for "1,250", `Price (low to high)` for "price, low to high" |
+| the same day, when the task writes day, month and year in a row | `12/24/2026` for "24 December 2026"                                |
 
 Everything else still keeps the run from being stored: the planner's own words, an option the task only describes, a number or a sign
-the task does not give, a field that was only emptied. Numbers alone are never put together from several of the task: `9:30` is
-not in "30 minutes before the train at 9".
+the task does not give, a field that was only emptied. A text has to stand in the task in one piece. A version that also took the words of
+the task in any order chose "Table 4" again for "a table for 4 people", and 5 March for "5 people in March".
 
 **Two tasks that differ in a sign.** The graph files a route under the words of its task, and until now it dropped every sign first. So "Find C++
 jobs" and "Find C# jobs", "-5" and "5", "< 500" and "> 500", `5/12/2026` and `5.12.2026` were one task, and the second one was

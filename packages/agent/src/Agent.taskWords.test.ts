@@ -44,7 +44,7 @@ describe("a repeat", () => {
       "Birthday |  | Best wishes | ab1234",
     ],
     [
-      "Send a gift card in gold for a wedding",
+      "Send a gift card for a wedding, gold",
       design("Wedding (gold)"),
       "Wedding (gold) |  | Best wishes | ",
     ],
@@ -59,6 +59,14 @@ describe("a repeat", () => {
     const later = "Send a gift card on 5.12.2026";
     const run = await learnThenRepeat("Send a gift card on 5/12/2026", step, later);
     expect(run).toMatchObject({ second: [], success: false, notKept: undefined });
+  });
+
+  it("does not take a number that counts something else for its own", async () => {
+    const run = await learnThenRepeat(
+      "Send 2 gift cards, the next free design",
+      design("Design 2"),
+    );
+    expect(run).toMatchObject({ second: [], success: false });
   });
 
   it.each<[string, string, Wanted]>([
