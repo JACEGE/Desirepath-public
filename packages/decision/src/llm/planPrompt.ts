@@ -17,11 +17,14 @@ export const PLAN_MARKER = "TASK: PLAN STEPS";
 const MAX_TEXT = 1500;
 const MAX_URL = 200;
 
-/** Without variables their notation is not mentioned: a model would make some up. */
-const valueRule = (variableNames: readonly string[]): string =>
-  variableNames.length === 0
-    ? "the literal text"
-    : `one of the variables ${variableNames.map((n) => `$${n}`).join(", ")}, or the literal text`;
+/**
+ * Beside the task and not in the system text, which stays the same for every task. Without variables
+ * their notation is not mentioned: a model would make some up.
+ */
+const variablesRule = (names: readonly string[]): string =>
+  names.length === 0
+    ? ""
+    : `VALUE and OPTION can also be one of the variables ${names.map((n) => `$${n}`).join(", ")}.\n`;
 
 type DoneRule = { line: string; proof: string };
 
@@ -40,11 +43,11 @@ Close a plan with done when nothing is left to do or to look up after its steps.
 because its next step depends on content you have not seen, ends without done.`,
 };
 
-export function planSystem(req: Pick<PlanRequest, "variableNames" | "bareDone">): string {
-  return systemText(valueRule(req.variableNames), req.bareDone ? BARE_DONE : PROVED_DONE);
+export function planSystem({ bareDone }: Pick<PlanRequest, "bareDone">): string {
+  return systemText(bareDone ? BARE_DONE : PROVED_DONE);
 }
 
-const systemText = (values: string, done: DoneRule): string => `${PLAN_MARKER}
+const systemText = (done: DoneRule): string => `${PLAN_MARKER}
 You control a web browser. Plan ALL steps of the task, in order, up to its last one.
 
 Answer with one step per line, starting with the first step at once. Never explain or comment.
@@ -60,7 +63,7 @@ stuck | WHY   (the only line, when nothing shown leads to the task; at most 10 w
 
 ELEMENT = number and name of a listed element (#4 Login). For an element that only appears later: just
 the name it will most likely carry (Login). For one of several equal names add the item (Add to cart -
-Blue Mug). VALUE and OPTION = ${values}.
+Blue Mug). VALUE and OPTION = the literal text.
 PART = the task's own words for one thing it wants. A part may only be implied: "the red one, as a gift"
 wants a colour AND the gift option.
 ${done.proof}
@@ -191,5 +194,5 @@ export function planUserText(args: {
   const { task, page, variableNames, history, unlisted } = args.req;
   const content = [...describePage(page), "Elements:", ...describeElements(args.shown)].join("\n");
   const hidden = variableNames.some((name) => `${task}\n${content}`.includes(`%${name}%`));
-  return `Task: ${task}\n${variablesLine(variableNames)}${hidden ? HIDDEN : ""}${historyText(history)}${doubtsText(args.req)}${objectionsText(args.req.objections)}${contradictedText(args.req)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
+  return `Task: ${task}\n${variablesLine(variableNames)}${variablesRule(variableNames)}${hidden ? HIDDEN : ""}${historyText(history)}${doubtsText(args.req)}${objectionsText(args.req.objections)}${contradictedText(args.req)}${omittedNote(args.omitted)}${unlisted ? UNLISTED : ""}<page>\n${untag(content)}\n</page>`;
 }

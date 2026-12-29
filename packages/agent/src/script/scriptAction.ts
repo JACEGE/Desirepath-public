@@ -51,7 +51,12 @@ export function resolvedAction(
 ): ResolvedAction {
   const step = { candidateId: null, kind, target: candidate.name };
   const planned =
-    "value" in call ? plannedValue({ ...step, ...call.value }, known.variables, known.task) : null;
+    "value" in call
+      ? plannedValue({ ...step, ...call.value }, known.variables, {
+          task: known.task,
+          secret: candidate.secret,
+        })
+      : null;
   const action: Action = {
     kind,
     target: elementTarget(candidate),

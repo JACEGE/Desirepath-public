@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gift card</title>
+    <style>
+      body {
+        font: 16px sans-serif;
+        padding: 16px;
+      }
+      label {
+        display: block;
+        margin: 8px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Send a gift card</h1>
+    <p>Code of the day: <b id="today"></b></p>
+    <label>
+      Design
+      <select id="design">
+        <option>Birthday</option>
+        <option>Wedding (gold)</option>
+        <option>Thank you</option>
+      </select>
+    </label>
+    <label>Delivery date (MM/DD/YYYY) <input id="date" /></label>
+    <label>Message <input id="message" value="Best wishes" /></label>
+    <label>Code <input id="code" /></label>
+    <label>Password to open it with <input type="password" id="lock" /></label>
+    <button type="button" id="go">Continue</button>
+    <p id="state"></p>
+    <script>
+      // "?today=" sets the code of the day. What was sent goes to window.__done.
+      const byId = (id) => document.getElementById(id);
+      const sent = (window.__done = []);
+      byId("today").textContent = new URLSearchParams(location.search).get("today") ?? "4711";
+      byId("go").onclick = () => {
+        sent.push(["design", "date", "message", "code"].map((id) => byId(id).value).join(" | "));
+        byId("state").textContent = "Your gift card is on its way";
+      };
+    </script>
+  </body>
+</html>

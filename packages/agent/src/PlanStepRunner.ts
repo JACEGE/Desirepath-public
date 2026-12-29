@@ -216,7 +216,8 @@ export class PlanStepRunner {
     if (kind === "click" || kind === "press") {
       return { action: { kind, target }, exec: { kind, locator, elementId }, usedLlm: false };
     }
-    const planned = plannedValue(step, this.parts.variables, this.parts.task);
+    const { variables, task } = this.parts;
+    const planned = plannedValue(step, variables, { task, secret: candidate.secret });
     if (!planned) return null;
     const action: Action = {
       kind,

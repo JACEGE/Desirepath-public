@@ -53,6 +53,7 @@ export function buildReplayer(args: {
     runner: new EdgeRunner({
       actor,
       variables,
+      task: args.task,
       gate: collect.gate,
       fitsTask: fitsTask({ checker: deps.stepChecker, task: args.task, logger }),
       wait,

@@ -22,6 +22,14 @@ something else come first (`first`)?
 - on such a page every further choice, too, and every button. A second request beside the first asks ahead about those that
   come before the next step that may leave the page. What it says about a step counts only once that step comes.
 
+A page is new when its controls change, also when a button only added a form below: something else may have to be chosen
+there first. The one exception is a list the run fills itself (`onlyEchoes.ts`, 018): while nothing is gone, every control that came
+carries a text the run typed and no other word is new, the steps on the controls from before are not asked about again. An
+earlier version called every page the same that had lost no word. It let through a transfer from the wrong account, a wrong
+answer in a form of several steps, and wrong tabs and menu items (one review, 3 or 4 of 4 runs each).
+
+Typing waits for its answer, too: a field may save what is typed at once.
+
 Asked about is the control that was found, not the name in the plan: a plan says "Small", the page only has "Medium".
 
 **How long an answer holds** (`Comparisons.ts`, `samePlace.ts`). As long as the page asks the same: the same address, no word it

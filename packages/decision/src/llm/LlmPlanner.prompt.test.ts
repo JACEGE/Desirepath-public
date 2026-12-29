@@ -26,6 +26,19 @@ describe("LlmPlanner prompt", () => {
     expect(call?.providerOptions).toEqual({ anthropic: { thinking: { type: "disabled" } } });
   });
 
+  it("has one system text for every task and page, which the provider may cache", async () => {
+    const systemOf = async (req: ReturnType<typeof request>) =>
+      (await plan(["done"], req)).model.doGenerateCalls[0]?.prompt[0];
+    const page = { url: "http://x/other", title: "Other", text: "Other", digest: "o" };
+    const one = await systemOf(request({ variableNames: ["username"] }));
+    const other = await systemOf(request({ task: "Something else", page, variableNames: [] }));
+    expect(one).toMatchObject({
+      role: "system",
+      providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+    });
+    expect(other).toEqual(one);
+  });
+
   it("speaks of variables only when there are any, and then by name", async () => {
     const prompt = async (variableNames: string[]) =>
       promptText(

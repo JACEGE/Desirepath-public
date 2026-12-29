@@ -8,6 +8,7 @@ import { ClickGate } from "./ClickGate.js";
 import { needsLiveLook } from "./irreversibleGate.js";
 import { elementExec, findKnown, isVisualTarget, placeholderValue } from "./replayTarget.js";
 import type { FitsTask } from "./steps/doubtfulStep.js";
+import { textOrigin } from "./textOrigin.js";
 
 export type EdgeRun =
   /** `effect` = it sent or stored something, whatever the page shows. */
@@ -20,6 +21,8 @@ export type EdgeRun =
 export type EdgeRunnerOptions = {
   actor: Pick<StepActor, "act" | "answer">;
   variables: Readonly<Record<string, string>>;
+  /** What a repeat is asked to do; absent = every text was typed in this very run. */
+  task?: string;
   /** The run's irreversible-click gate (shared with the decision loop); denies every risky click when absent. */
   gate?: ClickGate;
   fitsTask?: FitsTask;
@@ -111,9 +114,18 @@ export class EdgeRunner {
   ): Promise<boolean> {
     if (!candidate || !("target" in action)) return true;
     const onPath = this.isOnPath(action.pathHash, observation);
-    if (sure && onPath) return true;
+    if (sure && onPath && this.isFromTask(action)) return true;
     const { fitsTask } = this.options;
     return (await fitsTask?.({ action, candidate, observation, done }, signal)) ?? false;
+  }
+
+  /** The words the planner chose fitted the page as it was then. */
+  private isFromTask({ kind, literal }: { kind: string; literal?: string }): boolean {
+    const { task } = this.options;
+    if (task === undefined || literal === undefined || kind === "press" || kind === "click") {
+      return true;
+    }
+    return textOrigin(literal, task) === "task";
   }
 
   private isOnPath(learned: string | undefined, { pathHash }: Observation): boolean {

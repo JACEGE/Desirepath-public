@@ -114,7 +114,7 @@ recs.forEach(function (r) {
     nth: r.nth || 0, count: r.key ? elements[r.key].length : 0, xpath: xpathOf(r.el), status: statusOf(r.el, r.role, reached === REACH_LATER),
     editor: isEditorBody(r.el) || undefined,
     landmark: landmarkOf(r.el), form: formOf(r.el, r.role),
-    format: formatOf(r.el), options: optionsOf(r.el), context: context,
+    format: formatOf(r.el), options: optionsOf(r.el), secret: r.el.type === 'password' || undefined, context: context,
     derived: r.name || context ? undefined : derivedName(r.el, r.role, b, exposed) });
 });
 addRows(out, tagged, elements);

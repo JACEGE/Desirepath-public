@@ -111,6 +111,8 @@ export const CandidateSchema = z.object({
   /** Native fields that only take one format: that format ("YYYY-MM-DD"). For prompts only. */
   format: z.string().max(120).optional(),
   options: SelectOptionsSchema.optional(),
+  /** A password field. */
+  secret: z.literal(true).optional(),
   /**
    * Only for elements whose role+name repeats (8x "Add to cart"): text of their card/row, max 80
    * chars, element name removed. For prompts only; never in the fingerprint or the stored target.
