@@ -27,6 +27,10 @@ Everything else still keeps the run from being stored: the planner's own words, 
 the task does not give, a field that was only emptied. Numbers alone are never put together from several of the task: `9:30` is
 not in "30 minutes before the train at 9".
 
+**Two tasks that differ in a sign.** The graph files a route under the words of its task, and until now it dropped every sign first. So "Find C++
+jobs" and "Find C# jobs", "-5" and "5", "< 500" and "> 500", `5/12/2026` and `5.12.2026` were one task, and the second one was
+answered with the route of the first. Now only signs that divide words are dropped (`GoalNormalizer.ts`).
+
 ## Tried on the same day and taken back: the planner's own words
 
 The first version also kept texts and options the planner had chosen itself and asked Jev about them at every repeat. All tests were

@@ -14,13 +14,13 @@ const path = "gift-card.html";
 const fill = (target: string, text: string): Wanted => ({ kind: "fill", target, text });
 const design = (text: string): Wanted => ({ kind: "select", target: "Design", text });
 
-async function learnThenRepeat(task: string, step: Wanted) {
+async function learnThenRepeat(task: string, step: Wanted, later = task) {
   const asked: StepCheckRequest[] = [];
   const stepChecker: StepChecker = { check: async (req) => (asked.push(req), []) };
   const steps = [step, click("Continue")];
   const first = await learn(h, { task, steps, content: {} }, { path });
   expect(first.result.success).toBe(true);
-  const known = { task, store: first.store, content: {} };
+  const known = { task: later, store: first.store, content: {} };
   const second = await repeat(h, known, { path, stepChecker });
   return {
     first: first.done,
@@ -52,6 +52,13 @@ describe("a repeat", () => {
     const run = await learnThenRepeat(task, step);
     expect(run).toEqual({ first: [sent], second: [sent], success: true, asked: 0 });
     expect(run.notKept).toBeUndefined();
+  });
+
+  it("does not type what another task asked for that only differs in a sign", async () => {
+    const step = fill("Delivery date (MM/DD/YYYY)", "5/12/2026");
+    const later = "Send a gift card on 5.12.2026";
+    const run = await learnThenRepeat("Send a gift card on 5/12/2026", step, later);
+    expect(run).toMatchObject({ second: [], success: false, notKept: undefined });
   });
 
   it.each<[string, string, Wanted]>([

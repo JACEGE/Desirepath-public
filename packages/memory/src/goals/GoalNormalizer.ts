@@ -41,7 +41,12 @@ const DEFAULT_SYNONYMS: readonly (readonly [string, string])[] = [
   ["create account", "register"],
 ];
 
-/** v1: lower-case, strip punctuation and stopwords, apply a synonym table. Deterministic, no model. */
+const IN_A_NUMBER = "(?<=\\p{N})\\p{P}(?=\\p{N})";
+const MINUS = "(?<![\\p{L}\\p{N}])\\p{Pd}(?=\\p{N})";
+/** Signs that only divide words. Others tell tasks apart: "C++" and "C#", "-5" and "5", "5/12" and "5.12". */
+const DIVIDER = new RegExp(`(?!${IN_A_NUMBER}|${MINUS}|[#%&*@/\\\\§])\\p{P}`, "gu");
+
+/** v1: lower-case, drop what divides words and stopwords, apply a synonym table. Deterministic, no model. */
 export class RuleBasedGoalNormalizer implements GoalNormalizer {
   private readonly synonyms: readonly (readonly [string, string])[];
 
@@ -50,9 +55,7 @@ export class RuleBasedGoalNormalizer implements GoalNormalizer {
   }
 
   normalizeSync(text: string): Goal {
-    let s = ` ${normalizeGoalText(text)
-      .replace(/[^\p{L}\p{N}\s]/gu, " ")
-      .replace(/\s+/g, " ")} `;
+    let s = ` ${normalizeGoalText(text).replace(DIVIDER, " ").replace(/\s+/g, " ")} `;
     for (const [phrase, canon] of this.synonyms) s = s.replaceAll(` ${phrase} `, ` ${canon} `);
     const words = s.split(" ").filter((w) => w !== "" && !STOPWORDS.has(w));
     return toGoal(words.length > 0 ? words.join(" ") : normalizeGoalText(text));
